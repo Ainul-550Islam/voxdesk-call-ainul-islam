@@ -35,6 +35,7 @@ from app.db.telephony_models import TelephonyCallSession
 from app.leads.consent import voice_denied
 from app.telephony import dialer_limits, dnc, phone
 from app.telephony import phone as phone_util
+from app.telephony.dnc_lead_screen import screen_leads
 
 log = structlog.get_logger()
 
@@ -114,16 +115,18 @@ async def next_callable_leads(
         .limit(limit)
     )
     rows = (await session.execute(stmt)).scalars().all()
+    candidates = [
+        lead for lead in rows
+        if lead.status is not LeadStatus.DNC
+        and (lead.next_attempt_at is None or lead.next_attempt_at <= now)
+    ]
+    # Candidate screening is a snapshot. dial_lead must still recheck at send.
+    verdicts = await screen_leads(
+        session, tenant_id=tenant.id, environment_id=campaign.environment_id, leads=candidates
+    )
     eligible: list[Lead] = []
-    for lead in rows:
-        if lead.status is LeadStatus.DNC:
-            continue
-        if lead.next_attempt_at is not None and lead.next_attempt_at > now:
-            continue
-        is_blk, _ = await dnc.is_blocked(
-            session, tenant.id, lead.phone, lead_id=lead.id, environment_id=lead.environment_id
-        )
-        if is_blk:
+    for lead in candidates:
+        if verdicts[lead.id].blocked:
             setattr(lead, "status", LeadStatus.DNC)
             continue
         eligible.append(lead)

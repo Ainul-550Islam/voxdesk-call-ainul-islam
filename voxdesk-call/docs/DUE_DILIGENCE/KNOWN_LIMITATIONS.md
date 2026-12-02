@@ -5,75 +5,254 @@ from `docs/STATS.json`, `tests/truth/feature_manifest.yaml`, and `docs/SALES/FEA
 
 Per Rule `R11` and Gate `G9`, any capability whose verified status is
 `API_ONLY`, `NOT_CONFIGURED`, or `PLANNED` is explicitly listed here so
-buyers have complete visibility before acquisition. A matrix status is distinct
-from its evidence tier: no real carrier or provider run is implied by `LIVE_FAKE`.
+buyers can see these declared rows; this list is not complete. Matrix status does not
+establish real-provider evidence: fixture-backed runs are not carrier calls.
 
-## Verified Repository Baseline (`docs/STATS.json`)
+## Recorded Repository Statistics (`docs/STATS.json`; not freshly verified)
 
-- **Source files**: `1969` (`459,613` physical lines)
-- **Registered FastAPI routes**: `1838`
-- **Collected pytest nodes**: `8,504` (collection count; `1,365` passed JUnit test executions recorded in `docs/STATS.json`)
-- **Alembic migration head**: `0095_calls_number_width`
+- **Source files**: `1914` (`443,255` physical lines)
+- **Registered FastAPI routes**: `1662`
+- **Collected pytest nodes**: `8,295` (collection count; `1,364` passed JUnit test executions recorded in `docs/STATS.json`; those files may be historical and were not rerun by the pack generator)
+- **Alembic migration head**: `0096_lead_phone_e164` (source-graph measurement; not proof of a migrated database)
 
 ---
 
-## 1. Non-`LIVE` Rows in `docs/SALES/FEATURE_MATRIX_VERIFIED.md`
+## Current package and schema limitations
+
+Schema parity and all sell gates are not established merely by generating
+this pack. See `docs/PART19_SCHEMA_DRIFT.md` for the unfiltered PostgreSQL
+comparison and `docs/STATS.json` for fail-closed gate status. Historical
+disaster-recovery and provider artifacts do not prove this checkout.
+
+## 1. Non-`LIVE` Rows in `FEATURE_MATRIX_VERIFIED.md`
 
 Out of **41** tracked capabilities in the verified feature matrix:
-- **`LIVE`**: **38** capabilities
-- **Non-`LIVE` (`API_ONLY` / `NOT_CONFIGURED` / `PLANNED`)**: **3** capabilities
+- **`LIVE`**: **0** capabilities
+- **Non-`LIVE` (including offline-labelled rows)**: **41** capabilities
 
 | # | Category | Feature | Verified Status | Code Locations | Honest Disclosure & What Remains |
 |---:|---|---|---|---|---|
-| 3 | Voice Pipeline | **LLMs and speech-to-speech** | `API_ONLY` | `app/agent/providers/failover.py`, `app/agent/providers/s2s_providers.py` | Multi-LLM circuit-breaker failover is LIVE; direct speech-to-speech (OpenAI Realtime / Gemini Live) is API_ONLY requiring live upstream WebSocket keys. |
-| 19 | Telephony & Channels | **Multi-carrier live media** | `NOT_CONFIGURED` | `app/telephony/telnyx_handler.py`, `app/telephony/providers/factory.py` | Twilio live AI media streaming is LIVE; Telnyx/Vonage/SignalWire/SIP media streaming is NOT_CONFIGURED without carrier media bridge credentials. |
-| 35 | Enterprise & Compliance | **HIPAA / SOC 2 Type II / GDPR / ISO 27001** | `PLANNED` | `app/core/retention.py`, `app/gdpr/redact.py`, `app/telephony/consent.py` | Technical safeguards (PII redaction, TTL retention purges, legal hold, two-party consent TwiML) are verified; third-party SOC 2/HIPAA/ISO attestation is PLANNED. |
+| 1 | Voice Pipeline | **End-to-end latency** | `API_ONLY` | `app/agent/latency.py` | Review the code and capability-specific evidence before making a claim. |
+| 2 | Voice Pipeline | **Turn-taking & interruption controls** | `API_ONLY` | `app/agent/turn_taking.py` | Review the code and capability-specific evidence before making a claim. |
+| 3 | Voice Pipeline | **LLMs and speech-to-speech** | `API_ONLY` | `app/agent/providers/failover.py`, `app/agent/providers/s2s_providers.py` | Review the code and capability-specific evidence before making a claim. |
+| 4 | Voice Pipeline | **STT / TTS provider choice** | `API_ONLY` | `app/agent/providers/registry.py`, `app/agent/providers/failover.py` | Review the code and capability-specific evidence before making a claim. |
+| 5 | Voice Pipeline | **Voice cloning / voice library** | `API_ONLY` | `app/api/voice_catalog_routes.py`, `app/voice/voice_clone_service.py` | Review the code and capability-specific evidence before making a claim. |
+| 6 | Voice Pipeline | **Voice controls (speed, volume, pronunciation, boosted keywords, ambient sound, denoise)** | `API_ONLY` | `app/agent/voice_settings.py`, `app/agent/audio/ambient.py`, `app/agent/audio/denoise.py` | Review the code and capability-specific evidence before making a claim. |
+| 7 | Voice Pipeline | **Multilingual / language switching** | `API_ONLY` | `app/agent/language.py`, `app/core/i18n.py` | Review the code and capability-specific evidence before making a claim. |
+| 8 | Agent Builder | **Visual conversation-flow builder** | `API_ONLY` | `app/builder/flow_validation.py`, `app/builder/flow_runner.py`, `app/agent/flow_processor.py` | Review the code and capability-specific evidence before making a claim. |
+| 9 | Agent Builder | **Agent versions / publish / rollback** | `API_ONLY` | `app/api/agent_version_routes.py` | Review the code and capability-specific evidence before making a claim. |
+| 10 | Agent Builder | **Agent bound to phone number** | `API_ONLY` | `app/api/v1/telephony_routes.py`, `app/telephony/twilio_handler.py` | Review the code and capability-specific evidence before making a claim. |
+| 11 | Tools & Actions | **Custom functions (HTTP tools)** | `API_ONLY` | `app/agent/tools/http_tools.py`, `app/core/ssrf.py` | Review the code and capability-specific evidence before making a claim. |
+| 12 | Tools & Actions | **MCP tools** | `API_ONLY` | `app/agent/tools/mcp_tools.py`, `app/mcp/client.py` | Review the code and capability-specific evidence before making a claim. |
+| 13 | Tools & Actions | **Cold/warm transfer + AI briefing to human** | `API_ONLY` | `app/telephony/transfer_service.py`, `app/agent/tools/builtin_calls.py` | Review the code and capability-specific evidence before making a claim. |
+| 14 | Tools & Actions | **Agent-to-agent transfer** | `API_ONLY` | `app/agent/tools/builtin_calls.py`, `app/services/agent_transfer_service.py` | Review the code and capability-specific evidence before making a claim. |
+| 15 | Tools & Actions | **IVR navigation (press digits on external phone trees)** | `API_ONLY` | `app/agent/tools/ivr_navigation.py` | Review the code and capability-specific evidence before making a claim. |
+| 16 | Tools & Actions | **DTMF** | `API_ONLY` | `app/agent/tools/builtin_calls.py`, `app/telephony/dtmf.py` | Review the code and capability-specific evidence before making a claim. |
+| 17 | Telephony & Channels | **Voicemail detection + message** | `API_ONLY` | `app/agent/tools/voicemail.py` | Review the code and capability-specific evidence before making a claim. |
+| 18 | Telephony & Channels | **Numbers: buy / import / SIP trunk** | `API_ONLY` | `app/api/phone_number_lifecycle_routes.py`, `app/telephony/number_provisioning.py`, `app/telephony/sip.py` | Review the code and capability-specific evidence before making a claim. |
+| 19 | Telephony & Channels | **Multi-carrier live media** | `NOT_CONFIGURED` | `app/telephony/telnyx_handler.py`, `app/telephony/providers/factory.py` | Review the code and capability-specific evidence before making a claim. |
+| 20 | Telephony & Channels | **Branded caller ID / verified numbers** | `API_ONLY` | `app/api/number_trust_routes.py`, `app/telephony/number_trust.py` | Review the code and capability-specific evidence before making a claim. |
+| 21 | Telephony & Channels | **Batch calls / power dialer** | `API_ONLY` | `app/api/batch_call_routes.py`, `app/telephony/outbound.py` | Review the code and capability-specific evidence before making a claim. |
+| 22 | Telephony & Channels | **Web calls, widget, web SDK** | `API_ONLY` | `app/api/web_call_routes.py`, `sdk/web/`, `sdk/widget/` | Review the code and capability-specific evidence before making a claim. |
+| 23 | Telephony & Channels | **Chat / SMS agents** | `API_ONLY` | `app/api/multichannel_routes.py`, `app/messaging/sms.py` | Review the code and capability-specific evidence before making a claim. |
+| 24 | Telephony & Channels | **Knowledge base (RAG)** | `API_ONLY` | `app/knowledge/ingest.py`, `app/knowledge/retrieval.py` | Review the code and capability-specific evidence before making a claim. |
+| 25 | Events & Intelligence | **Webhooks (call started/ended/analyzed)** | `API_ONLY` | `app/webhooks/call_event_bridge.py`, `app/webhooks/delivery.py` | Review the code and capability-specific evidence before making a claim. |
+| 26 | Events & Intelligence | **Post-call analysis (summary, sentiment, custom fields)** | `API_ONLY` | `app/telephony/post_call.py`, `app/api/post_call_analysis_routes.py` | Review the code and capability-specific evidence before making a claim. |
+| 27 | Events & Intelligence | **Automated QA on all calls** | `API_ONLY` | `app/qa/auto_review.py`, `app/services/qa_service.py` | Review the code and capability-specific evidence before making a claim. |
+| 28 | Quality & Analytics | **Simulation testing & regression from production calls** | `API_ONLY` | `app/services/simulation_caller.py`, `app/services/regression_from_calls.py` | Review the code and capability-specific evidence before making a claim. |
+| 29 | Quality & Analytics | **A/B test agent versions** | `API_ONLY` | `app/services/experiment_service.py`, `app/api/ab_testing_routes.py` | Review the code and capability-specific evidence before making a claim. |
+| 30 | Quality & Analytics | **Analytics & custom dashboards** | `API_ONLY` | `app/api/analytics_dashboard_routes.py`, `app/services/custom_dashboard_service.py` | Review the code and capability-specific evidence before making a claim. |
+| 31 | Live Operations | **Live call monitoring / takeover** | `API_ONLY` | `app/telephony/monitor_bus.py`, `app/telephony/takeover.py`, `app/api/live_monitoring_routes.py` | Review the code and capability-specific evidence before making a claim. |
+| 32 | Quality & Analytics | **AI copilot (Conductor)** | `API_ONLY` | `app/api/conductor_routes.py`, `app/services/conductor_service.py` | Review the code and capability-specific evidence before making a claim. |
+| 33 | Integrations | **CRM (Salesforce/HubSpot)** | `API_ONLY` | `app/integrations/crm/providers/salesforce.py`, `app/api/crm_writeback_routes.py` | Review the code and capability-specific evidence before making a claim. |
+| 34 | Integrations | **Calendar booking** | `API_ONLY` | `app/api/appointment_routes.py`, `app/api/calendar_webhook_routes.py` | Review the code and capability-specific evidence before making a claim. |
+| 35 | Enterprise & Compliance | **HIPAA / SOC 2 Type II / GDPR / ISO 27001** | `PLANNED` | `app/core/retention.py`, `app/audit/redaction.py`, `app/telephony/consent.py` | Review the code and capability-specific evidence before making a claim. |
+| 36 | Enterprise & Compliance | **SSO / SCIM / RBAC / PII redaction** | `API_ONLY` | `app/api/sso_routes.py`, `app/api/scim_routes.py` | Review the code and capability-specific evidence before making a claim. |
+| 37 | Integrations | **SDKs** | `API_ONLY` | `sdk/web/`, `sdk/node/`, `sdk/widget/`, `sdk/python/` | Review the code and capability-specific evidence before making a claim. |
+| 38 | Integrations | **Automation connectors** | `API_ONLY` | `app/services/automation_service.py` | Review the code and capability-specific evidence before making a claim. |
+| 39 | Enterprise & Compliance | **Scale & reliability evidence** | `API_ONLY` | `docs/CAPACITY_MODEL.md`, `tests/resilience/test_chaos_calls.py`, `scripts/dr_drill.sh` | Review the code and capability-specific evidence before making a claim. |
+| 40 | Enterprise & Compliance | **Billing & metering** | `API_ONLY` | `app/billing/metering.py`, `app/api/billing_routes.py` | Review the code and capability-specific evidence before making a claim. |
+| 41 | Telephony & Channels | **Contact memory & dynamic variables** | `API_ONLY` | `app/services/contact_memory_service.py` | Review the code and capability-specific evidence before making a claim. |
 
----
+## Operational and evidence boundaries
 
-## 2. Detailed Technical Breakdown of Non-`LIVE` Items
+Offline tests and historic artifacts are not proof of live provider behavior,
+schema parity, security, regulatory status, capacity or completed sale gates.
+Transfer, telephony, messaging, QMS and integration availability must be
+checked against the code and current provider evidence for each deployment.
+Third-party audit, legal agreements and independently scheduled testing
+are owner actions and cannot be inferred from this generated document.
 
-### Matrix `#3` — Speech-to-Speech (`API_ONLY`)
-- **What is `LIVE`**: Cascaded STT -> LLM -> TTS voice pipeline with automatic
-  multi-provider circuit-breaker failover (`OpenAI`, `Anthropic`, `Gemini`, `Azure`,
-  `Groq`, `Together`) is verified end-to-end.
-- **What is `API_ONLY`**: Direct speech-to-speech (`app/agent/providers/s2s_providers.py`,
-  `app/agent/s2s/openai_realtime.py`, and `app/agent/s2s/gemini_live.py`) is gated behind `ENABLE_S2S=true` and
-  live upstream OpenAI Realtime / Gemini Live WebSocket API credentials.
+- QMS Veeva Vault, MasterControl and ETQ network operations are unavailable
+  in `app/compliance/qms_adapters.py`; credentials do not prove connectivity.
+- Telnyx WhatsApp is unavailable in `app/telephony/providers/telnyx.py`.
+- Twilio SMS webhook signature enforcement returns 501 when its auth token
+  is missing and verification is not bypassed (`app/messaging/sms.py`).
+- Supervisor takeover can return 501 for unsupported provider capabilities
+  (`app/api/live_monitoring_routes.py`); live-carrier behavior is unverified.
+- `app/email/providers.py` has HTTP adapters for Resend, SendGrid and
+  Mailgun; other HTTP adapter names are rejected. Availability is unverified.
 
-### Matrix `#19` — Multi-Carrier Live AI Media Streaming (`NOT_CONFIGURED`)
-- **What is `LIVE`**: Full bi-directional Twilio Media Streams (`/telephony/ws`)
-  with mu-law 8 kHz audio, barge-in interruption, DTMF, warm/cold transfer,
-  and live supervisor listen/whisper/takeover.
-- **What is `NOT_CONFIGURED`**: Non-Twilio carriers (`Telnyx`, `Vonage`,
-  `SignalWire`, `Bandwidth`, and direct SIP RTP media streams) have control-plane
-  adapters and explicit capability flags (`supports_ai_media_stream=False` by
-  default) that return `501 UNSUPPORTED_CAPABILITY` unless external carrier
-  media-stream bridging is configured.
+## Declared-gap scanner (bounded source-pattern report)
 
-### Matrix `#35` — HIPAA / SOC 2 Type II / GDPR / ISO 27001 (`PLANNED`)
-- **What is `LIVE`**: Technical compliance safeguards — Luhn credit-card and
-  SSN PII redaction (`app/gdpr/redact.py`, `app/audit/redaction.py`), per-agent TTL retention
-  purges with legal-hold exemption (`app/core/retention.py`), two-party
-  recording consent TwiML (`app/telephony/consent.py`), AES-256-GCM secret
-  encryption (`app/integrations/crm/crypto.py`, `app/security/secret_store.py`), and tamper-evident hash-chained audit
-  logs (`app/compliance_v2/audit_integrity/export_bundle.py`).
-- **What is `PLANNED`**: Formal third-party auditor attestation reports (SOC 2
-  Type II CPA audit, HIPAA BAA legal review, ISO 27001 certification) must be
-  obtained by the buyer's legal and compliance organization against their
-  production cloud environment.
+This is a lexical scan, not a complete capability, privacy, or security audit.
+Matches: **74**; unlisted: **0**.
+Paths and line numbers may be stale after a source change. Source text is omitted.
+A documented or allowlisted match is not proof of an implemented capability.
 
----
+| Path | Line | Rule | Disposition | Finding ID |
+|---|---:|---|---|---|
+| `app/ai_dialer/auto_enroll.py` | 6 | `not_implemented_text` | documented | `20dce7ea628dc4864ff00f114e9725016e9169fe79a4e6d2457ebe8e325d257a` |
+| `app/ai_dialer/filter_sql.py` | 57 | `not_implemented_error` | documented | `7bd8fb450ac755ed05fd643b4a66cab2b47496d0f57d0daeb8bbf56b39462c5d` |
+| `app/api/integration_routes.py` | 419 | `http_exception_positional_501` | documented | `4a400d0f136336e842696c51334c08b1b3777409560e04134265867a2d06fa36` |
+| `app/api/live_monitoring_routes.py` | 498 | `status_code_501` | documented | `f8f2f598700b21304f10c42a03e694e8597e6c0af4f7a1bbeedca006d0e1a324` |
+| `app/api/live_monitoring_routes.py` | 991 | `status_code_501` | documented | `10ef5db3b68a9f01a37582cd9bfb4dbbc17c471f30d3b5246f5670739c06f890` |
+| `app/api/number_trust_routes.py` | 105 | `status_code_501` | documented | `9c373cabe624a5304076ead4355a5e58b16c4870a183f424627f8527c587a46b` |
+| `app/api/post_call_analysis_routes.py` | 297 | `http_exception_positional_501` | documented | `5f0cc3edb7890310229ab6726e2d415d0ff0c47ecfd202286c1d6ae05d1ced27` |
+| `app/api/post_call_analysis_routes.py` | 483 | `unsupported_capability` | documented | `1529fa0d8f96da1a6f30cb95f39c37e4b3c4b0e5a71e1498cc706524e192bbe6` |
+| `app/api/qa_routes.py` | 575 | `http_exception_positional_501` | documented | `7c2a945796669f742513ff084cf6e038d46bf7cb42ef3a46d14a06eb3ec374aa` |
+| `app/api/transfer_control_routes.py` | 752 | `unsupported_capability` | documented | `ece7d696d5e414894fecc24d67e6612c8891883a571ad0168b1430d49fc68789` |
+| `app/api/webhook_lifecycle_routes.py` | 122 | `http_exception_positional_501` | documented | `6bb9e8dbc14d123ce687fc64343c017bc88bb03d1a51ff526069a62bb23b5549` |
+| `app/api/webhook_lifecycle_routes.py` | 175 | `http_exception_positional_501` | documented | `d94530045c2ade0936380ca50a34c47130feaed5f31b6b920336183e5378dd71` |
+| `app/api/webhook_lifecycle_routes.py` | 531 | `unsupported_capability` | documented | `c03643a0c13f2f49b3b7e9da6495f0c659e3909479d635631c148a083785b209` |
+| `app/api/workflow_event_routes.py` | 60 | `unsupported_capability` | documented | `370274b7bbf5a7cb5905e5a3e644dbdb0b9e43164a26c4708fdc0618d7cb0cac` |
+| `app/api/workflow_event_routes.py` | 60 | `http_exception_positional_501` | documented | `82176cfd67184080fbaac55f9c159e66a5c009e1bc4772f35c6c57081118d5cc` |
+| `app/api/workflow_event_routes.py` | 72 | `unsupported_capability` | documented | `c5bd3ad48b09d865b10e2e9d9408d047314ff382edd397a207cf872659836bfd` |
+| `app/api/workflow_event_routes.py` | 72 | `http_exception_positional_501` | documented | `3ac493dc821657671385d264b79dd5e8127eaa450d3dc20feb026fd8963c7545` |
+| `app/api/workflow_event_routes.py` | 77 | `http_exception_positional_501` | documented | `35b0242038df4e1ddda51033ea7407ae0f7cb26c34359c21ef46edcadc5d1f1b` |
+| `app/auth/identity/scim/filter.py` | 312 | `not_implemented_error` | documented | `a8c3beb0ac686c7ec879277e04778a9cf4d016f44e41a3e150ec955d885a51c0` |
+| `app/compliance/qms_adapters.py` | 3 | `not_implemented_text` | documented | `ae90ef152c2b1aa95f1a3c07d5bfe1305e7325d99744049385b48af9266903d7` |
+| `app/compliance/qms_adapters.py` | 72 | `status_code_501` | documented | `3034ee479acd269612326078bd9400ed763e572131c22fb1d5d831caf2bc1f9d` |
+| `app/compliance/qms_adapters.py` | 73 | `unsupported_capability` | documented | `94c93c20d044b7f89cba88c6ce971b42bf293b08f4f6916d113ff1e6cbf1d809` |
+| `app/compliance/qms_adapters.py` | 87 | `unsupported_capability` | documented | `fdccaa9a05aeda10ec4b4fd181e63be0be581785339486053af03b280114355c` |
+| `app/compliance/qms_adapters.py` | 90 | `not_implemented_text` | documented | `2ac4ad7f96ebeaed929b4bcf6cd12aebcd45f4b53fde06a478d7edfcbe42e8d5` |
+| `app/contact_center_v2/errors.py` | 38 | `status_code_501` | documented | `bad93ceb5df978937b368e382bf3f30ead6ade08191597b7ea688acc59a9ce29` |
+| `app/core/config.py` | 96 | `unsupported_capability` | documented | `cca1e1faa8999abc22f672be47b22fa19aa53bbfd960e282d6323f6214039dcd` |
+| `app/core/config.py` | 1116 | `unsupported_capability` | documented | `c6c747dd4174d4f62b6a44ef1e166fdaf37b51b93410755aea912860ba2074f2` |
+| `app/email/providers.py` | 29 | `not_implemented_text` | documented | `f955651fd9003ecc77b951a6cd06024f3e5af125e02f4a8e7e5a7faab75ee661` |
+| `app/integrations/crm/base.py` | 7 | `not_implemented_error` | documented | `3c91ce69994329c506c814561abf9b35d10bb1d689fe87d3f66fe07284ee7bb0` |
+| `app/integrations/crm/base.py` | 17 | `not_implemented_text` | documented | `79497886752ef2d50ca8f8ea43d5fee2a5b6c4e4c2ccad8e4ff9d392f08722fe` |
+| `app/messaging/sms.py` | 817 | `status_code_501` | documented | `9e48a617cc44275c6f23efc629b556ddf42a78e65137db0ab70ff4368aa27e30` |
+| `app/messaging/channels/base.py` | 33 | `not_implemented_text` | documented | `4a589644ad56754d1ba781437bc76f638ad1b11ca37e0fe1dee682b064e560ab` |
+| `app/resources/repository.py` | 22 | `not_implemented_error` | documented | `98698d345f613486de5d4f6b921946f3808ab1817560796fe9146afcc29760ff` |
+| `app/security/kms/__init__.py` | 34 | `status_code_501` | documented | `1d62046c2bef9c335beb2056ce3044e5bb8a56f45b8b2d960503e7008f894d02` |
+| `app/services/public_demo_service.py` | 170 | `not_implemented_error` | documented | `e13dd9274e468a8f820edf99f4a660141f25cdf1ec03f8823d674a7a7a551c58` |
+| `app/telephony/call_control_service.py` | 327 | `unsupported_capability` | documented | `de3ec6a9af959e5165b1e63436e7334495993102bf20aa34b970135b7c8ebcd4` |
+| `app/telephony/call_control_service.py` | 359 | `unsupported_capability` | documented | `5702958cddeafd805e6076bf54d082b99c99e74565fde5c2675130ae071de3d5` |
+| `app/telephony/call_control_service.py` | 409 | `unsupported_capability` | documented | `344cbbf3556a8d37e7870db95304faa62f697af53ff1bdef68ead215f0046b33` |
+| `app/telephony/call_control_service.py` | 441 | `unsupported_capability` | documented | `343deb17feb50525eaee0c31a4a9c2a5c1b4054211c34b4cfa7fdf7491d2da19` |
+| `app/telephony/call_control_service.py` | 619 | `unsupported_capability` | documented | `10b1e1f179070ac65d652072ccebd249c9aacc4dcab37dbf7e55f31694b5989d` |
+| `app/telephony/call_control_service.py` | 656 | `unsupported_capability` | documented | `1a413b2e52800bb5f6768b039eacbf8ae4974081247d7a3b1b6f1131747e1ed0` |
+| `app/telephony/call_control_service.py` | 763 | `unsupported_capability` | documented | `579d113c9d7a3bcaa208a0f8a12d1f03171a1ea7daf225649de67ce8e3f09be6` |
+| `app/telephony/call_control_service.py` | 820 | `unsupported_capability` | documented | `caff4b6f000d13c08b0bd5bf4fd0e31f10ef38e29f0cbe74dd802c9fb093ad20` |
+| `app/telephony/number_trust.py` | 73 | `status_code_501` | documented | `6bebdc2ea477455fb3c6a7cb6534f9a4449f4299995ea4a2f987d17de8bbf16b` |
+| `app/telephony/realtime.py` | 44 | `status_code_501` | documented | `fab99f4e1aee9caa208f863caaccf76237c65aed313f2f2b8cd9b1a04752f2d9` |
+| `app/telephony/runtime.py` | 357 | `unsupported_capability` | documented | `ccb53326c993682f7234786c2fa0a1abc556504980cfb522feecadf780d89734` |
+| `app/telephony/telnyx_handler.py` | 31 | `unsupported_capability` | documented | `11207d80bd249a21db6811cc1d8992aa2a21f0e59ad6fc00df541ce0e5e94fd3` |
+| `app/telephony/telnyx_handler.py` | 372 | `unsupported_capability` | documented | `2b18f219687f85fe4c4db75ecb5961044afc2735b999f6c9eacddd0ccdf62a17` |
+| `app/telephony/transfer.py` | 386 | `not_implemented_text` | documented | `5a3e4d7526e38f738881a3e51ff384cd5e69d9d97453e3fe462f3901b7eddbf5` |
+| `app/telephony/transfer.py` | 402 | `not_implemented_text` | documented | `828e9ab07fa5096c2f7fe9f83427dca308b7b75eb77610f6fbc54d5d88aca3ea` |
+| `app/telephony/vonage_handler.py` | 101 | `status_code_501` | documented | `d2a97ae87617fb1ee73fdf2bc83856e05adfcbbb50303d6c05ed018b09712bbd` |
+| `app/telephony/web_transport.py` | 14 | `unsupported_capability` | documented | `59970958569aa6fcaafc87f4e74d2a2fa67942c60ef052c28bb0449a414762de` |
+| `app/telephony/web_transport.py` | 973 | `unsupported_capability` | documented | `def5862023570d7dfef0c0ded7a38f146ee1ddd3f2edb34bd24da6d7db998d40` |
+| `app/telephony/web_transport.py` | 986 | `unsupported_capability` | documented | `6aade5d9cbfe9e7ef5cba729e053b1f5275f97040060c691eac25915b1a9361d` |
+| `app/telephony/web_transport.py` | 1006 | `unsupported_capability` | documented | `073a6578586f1cd8430a322e28be89b154e8e68d85420fe7ac44a100dbc89f20` |
+| `app/telephony/web_transport.py` | 1007 | `unsupported_capability` | documented | `6489aeb06136cb580eda85f4daa20f46718af92f7ff1c2565733aa35e7352321` |
+| `app/telephony/providers/base.py` | 366 | `not_implemented_text` | documented | `532f17b99ea8b6c3aee40e23513637cd3794c1897989002baefd63916bcdbeac` |
+| `app/telephony/providers/base.py` | 401 | `unsupported_capability` | documented | `0dacef35ea2059038be116e49b5178298492c3751564a788bf08569623a296d6` |
+| `app/telephony/providers/base.py` | 408 | `unsupported_capability` | documented | `974d07ca5758d45b2f07f49c82688989e4f4390e94dee2ad1258e05315d99fec` |
+| `app/telephony/providers/base.py` | 416 | `unsupported_capability` | documented | `e3f4f0d092919c6c5f82df2a74d112d91868783f2401b26f51149a0afd3b0c23` |
+| `app/telephony/providers/base.py` | 424 | `unsupported_capability` | documented | `abdf0bb441c75f5be7bf4619802a4b4d46c09c35c0f6c6973b0d063f832a5fd1` |
+| `app/telephony/providers/base.py` | 437 | `unsupported_capability` | documented | `1d5ee8946d82bd33b780a7e2481986962856df5e1748cc0fa38da7abae3ab946` |
+| `app/telephony/providers/base.py` | 449 | `unsupported_capability` | documented | `b8e4b102e4dd379f422efc068a2d3797971c26bc3192644e41d557053b09027e` |
+| `app/telephony/providers/base.py` | 464 | `unsupported_capability` | documented | `7abc329c5a16e5d3b495fe164e4ab6f1616594738b2ff7e84121856a914c6909` |
+| `app/telephony/providers/base.py` | 477 | `unsupported_capability` | documented | `2c72891f885082d43c0420b78ffb9889e834e0c029e56ebf915af37ca4edb030` |
+| `app/telephony/providers/factory.py` | 134 | `unsupported_capability` | documented | `b104037985dbe51e86a87f20331e7c2ec202ac86fe65102f16a4a2f0cb39a0f2` |
+| `app/telephony/providers/factory.py` | 147 | `unsupported_capability` | documented | `a414dfdd70ed44458816239601ec1fd824578ace72957772fbcb74fd97645f22` |
+| `app/telephony/providers/factory.py` | 182 | `unsupported_capability` | documented | `0860ec6b90a51cf051fbd3e49f44cc371ced429bd9cb292db7ac352f4729301d` |
+| `app/telephony/providers/telnyx.py` | 5 | `not_implemented_text` | documented | `c91a3948c9901d311f6d7dc0d4fe7a7bc0ecd7074a67d1d746cdf8c0ba514fd2` |
+| `app/telephony/providers/telnyx.py` | 259 | `unsupported_capability` | documented | `e854edda045f352a6e1b87f274b74fb84cd7acbda9025983db882a2e5eef9627` |
+| `app/telephony/providers/telnyx.py` | 422 | `not_implemented_text` | documented | `135f900d0543646ae646778fc5b4e21933d615d6cfa2f9eb2f10d6e3a96ae88b` |
+| `app/telephony/providers/vonage.py` | 644 | `not_implemented_text` | documented | `3d3e6301cb8f7ce65252a8619586f981bf4ad12f05aff8baee79b36c47d6c844` |
+| `app/webhooks/replay.py` | 41 | `unsupported_capability` | documented | `e6ada15c8009dbbe69f675f7b72992107698f8b18c08c85ed548fe55ed571297` |
+| `app/webhooks/replay.py` | 45 | `unsupported_capability` | documented | `0b695e13715cae42d08edfc4b7ec5ef01e292f3163d87037517dbb4e879935fd` |
 
-## 3. Operational & Capacity Boundaries
+### Previously reviewed markers (manual)
 
-1. **Single-worker capacity is not a live-call guarantee.** `docs/CAPACITY_MODEL.md` records a 2-vCPU test at 10, 20 and 30 concurrent calls with deterministic STT/LLM/TTS fakes, with and without denoise. It measures worker cost, not provider latency or a proved production ceiling. The HPA is configured in `infra/helm/voxdesk/templates/api.yaml`; an operator still needs a representative live load test.
-2. **External Provider Keys Required for Live PSTN / AI Calls**: In offline CI,
-   provider calls are exercised against deterministic local fakes (`respx`,
-   `FakeTwilioRestClient`, `FakeSTT` / `FakeLLM` / `FakeTTS`). Live PSTN and AI calls require
-   operator-supplied credentials (`TWILIO_*`, `DEEPGRAM_API_KEY`,
-   `ELEVENLABS_API_KEY`, `OPENAI_API_KEY`) validated by
-   `.github/workflows/real-integrations.yml`.
+- <!-- declared-gap:20dce7ea628dc4864ff00f114e9725016e9169fe79a4e6d2457ebe8e325d257a --> `app/ai_dialer/auto_enroll.py:6` (not_implemented_text): Auto-enroll is proposal-only; lead-change hooks, filters, durable jobs and retries are absent.
+- <!-- declared-gap:7bd8fb450ac755ed05fd643b4a66cab2b47496d0f57d0daeb8bbf56b39462c5d --> `app/ai_dialer/filter_sql.py:57` (not_implemented_error): A caught Python-type introspection exception triggers conservative filter-type handling; this match alone is not a feature outage.
+- <!-- declared-gap:4a400d0f136336e842696c51334c08b1b3777409560e04134265867a2d06fa36 --> `app/api/integration_routes.py:419` (http_exception_positional_501): This integration route returns NOT_CONFIGURED when its Redis dependency is unavailable.
+- <!-- declared-gap:f8f2f598700b21304f10c42a03e694e8597e6c0af4f7a1bbeedca006d0e1a324 --> `app/api/live_monitoring_routes.py:498` (status_code_501): Supervisor takeover returns 501 when the adapter reports an unsupported capability; live provider behavior is unverified.
+- <!-- declared-gap:10ef5db3b68a9f01a37582cd9bfb4dbbc17c471f30d3b5246f5670739c06f890 --> `app/api/live_monitoring_routes.py:991` (status_code_501): Supervisor takeover returns 501 when the adapter reports an unsupported capability; live provider behavior is unverified.
+- <!-- declared-gap:9c373cabe624a5304076ead4355a5e58b16c4870a183f424627f8527c587a46b --> `app/api/number_trust_routes.py:105` (status_code_501): Number-trust route converts a carrier configuration failure into 501; this does not prove a provider is live.
+- <!-- declared-gap:5f0cc3edb7890310229ab6726e2d415d0ff0c47ecfd202286c1d6ae05d1ced27 --> `app/api/post_call_analysis_routes.py:297` (http_exception_positional_501): Backfill admission returns 501 when its Redis rate limiter is unavailable.
+- <!-- declared-gap:1529fa0d8f96da1a6f30cb95f39c37e4b3c4b0e5a71e1498cc706524e192bbe6 --> `app/api/post_call_analysis_routes.py:483` (unsupported_capability): Analysis cache-clear is refused with 409 because analyses are persisted evidence, not a disposable cache.
+- <!-- declared-gap:7c2a945796669f742513ff084cf6e038d46bf7cb42ef3a46d14a06eb3ec374aa --> `app/api/qa_routes.py:575` (http_exception_positional_501): The QA route fails closed when Redis-backed rate limiting is unavailable.
+- <!-- declared-gap:ece7d696d5e414894fecc24d67e6612c8891883a571ad0168b1430d49fc68789 --> `app/api/transfer_control_routes.py:752` (unsupported_capability): Cancel transfer documents a 501 refusal when a provider has no verified cancellation capability.
+- <!-- declared-gap:6bb9e8dbc14d123ce687fc64343c017bc88bb03d1a51ff526069a62bb23b5549 --> `app/api/webhook_lifecycle_routes.py:122` (http_exception_positional_501): Webhook writes return 501 when identity secret encryption is unavailable.
+- <!-- declared-gap:d94530045c2ade0936380ca50a34c47130feaed5f31b6b920336183e5378dd71 --> `app/api/webhook_lifecycle_routes.py:175` (http_exception_positional_501): Webhook write rate limiting returns 501 when its Redis backend is unavailable.
+- <!-- declared-gap:c03643a0c13f2f49b3b7e9da6495f0c659e3909479d635631c148a083785b209 --> `app/api/webhook_lifecycle_routes.py:531` (unsupported_capability): Idempotency cache-clear is refused with 409 to prevent deletion of durable receipts.
+- <!-- declared-gap:370274b7bbf5a7cb5905e5a3e644dbdb0b9e43164a26c4708fdc0618d7cb0cac --> `app/api/workflow_event_routes.py:60` (unsupported_capability): Post-call trigger refuses unsupported event/configuration shapes with HTTP 501.
+- <!-- declared-gap:82176cfd67184080fbaac55f9c159e66a5c009e1bc4772f35c6c57081118d5cc --> `app/api/workflow_event_routes.py:60` (http_exception_positional_501): Post-call trigger refuses unsupported event/configuration shapes with HTTP 501.
+- <!-- declared-gap:c5bd3ad48b09d865b10e2e9d9408d047314ff382edd397a207cf872659836bfd --> `app/api/workflow_event_routes.py:72` (unsupported_capability): Post-call trigger refuses workflow graphs outside supported runtime definitions with HTTP 501.
+- <!-- declared-gap:3ac493dc821657671385d264b79dd5e8127eaa450d3dc20feb026fd8963c7545 --> `app/api/workflow_event_routes.py:72` (http_exception_positional_501): Post-call trigger refuses workflow graphs outside supported runtime definitions with HTTP 501.
+- <!-- declared-gap:35b0242038df4e1ddda51033ea7407ae0f7cb26c34359c21ef46edcadc5d1f1b --> `app/api/workflow_event_routes.py:77` (http_exception_positional_501): Post-call trigger configuration returns HTTP 501 if its Redis rate limiter is unavailable.
+- <!-- declared-gap:a8c3beb0ac686c7ec879277e04778a9cf4d016f44e41a3e150ec955d885a51c0 --> `app/auth/identity/scim/filter.py:312` (not_implemented_error): SCIM type coercion catches missing Python-type introspection and leaves the value unchanged; this match alone is not a feature outage.
+- <!-- declared-gap:ae90ef152c2b1aa95f1a3c07d5bfe1305e7325d99744049385b48af9266903d7 --> `app/compliance/qms_adapters.py:3` (not_implemented_text): QMS network transports remain unavailable; configuration and credentials do not prove connectivity.
+- <!-- declared-gap:3034ee479acd269612326078bd9400ed763e572131c22fb1d5d831caf2bc1f9d --> `app/compliance/qms_adapters.py:72` (status_code_501): QMS network transports remain unavailable; configuration and credentials do not prove connectivity.
+- <!-- declared-gap:94c93c20d044b7f89cba88c6ce971b42bf293b08f4f6916d113ff1e6cbf1d809 --> `app/compliance/qms_adapters.py:73` (unsupported_capability): QMS network transports remain unavailable; configuration and credentials do not prove connectivity.
+- <!-- declared-gap:fdccaa9a05aeda10ec4b4fd181e63be0be581785339486053af03b280114355c --> `app/compliance/qms_adapters.py:87` (unsupported_capability): QMS network transports remain unavailable; configuration and credentials do not prove connectivity.
+- <!-- declared-gap:2ac4ad7f96ebeaed929b4bcf6cd12aebcd45f4b53fde06a478d7edfcbe42e8d5 --> `app/compliance/qms_adapters.py:90` (not_implemented_text): QMS network transports remain unavailable; configuration and credentials do not prove connectivity.
+- <!-- declared-gap:bad93ceb5df978937b368e382bf3f30ead6ade08191597b7ea688acc59a9ce29 --> `app/contact_center_v2/errors.py:38` (status_code_501): Contact-center v2 missing-configuration errors use HTTP 501; actual capability availability depends on deployment.
+- <!-- declared-gap:cca1e1faa8999abc22f672be47b22fa19aa53bbfd960e282d6323f6214039dcd --> `app/core/config.py:96` (unsupported_capability): Telnyx media configuration declares unsupported or disabled operation when required credentials or connection settings are incomplete; no live proof.
+- <!-- declared-gap:c6c747dd4174d4f62b6a44ef1e166fdaf37b51b93410755aea912860ba2074f2 --> `app/core/config.py:1116` (unsupported_capability): Telnyx media configuration declares unsupported or disabled operation when required credentials or connection settings are incomplete; no live proof.
+- <!-- declared-gap:f955651fd9003ecc77b951a6cd06024f3e5af125e02f4a8e7e5a7faab75ee661 --> `app/email/providers.py:29` (not_implemented_text): HTTP email accepts only Resend, SendGrid and Mailgun adapter names; other names are rejected and live delivery is unverified.
+- <!-- declared-gap:3c91ce69994329c506c814561abf9b35d10bb1d689fe87d3f66fe07284ee7bb0 --> `app/integrations/crm/base.py:7` (not_implemented_error): Documentation discusses unsupported CRM operations and contract checks; this match is commentary, not evidence of a particular vendor outage.
+- <!-- declared-gap:79497886752ef2d50ca8f8ea43d5fee2a5b6c4e4c2ccad8e4ff9d392f08722fe --> `app/integrations/crm/base.py:17` (not_implemented_text): Documentation discusses unsupported CRM operations and contract checks; this match is commentary, not evidence of a particular vendor outage.
+- <!-- declared-gap:9e48a617cc44275c6f23efc629b556ddf42a78e65137db0ab70ff4368aa27e30 --> `app/messaging/sms.py:817` (status_code_501): Twilio SMS webhook rejects missing authentication token with 501 when signature verification is enabled.
+- <!-- declared-gap:4a589644ad56754d1ba781437bc76f638ad1b11ca37e0fe1dee682b064e560ab --> `app/messaging/channels/base.py:33` (not_implemented_text): Unsupported channel/provider pairs have a typed refusal; the specific supported pairs require separate review.
+- <!-- declared-gap:98698d345f613486de5d4f6b921946f3808ab1817560796fe9146afcc29760ff --> `app/resources/repository.py:22` (not_implemented_error): A caught missing Python-type introspection falls back to string ID handling; this match alone is not a feature outage.
+- <!-- declared-gap:1d62046c2bef9c335beb2056ce3044e5bb8a56f45b8b2d960503e7008f894d02 --> `app/security/kms/__init__.py:34` (status_code_501): External KMS operations without configuration use a 501 not-configured error; no live key-management proof is implied.
+- <!-- declared-gap:e13dd9274e468a8f820edf99f4a660141f25cdf1ec03f8823d674a7a7a551c58 --> `app/services/public_demo_service.py:170` (not_implemented_error): VerificationCodeSender is an interface whose unimplemented call raises; concrete sender behavior and live SMS require separate evidence.
+- <!-- declared-gap:de3ec6a9af959e5165b1e63436e7334495993102bf20aa34b970135b7c8ebcd4 --> `app/telephony/call_control_service.py:327` (unsupported_capability): Call-control hold capability check refuses unsupported provider behavior instead of reporting a successful live operation; no provider evidence is implied.
+- <!-- declared-gap:5702958cddeafd805e6076bf54d082b99c99e74565fde5c2675130ae071de3d5 --> `app/telephony/call_control_service.py:359` (unsupported_capability): Call-control hold adapter refusal refuses unsupported provider behavior instead of reporting a successful live operation; no provider evidence is implied.
+- <!-- declared-gap:344cbbf3556a8d37e7870db95304faa62f697af53ff1bdef68ead215f0046b33 --> `app/telephony/call_control_service.py:409` (unsupported_capability): Call-control resume capability check refuses unsupported provider behavior instead of reporting a successful live operation; no provider evidence is implied.
+- <!-- declared-gap:343deb17feb50525eaee0c31a4a9c2a5c1b4054211c34b4cfa7fdf7491d2da19 --> `app/telephony/call_control_service.py:441` (unsupported_capability): Call-control resume adapter refusal refuses unsupported provider behavior instead of reporting a successful live operation; no provider evidence is implied.
+- <!-- declared-gap:10b1e1f179070ac65d652072ccebd249c9aacc4dcab37dbf7e55f31694b5989d --> `app/telephony/call_control_service.py:619` (unsupported_capability): Call-control transfer-cancel capability check refuses unsupported provider behavior instead of reporting a successful live operation; no provider evidence is implied.
+- <!-- declared-gap:1a413b2e52800bb5f6768b039eacbf8ae4974081247d7a3b1b6f1131747e1ed0 --> `app/telephony/call_control_service.py:656` (unsupported_capability): Call-control transfer-cancel adapter refusal refuses unsupported provider behavior instead of reporting a successful live operation; no provider evidence is implied.
+- <!-- declared-gap:579d113c9d7a3bcaa208a0f8a12d1f03171a1ea7daf225649de67ce8e3f09be6 --> `app/telephony/call_control_service.py:763` (unsupported_capability): Call-control single-leg whisper adapter refusal refuses unsupported provider behavior instead of reporting a successful live operation; no provider evidence is implied.
+- <!-- declared-gap:caff4b6f000d13c08b0bd5bf4fd0e31f10ef38e29f0cbe74dd802c9fb093ad20 --> `app/telephony/call_control_service.py:820` (unsupported_capability): Call-control voice calling capability check refuses unsupported provider behavior instead of reporting a successful live operation; no provider evidence is implied.
+- <!-- declared-gap:6bebdc2ea477455fb3c6a7cb6534f9a4449f4299995ea4a2f987d17de8bbf16b --> `app/telephony/number_trust.py:73` (status_code_501): Number trust returns a 501 not-configured error when a carrier trust API is not configured.
+- <!-- declared-gap:fab99f4e1aee9caa208f863caaccf76237c65aed313f2f2b8cd9b1a04752f2d9 --> `app/telephony/realtime.py:44` (status_code_501): The realtime path has a 501 guard for missing capability or deployment configuration; this record is not live media proof.
+- <!-- declared-gap:ccb53326c993682f7234786c2fa0a1abc556504980cfb522feecadf780d89734 --> `app/telephony/runtime.py:357` (unsupported_capability): Production SIP origination is disabled pending a tenant-scoped trunk and verified TLS/SRTP gateway route.
+- <!-- declared-gap:11207d80bd249a21db6811cc1d8992aa2a21f0e59ad6fc00df541ce0e5e94fd3 --> `app/telephony/telnyx_handler.py:31` (unsupported_capability): The Telnyx media handler closes with an unsupported capability when media capability is unavailable; real calls remain unverified.
+- <!-- declared-gap:2b18f219687f85fe4c4db75ecb5961044afc2735b999f6c9eacddd0ccdf62a17 --> `app/telephony/telnyx_handler.py:372` (unsupported_capability): The Telnyx media handler closes with an unsupported capability when media capability is unavailable; real calls remain unverified.
+- <!-- declared-gap:5a3e4d7526e38f738881a3e51ff384cd5e69d9d97453e3fe462f3901b7eddbf5 --> `app/telephony/transfer.py:386` (not_implemented_text): Production transfer-v2 refuses providers other than Twilio; provider-level live proof is not established.
+- <!-- declared-gap:828e9ab07fa5096c2f7fe9f83427dca308b7b75eb77610f6fbc54d5d88aca3ea --> `app/telephony/transfer.py:402` (not_implemented_text): Automatic transfer retry for live provider calls is unsupported.
+- <!-- declared-gap:d2a97ae87617fb1ee73fdf2bc83856e05adfcbbb50303d6c05ed018b09712bbd --> `app/telephony/vonage_handler.py:101` (status_code_501): Vonage media returns 501 when the deployment is not configured; no real call evidence is established.
+- <!-- declared-gap:59970958569aa6fcaafc87f4e74d2a2fa67942c60ef052c28bb0449a414762de --> `app/telephony/web_transport.py:14` (unsupported_capability): WebRTC offer is signalling-only and negotiated audio is not routed to an agent; missing optional dependency returns 503 in the current handler.
+- <!-- declared-gap:def5862023570d7dfef0c0ded7a38f146ee1ddd3f2edb34bd24da6d7db998d40 --> `app/telephony/web_transport.py:973` (unsupported_capability): WebRTC offer is signalling-only and negotiated audio is not routed to an agent; missing optional dependency returns 503 in the current handler.
+- <!-- declared-gap:6aade5d9cbfe9e7ef5cba729e053b1f5275f97040060c691eac25915b1a9361d --> `app/telephony/web_transport.py:986` (unsupported_capability): WebRTC offer is signalling-only and negotiated audio is not routed to an agent; missing optional dependency returns 503 in the current handler.
+- <!-- declared-gap:073a6578586f1cd8430a322e28be89b154e8e68d85420fe7ac44a100dbc89f20 --> `app/telephony/web_transport.py:1006` (unsupported_capability): WebRTC offer is signalling-only and negotiated audio is not routed to an agent; missing optional dependency returns 503 in the current handler.
+- <!-- declared-gap:6489aeb06136cb580eda85f4daa20f46718af92f7ff1c2565733aa35e7352321 --> `app/telephony/web_transport.py:1007` (unsupported_capability): WebRTC offer is signalling-only and negotiated audio is not routed to an agent; missing optional dependency returns 503 in the current handler.
+- <!-- declared-gap:532f17b99ea8b6c3aee40e23513637cd3794c1897989002baefd63916bcdbeac --> `app/telephony/providers/base.py:366` (not_implemented_text): The base provider contract refuses supervisor takeover unless a concrete provider implements the operation; concrete deployment behavior must be verified.
+- <!-- declared-gap:0dacef35ea2059038be116e49b5178298492c3751564a788bf08569623a296d6 --> `app/telephony/providers/base.py:401` (unsupported_capability): The base provider contract refuses hold unless a concrete provider implements the operation; concrete deployment behavior must be verified.
+- <!-- declared-gap:974d07ca5758d45b2f07f49c82688989e4f4390e94dee2ad1258e05315d99fec --> `app/telephony/providers/base.py:408` (unsupported_capability): The base provider contract refuses hold unless a concrete provider implements the operation; concrete deployment behavior must be verified.
+- <!-- declared-gap:e3f4f0d092919c6c5f82df2a74d112d91868783f2401b26f51149a0afd3b0c23 --> `app/telephony/providers/base.py:416` (unsupported_capability): The base provider contract refuses resume unless a concrete provider implements the operation; concrete deployment behavior must be verified.
+- <!-- declared-gap:abdf0bb441c75f5be7bf4619802a4b4d46c09c35c0f6c6973b0d063f832a5fd1 --> `app/telephony/providers/base.py:424` (unsupported_capability): The base provider contract refuses transfer cancel unless a concrete provider implements the operation; concrete deployment behavior must be verified.
+- <!-- declared-gap:1d5ee8946d82bd33b780a7e2481986962856df5e1748cc0fa38da7abae3ab946 --> `app/telephony/providers/base.py:437` (unsupported_capability): The base provider contract refuses single-leg whisper unless a concrete provider implements the operation; concrete deployment behavior must be verified.
+- <!-- declared-gap:b8e4b102e4dd379f422efc068a2d3797971c26bc3192644e41d557053b09027e --> `app/telephony/providers/base.py:449` (unsupported_capability): The base provider contract refuses conference hold unless a concrete provider implements the operation; concrete deployment behavior must be verified.
+- <!-- declared-gap:7abc329c5a16e5d3b495fe164e4ab6f1616594738b2ff7e84121856a914c6909 --> `app/telephony/providers/base.py:464` (unsupported_capability): The base provider contract refuses conference target unless a concrete provider implements the operation; concrete deployment behavior must be verified.
+- <!-- declared-gap:2c72891f885082d43c0420b78ffb9889e834e0c029e56ebf915af37ca4edb030 --> `app/telephony/providers/base.py:477` (unsupported_capability): The base provider contract refuses conference bridge unless a concrete provider implements the operation; concrete deployment behavior must be verified.
+- <!-- declared-gap:b104037985dbe51e86a87f20331e7c2ec202ac86fe65102f16a4a2f0cb39a0f2 --> `app/telephony/providers/factory.py:134` (unsupported_capability): Media capability resolution can refuse an unsupported or unconfigured provider; actual deployment and carrier media are not proven.
+- <!-- declared-gap:a414dfdd70ed44458816239601ec1fd824578ace72957772fbcb74fd97645f22 --> `app/telephony/providers/factory.py:147` (unsupported_capability): Media capability resolution can refuse an unsupported or unconfigured provider; actual deployment and carrier media are not proven.
+- <!-- declared-gap:0860ec6b90a51cf051fbd3e49f44cc371ced429bd9cb292db7ac352f4729301d --> `app/telephony/providers/factory.py:182` (unsupported_capability): Media capability resolution can refuse an unsupported or unconfigured provider; actual deployment and carrier media are not proven.
+- <!-- declared-gap:c91a3948c9901d311f6d7dc0d4fe7a7bc0ecd7074a67d1d746cdf8c0ba514fd2 --> `app/telephony/providers/telnyx.py:5` (not_implemented_text): Telnyx WhatsApp is unavailable in this adapter.
+- <!-- declared-gap:e854edda045f352a6e1b87f274b74fb84cd7acbda9025983db882a2e5eef9627 --> `app/telephony/providers/telnyx.py:259` (unsupported_capability): Telnyx streaming is refused when required credential or connection configuration is incomplete; no live proof.
+- <!-- declared-gap:135f900d0543646ae646778fc5b4e21933d615d6cfa2f9eb2f10d6e3a96ae88b --> `app/telephony/providers/telnyx.py:422` (not_implemented_text): Telnyx WhatsApp send raises an unsupported capability.
+- <!-- declared-gap:3d3e6301cb8f7ce65252a8619586f981bf4ad12f05aff8baee79b36c47d6c844 --> `app/telephony/providers/vonage.py:644` (not_implemented_text): The Vonage provider capability notes say number provisioning is unavailable; use a supported carrier and verify actual availability.
+- <!-- declared-gap:e6ada15c8009dbbe69f675f7b72992107698f8b18c08c85ed548fe55ed571297 --> `app/webhooks/replay.py:41` (unsupported_capability): Quarantined or legacy-unverified webhook deliveries cannot be replayed without operator review.
+- <!-- declared-gap:0b695e13715cae42d08edfc4b7ec5ef01e292f3163d87037517dbb4e879935fd --> `app/webhooks/replay.py:45` (unsupported_capability): Replay refuses deliveries that have no valid durable outbox event identifier.
 
 ---
 
@@ -81,20 +260,23 @@ Out of **41** tracked capabilities in the verified feature matrix:
 
 Generated by `scripts/make_due_diligence_pack.py`. `MISSING` means the
 artifact was never produced; `STALE` means it is older than 14 days and therefore describes a different
-checkout. Neither is presented as a pass.
+checkout. `PRESENT` describes freshness, not success; consult the
+reported outcome and verification note. A reported pass in a stale or invalid
+artifact describes only the old record, not current verification.
 
-| Evidence | Required | Artifact | Status | Age (days) | Generated (UTC) |
-|---|---|---|---|---|---|
-| `test` | yes | `reports/TEST_EVIDENCE_SUMMARY.json` | **PRESENT** | 0.73 | 2026-11-23T06:26:51Z |
-| `polyglot` | yes | `reports/POLYGLOT_EVIDENCE_SUMMARY.json` | **PRESENT** | 2.76 | 2026-11-21T05:41:33Z |
-| `security` | yes | `reports/SECURITY_EVIDENCE_SUMMARY.json` | **PRESENT** | 5.51 | 2026-11-18T11:51:52Z |
-| `deploy-assets` | yes | `reports/deploy_asset_validation.json` | **PRESENT** | 5.58 | 2026-11-18T10:11:37Z |
-| `staging` | yes | `evidence/staging/2026-11-23/staging_proof.json` | **PRESENT** | 0.73 | 2026-11-23T06:35:20Z |
-| `live` | no (opt-in) | `evidence/live/twilio-twilio-control-plane-20261101T142529Z.json` | **STALE** | 22.4 | 2026-11-01T14:25:29Z |
+| Evidence | Required | Artifact | Status | Reported pass | Age (days) | Generated (UTC) |
+|---|---|---|---|---|---|---|
+| `test` | yes | `reports/TEST_EVIDENCE_SUMMARY.json` | **STALE** | no | 28.26 | 2026-10-30T05:47:28Z |
+| `polyglot` | yes | `reports/POLYGLOT_EVIDENCE_SUMMARY.json` | **STALE** | yes | 28.25 | 2026-10-30T05:54:23Z |
+| `security` | yes | `reports/SECURITY_EVIDENCE_SUMMARY.json` | **PRESENT** | no | 9.01 | 2026-11-18T11:51:52Z |
+| `deploy-assets` | yes | `reports/deploy_asset_validation.json` | **PRESENT** | yes | 9.08 | 2026-11-18T10:11:37Z |
+| `staging` | yes | `evidence/staging/2026-11-23/staging_proof.json` | **PRESENT** | yes | 4.23 | 2026-11-23T06:35:20Z |
+| `live` | no (opt-in) | `evidence/live/telnyx-telnyx-control-plane-20261101T142529Z.json` | **STALE** | no | 25.9 | 2026-11-01T14:25:29Z |
 
 Regenerate with: `python scripts/pytest_chunks.py` then
 `python scripts/reconcile_validation_results.py --ci` (test),
 `make polyglot-evidence`, `make security-evidence`,
 `bash scripts/verify_deploy_assets.sh --json reports/deploy_asset_validation.json`,
 `make staging-proof`, and `python scripts/live_evidence_run.py --group …`.
+
 

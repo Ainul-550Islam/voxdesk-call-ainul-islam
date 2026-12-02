@@ -13,6 +13,7 @@ import hashlib
 import importlib.metadata as importlib_metadata
 import json
 from pathlib import Path
+from urllib.parse import quote
 import re
 import shutil
 import subprocess
@@ -24,6 +25,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.junit_xml import iter_suites  # noqa: E402
+from scripts import scan_declared_gaps  # noqa: E402
 
 PYTHON_KNOWN_LICENSES: dict[str, str] = {
     "fastapi": "MIT",
@@ -409,12 +411,12 @@ def generate_sboms_and_licenses(root: Path) -> dict[str, int]:
 FEATURE_METADATA: dict[int, tuple[str, list[str], str]] = {
     1: ("Voice Pipeline", ["app/agent/latency.py"], "Per-turn STT, LLM TTFT, TTS TTFB, and E2E p50/p95/p99 latency instrumentation persisted to CallLatencyStat and Prometheus histograms."),
     2: ("Voice Pipeline", ["app/agent/turn_taking.py"], "Configurable responsiveness, interruption sensitivity, smart turn hold on incomplete utterances, backchannels, and idle reminder triggers."),
-    3: ("Voice Pipeline", ["app/agent/providers/failover.py", "app/agent/providers/s2s_providers.py"], "Multi-LLM circuit-breaker failover is LIVE; direct speech-to-speech (OpenAI Realtime / Gemini Live) is API_ONLY requiring live upstream WebSocket keys."),
+    3: ("Voice Pipeline", ["app/agent/providers/failover.py", "app/agent/providers/s2s_providers.py"], "Provider and failover behavior requires current real-provider evidence; direct speech-to-speech remains API_ONLY."),
     4: ("Voice Pipeline", ["app/agent/providers/registry.py", "app/agent/providers/failover.py"], "Pluggable STT (Deepgram, AssemblyAI, Whisper) and TTS (ElevenLabs, OpenAI, Cartesia) with automatic circuit-breaker failover."),
     5: ("Voice Pipeline", ["app/api/voice_catalog_routes.py", "app/voice/voice_clone_service.py"], "Unified multi-provider voice catalog and ElevenLabs instant voice cloning with PCM WAV validation and tenant-scoped fingerprinting."),
     6: ("Voice Pipeline", ["app/agent/voice_settings.py", "app/agent/audio/ambient.py", "app/agent/audio/denoise.py"], "Cross-provider speed/volume/stability mapping, ARPAbet/IPA pronunciation normalizer, boosted keywords, 5 synthesized ambient beds, and NoisereduceFilter."),
     7: ("Voice Pipeline", ["app/agent/language.py", "app/core/i18n.py"], "Multilingual STT/TTS model routing (36+ locales) and automatic language detection/switching."),
-    8: ("Agent Builder", ["app/builder/flow_validation.py", "app/builder/flow_runner.py", "app/agent/flow_processor.py"], "Visual 6-node conversation-flow builder (conversation, function, transfer, press_digit, branch, end), graph validator, and runtime FlowProcessor."),
+    8: ("Agent Builder", ["app/builder/flow_validation.py", "app/builder/flow_runner.py", "app/agent/flow_processor.py"], "Conversation-flow builder with node types defined in app/builder/node.py, graph validator, and runtime FlowProcessor."),
     9: ("Agent Builder", ["app/api/agent_version_routes.py"], "Immutable published AgentVersion snapshots, ETag optimistic concurrency, structural diffing, and one-click version rollback."),
     10: ("Agent Builder", ["app/api/v1/telephony_routes.py", "app/telephony/twilio_handler.py"], "Separate inbound_agent_version_id and outbound_agent_version_id bindings per provisioned phone number."),
     11: ("Tools & Actions", ["app/agent/tools/http_tools.py", "app/core/ssrf.py"], "Mid-call templated HTTP webhook tools with SecretStore header injection, HMAC signing, and DNS/IP SSRF blocking."),
@@ -425,7 +427,7 @@ FEATURE_METADATA: dict[int, tuple[str, list[str], str]] = {
     16: ("Tools & Actions", ["app/agent/tools/builtin_calls.py", "app/telephony/dtmf.py"], "Inbound DTMF detection and outbound RFC 2833 + dual-tone PCM waveform generation with per-call rate ceilings."),
     17: ("Telephony & Channels", ["app/agent/tools/voicemail.py"], "Answering Machine Detection (AMD) state machine supporting hangup, leave_message after beep, and ignore."),
     18: ("Telephony & Channels", ["app/api/phone_number_lifecycle_routes.py", "app/telephony/number_provisioning.py", "app/telephony/sip.py"], "Twilio number search/purchase/release with billing balance checks plus custom SIP trunk digest auth and CIDR IP ACLs."),
-    19: ("Telephony & Channels", ["app/telephony/telnyx_handler.py", "app/telephony/providers/factory.py"], "Twilio live AI media streaming is LIVE; Telnyx/Vonage/SignalWire/SIP media streaming is NOT_CONFIGURED without carrier media bridge credentials."),
+    19: ("Telephony & Channels", ["app/telephony/telnyx_handler.py", "app/telephony/providers/factory.py"], "Multi-carrier media capability requires current real-provider evidence; non-Twilio media is not configured by default."),
     20: ("Telephony & Channels", ["app/api/number_trust_routes.py", "app/telephony/number_trust.py"], "STIR/SHAKEN attestation tracking, KYC bundle registration, Twilio Trust Hub status refresh, and spam reputation alerting."),
     21: ("Telephony & Channels", ["app/api/batch_call_routes.py", "app/telephony/outbound.py"], "Outbound batch/power dialer with E.164 normalization, DNC suppression, recipient timezone windows, Redis CPS token bucket, and SKIP LOCKED single-claim guarantee."),
     22: ("Telephony & Channels", ["app/api/web_call_routes.py", "sdk/web/", "sdk/widget/"], "Browser web-call WebSocket media transport, single-use 60s JWT tokens, and origin-allowlisted Shadow DOM embeddable widget."),
@@ -441,7 +443,7 @@ FEATURE_METADATA: dict[int, tuple[str, list[str], str]] = {
     32: ("Quality & Analytics", ["app/api/conductor_routes.py", "app/services/conductor_service.py"], "Conductor AI copilot analyzing real failed call transcripts and proposing simulation-verified prompt/flow patches."),
     33: ("Integrations", ["app/integrations/crm/providers/salesforce.py", "app/api/crm_writeback_routes.py"], "Native Salesforce OAuth 2.0 + PKCE, AES-GCM token storage, SOQL escaping, Contact/Lead upsert, and Task/Case/Opportunity writeback."),
     34: ("Integrations", ["app/api/appointment_routes.py", "app/api/calendar_webhook_routes.py"], "Google Calendar, Microsoft Outlook, and Cal.com booking, rescheduling, cancellation, business-hours enforcement, and idempotent slot locks."),
-    35: ("Enterprise & Compliance", ["app/core/retention.py", "app/audit/redaction.py", "app/telephony/consent.py"], "Technical safeguards (PII redaction, TTL retention purges, legal hold, two-party consent TwiML) are verified; third-party SOC 2/HIPAA/ISO attestation is PLANNED."),
+    35: ("Enterprise & Compliance", ["app/core/retention.py", "app/audit/redaction.py", "app/telephony/consent.py"], "Safeguard code exists; effectiveness is not established by this matrix. Independent attestations and legal agreements remain owner work."),
     36: ("Enterprise & Compliance", ["app/api/sso_routes.py", "app/api/scim_routes.py"], "Enterprise OIDC + PKCE and SAML 2.0 SSO (verified against Keycloak), SCIM 2.0 user/group provisioning with session revocation, RBAC, and PII redaction."),
     37: ("Integrations", ["sdk/web/", "sdk/node/", "sdk/widget/", "sdk/python/"], "First-party @voxdesk/web-sdk, @voxdesk/node-sdk, @voxdesk/widget, and voxdesk Python SDK."),
     38: ("Integrations", ["app/services/automation_service.py"], "Durable tenant-scoped automation rules with environment isolation, idempotency receipts, and exponential backoff."),
@@ -466,21 +468,50 @@ def _parse_verified_matrix(root: Path) -> list[dict[str, str]]:
         fid_int = int(m.group(1))
         fid = str(fid_int)
         fname = m.group(2).strip()
-        cat, locs, desc = FEATURE_METADATA.get(fid_int, ("Platform", [], ""))
+        cat, locs, _description = FEATURE_METADATA.get(fid_int, ("Platform", [], ""))
         rows.append(
             {
                 "id": fid,
                 "category": cat,
                 "feature": fname,
                 "status": parts[1].strip("` "),
-                "provider_evidence": parts[2].strip("` ") if len(parts) >= 5 else "",
+                "evidence_tier": parts[2].strip("` ") if len(parts) >= 6 else "",
+                "provider_evidence": parts[3].strip("` ") if len(parts) >= 6 else "",
                 "evidence_tests": parts[-2],
                 "last_green_run": parts[-1].strip("` "),
                 "code_locations": ", ".join(f"`{p}`" for p in locs),
-                "notes": desc,
+                "notes": "Review the code and capability-specific evidence before making a claim.",
             }
         )
     return rows
+
+
+def _declared_gap_section(root: Path) -> list[str]:
+    """Render a non-self-approving scanner report; preserve manual markers.
+
+    Fail closed on missing or invalid inputs. Existing reviewed marker lines are
+    carried forward exactly, but newly detected findings never become markers.
+    Do not include matched source lines, which can contain credentials or PII.
+    """
+    doc = root / "docs/DUE_DILIGENCE/KNOWN_LIMITATIONS.md"
+    allowlist = root / "scripts/declared_gaps_allowlist.json"
+    report = scan_declared_gaps.collect_report(root, doc, allowlist)
+    source = doc.read_text(encoding="utf-8")
+    reviewed = [line for line in source.splitlines() if scan_declared_gaps.MARKER.search(line)]
+    result = ["", "## Declared-gap scanner (bounded source-pattern report)", "",
+              "This is a lexical scan, not a complete capability, privacy, or security audit.",
+              f"Matches: **{report['findings_count']}**; unlisted: **{report['unlisted_count']}**.",
+              "Paths and line numbers may be stale after a source change. Source text is omitted.",
+              "A documented or allowlisted match is not proof of an implemented capability.", "",
+              "| Path | Line | Rule | Disposition | Finding ID |", "|---|---:|---|---|---|"]
+    for finding in report["findings"]:
+        safe_path = quote(finding["path"], safe="/._-")
+        result.append(f"| `{safe_path}` | {finding['line']} | `{finding['rule']}` | "
+                      f"{finding['disposition']} | `{finding['id']}` |")
+    if reviewed:
+        result.extend(["", "### Previously reviewed markers (manual)", ""])
+        result.extend(reviewed)
+    return result
 
 
 def generate_known_limitations(
@@ -489,6 +520,7 @@ def generate_known_limitations(
     evidence: dict[str, dict] | None = None,
     repo_stats: dict[str, object] | None = None,
 ) -> None:
+    gap_section = _declared_gap_section(root)
     non_live = [r for r in matrix_rows if r["status"] != "LIVE"]
     dd_dir = root / "docs" / "DUE_DILIGENCE"
     dd_dir.mkdir(parents=True, exist_ok=True)
@@ -514,22 +546,30 @@ def generate_known_limitations(
         "",
         "Per Rule `R11` and Gate `G9`, any capability whose verified status is",
         "`API_ONLY`, `NOT_CONFIGURED`, or `PLANNED` is explicitly listed here so",
-        "buyers have complete visibility before acquisition.",
+        "buyers can see these declared rows; this list is not complete. Matrix status does not",
+        "establish real-provider evidence: fixture-backed runs are not carrier calls.",
         "",
-        "## Verified Repository Baseline (`docs/STATS.json`)",
+        "## Recorded Repository Statistics (`docs/STATS.json`; not freshly verified)",
         "",
         f"- **Source files**: `{src_files}` (`{src_lines:,}` physical lines)",
         f"- **Registered FastAPI routes**: `{reg_routes}`",
-        f"- **Collected pytest nodes**: `{collected_nodes:,}` (collection count; `{junit_passed:,}` passed JUnit test executions recorded in `docs/STATS.json`)",
+        f"- **Collected pytest nodes**: `{collected_nodes:,}` (collection count; `{junit_passed:,}` passed JUnit test executions recorded in `docs/STATS.json`; those files may be historical and were not rerun by the pack generator)",
         f"- **Alembic migration head**: `{alembic_head}`",
         "",
         "---",
+        "",
+        "## Current package and schema limitations",
+        "",
+        "Schema parity and all sell gates are not established merely by generating",
+        "this pack. See `docs/PART19_SCHEMA_DRIFT.md` for the unfiltered PostgreSQL",
+        "comparison and `docs/STATS.json` for fail-closed gate status. Historical",
+        "disaster-recovery and provider artifacts do not prove this checkout.",
         "",
         "## 1. Non-`LIVE` Rows in `FEATURE_MATRIX_VERIFIED.md`",
         "",
         f"Out of **{len(matrix_rows)}** tracked capabilities in the verified feature matrix:",
         f"- **`LIVE`**: **{sum(1 for r in matrix_rows if r['status'] == 'LIVE')}** capabilities",
-        f"- **Non-`LIVE` (`API_ONLY` / `NOT_CONFIGURED` / `PLANNED`)**: **{len(non_live)}** capabilities",
+        f"- **Non-`LIVE` (including offline-labelled rows)**: **{len(non_live)}** capabilities",
         "",
         "| # | Category | Feature | Verified Status | Code Locations | Honest Disclosure & What Remains |",
         "|---:|---|---|---|---|---|",
@@ -540,61 +580,25 @@ def generate_known_limitations(
             f"| {row['id']} | {row['category']} | **{row['feature']}** | `{row['status']}` | {locs} | {row['notes']} |"
         )
 
-    lines.extend(
-        [
-            "",
-            "---",
-            "",
-            "## 2. Detailed Technical Breakdown of Non-`LIVE` Items",
-            "",
-            "### Matrix `#3` — Speech-to-Speech (`API_ONLY`)",
-            "- **What is `LIVE`**: Cascaded STT -> LLM -> TTS voice pipeline with automatic",
-            "  multi-provider circuit-breaker failover (`OpenAI`, `Anthropic`, `Gemini`, `Azure`,",
-            "  `Groq`, `Together`) is verified end-to-end.",
-            "- **What is `API_ONLY`**: Direct speech-to-speech (`app/agent/providers/s2s_providers.py`,",
-            "  `app/agent/s2s/openai_realtime.py`, and `app/agent/s2s/gemini_live.py`) is gated behind `ENABLE_S2S=true` and",
-            "  live upstream OpenAI Realtime / Gemini Live WebSocket API credentials.",
-            "",
-            "### Matrix `#19` — Multi-Carrier Live AI Media Streaming (`NOT_CONFIGURED`)",
-            "- **What is `LIVE`**: Full bi-directional Twilio Media Streams (`/telephony/ws`)",
-            "  with mu-law 8 kHz audio, barge-in interruption, DTMF, warm/cold transfer,",
-            "  and live supervisor listen/whisper/takeover.",
-            "- **What is `NOT_CONFIGURED`**: Non-Twilio carriers (`Telnyx`, `Vonage`,",
-            "  `SignalWire`, `Bandwidth`, and direct SIP RTP media streams) have control-plane",
-            "  adapters and explicit capability flags (`supports_ai_media_stream=False` by",
-            "  default) that return `501 UNSUPPORTED_CAPABILITY` unless external carrier",
-            "  media-stream bridging is configured.",
-            "",
-            "### Matrix `#35` — HIPAA / SOC 2 Type II / GDPR / ISO 27001 (`PLANNED`)",
-            "- **What is `LIVE`**: Technical compliance safeguards — Luhn credit-card and",
-            "  SSN PII redaction (`app/gdpr/redact.py`, `app/audit/redaction.py`), per-agent TTL retention",
-            "  purges with legal-hold exemption (`app/core/retention.py`), two-party",
-            "  recording consent TwiML (`app/telephony/consent.py`), AES-256-GCM secret",
-            "  encryption (`app/integrations/crm/crypto.py`, `app/security/secret_store.py`), and tamper-evident hash-chained audit",
-            "  logs (`app/compliance_v2/audit_integrity/export_bundle.py`).",
-            "- **What is `PLANNED`**: Formal third-party auditor attestation reports (SOC 2",
-            "  Type II CPA audit, HIPAA BAA legal review, ISO 27001 certification) must be",
-            "  obtained by the buyer's legal and compliance organization against their",
-            "  production cloud environment.",
-            "",
-            "---",
-            "",
-            "## 3. Operational & Capacity Boundaries",
-            "",
-            "1. **Single-Worker Voice Concurrency Knee**: As measured in",
-            "   [`docs/CAPACITY_MODEL.md`](../CAPACITY_MODEL.md), a single Python",
-            "   Uvicorn worker on 2 vCPU / 2 GB RAM sustains **20 concurrent calls** with",
-            "   real-time spectral denoise enabled (`NoisereduceFilter`) or **30 concurrent",
-            "   calls** with denoise disabled while keeping pipeline `e2e_p95 < 500 ms`.",
-            "   Higher concurrency scales horizontally via Kubernetes HPA (`infra/helm/voxdesk/templates/api.yaml`).",
-            "2. **External Provider Keys Required for Live PSTN / AI Calls**: In offline CI,",
-            "   provider calls are exercised against deterministic local fakes (`respx`,",
-            "   `FakeTwilioRestClient`, `FakeSTT` / `FakeLLM` / `FakeTTS`). Live PSTN and AI calls require",
-            "   operator-supplied credentials (`TWILIO_*`, `DEEPGRAM_API_KEY`,",
-            "   `ELEVENLABS_API_KEY`, `OPENAI_API_KEY`) validated by",
-            "   `.github/workflows/real-integrations.yml`.",
-        ]
-    )
+    lines.extend([
+        "", "## Operational and evidence boundaries", "",
+        "Offline tests and historic artifacts are not proof of live provider behavior,",
+        "schema parity, security, regulatory status, capacity or completed sale gates.",
+        "Transfer, telephony, messaging, QMS and integration availability must be",
+        "checked against the code and current provider evidence for each deployment.",
+        "Third-party audit, legal agreements and independently scheduled testing",
+        "are owner actions and cannot be inferred from this generated document.", "",
+        "- QMS Veeva Vault, MasterControl and ETQ network operations are unavailable",
+        "  in `app/compliance/qms_adapters.py`; credentials do not prove connectivity.",
+        "- Telnyx WhatsApp is unavailable in `app/telephony/providers/telnyx.py`.",
+        "- Twilio SMS webhook signature enforcement returns 501 when its auth token",
+        "  is missing and verification is not bypassed (`app/messaging/sms.py`).",
+        "- Supervisor takeover can return 501 for unsupported provider capabilities",
+        "  (`app/api/live_monitoring_routes.py`); live-carrier behavior is unverified.",
+        "- `app/email/providers.py` has HTTP adapters for Resend, SendGrid and",
+        "  Mailgun; other HTTP adapter names are rejected. Availability is unverified.",
+    ])
+    lines.extend(gap_section)
 
     if evidence:
         lines.extend(render_evidence_freshness(evidence))
@@ -610,24 +614,26 @@ def generate_listing_copy(root: Path, matrix_rows: list[dict[str, str]], stats: 
         "# VoxDesk — Verified Marketplace Listing Copy (Fiverr / Upwork / Acquire)",
         "",
         "This file is automatically generated by `scripts/make_due_diligence_pack.py`",
-        "exclusively from the **`LIVE`** rows of [`docs/SALES/FEATURE_MATRIX_VERIFIED.md`](FEATURE_MATRIX_VERIFIED.md).",
+        "from the **`LIVE`** rows of [`docs/SALES/FEATURE_MATRIX_VERIFIED.md`](FEATURE_MATRIX_VERIFIED.md); statuses require independent evidence review.",
         "",
         f"- **Included `LIVE` Capabilities**: `{len(live_rows)}` / `{len(matrix_rows)}`",
-        f"- **Excluded Non-`LIVE` Capabilities**: `{len(non_live_rows)}` (`#3` Speech-to-Speech `API_ONLY`, `#19` Multi-Carrier Media `NOT_CONFIGURED`, `#35` Third-Party Compliance Attestation `PLANNED`)",
+        f"- **Excluded Non-`LIVE` Capabilities**: `{len(non_live_rows)}` (including offline-labelled rows).",
         "",
         "---",
         "",
         "## 1. Headline & Executive Summary (Copy-Paste Ready)",
         "",
-        "**Title**: Turnkey Multi-Tenant AI Voice Agent Platform (Twilio + Pipecat + React Flow Builder + WebRTC SDKs + Enterprise SSO/SCIM)",
+        "**Title**: VoxDesk source platform — capability and evidence review required",
         "",
         "**Summary**:",
         "VoxDesk (`voxdesk-call`) is a self-hosted, multi-tenant AI Voice & Omnichannel",
-        f"Contact Center platform built on FastAPI, PostgreSQL 16 (`{stats['table_count']}` registered tables at head",
-        f"migration `{stats['migration_head']}`), Pipecat 0.0.94, React 18 / Next.js 14,",
+        f"Contact Center platform built on FastAPI and PostgreSQL. Observed source head: `{stats['migration_head']}`.",
+        f"Recorded model-table count: `{stats['table_count']}`; this is not database parity proof.",
+        "Other components include Pipecat 0.0.94, React 18 / Next.js 14,",
         "Go realtime/signaling services, and a Rust RFC 5764 DTLS-SRTP media engine.",
-        "Every advertised capability below is verified `LIVE` by automated JUnit test",
-        "suites (`make verify-sale`).",
+        "The matrix `LIVE` label reflects recorded test evidence, which may be historical",
+        "or fixture-backed; it does not establish current live-provider proof or a",
+        "passing `make verify-sale`. Consult `docs/STATS.json` for gate status.",
         "",
         "---",
         "",
@@ -670,8 +676,8 @@ def generate_listing_copy(root: Path, matrix_rows: list[dict[str, str]], stats: 
             "",
             "## 3. Transparent Disclosures (What Is Not Claimed as `LIVE`)",
             "",
-            "To ensure 100% technical accuracy during buyer due diligence, the following",
-            "3 matrix rows are explicitly disclosed as non-`LIVE`:",
+            "The following matrix rows are not labelled `LIVE` in this generated snapshot.",
+            "This disclosure is not a complete technical audit:",
         ]
     )
     for r in non_live_rows:
@@ -737,14 +743,95 @@ def _age_days(stamp: str | None, *, as_of: datetime | None = None) -> float | No
     reference = as_of or datetime.now(timezone.utc)
     if reference.tzinfo is None:
         reference = reference.replace(tzinfo=timezone.utc)
-    # A date-stamped archive is assessed at the end of that UTC day. Clamp
-    # future-dated evidence to age zero rather than reporting negative age.
-    return max(0.0, (reference - moment).total_seconds() / 86400.0)
+    # Preserve negative ages so future-dated artifacts fail closed.
+    return (reference - moment).total_seconds() / 86400.0
 
 
 def _newest_json(directory: Path) -> Path | None:
     candidates = sorted(directory.rglob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
     return candidates[0] if candidates else None
+
+
+def _reported_evidence_pass(root: Path, key: str, doc: dict) -> tuple[bool, str]:
+    """Require a meaningful successful result, not merely a fresh JSON file.
+
+    The result remains a reported outcome; it is not independent live proof.
+    """
+    if key == "test":
+        counts = doc.get("counts")
+        if (doc.get("schema") != "voxdesk.test_evidence_summary/v1"
+                or doc.get("reconciled") is not True or doc.get("successful") is not True
+                or doc.get("junit_verified") is not True or doc.get("source_verified") is not True
+                or not isinstance(counts, dict)):
+            return False, "test results are not a successful strict reconciliation"
+        if any(counts.get(name) != 0 for name in ("failed", "error", "xpassed", "not_run")):
+            return False, "test results contain failures or unrun cases"
+        population = doc.get("population")
+        if not isinstance(population, int) or isinstance(population, bool) or population <= 0:
+            return False, "test population is missing or empty"
+        try:
+            measured = json.loads((root / "docs" / "STATS.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False, "current collected population is unavailable"
+        if (not isinstance(measured, dict) or measured.get("collected_pytest_nodes") != population
+                or doc.get("marker") != ""):
+            return False, "test evidence does not cover the current unfiltered population"
+        from scripts.pytest_chunks import source_fingerprint
+        if doc.get("source_fingerprint") != source_fingerprint(root):
+            return False, "test evidence source fingerprint does not match the current source"
+        artifacts = doc.get("artifacts")
+        if not isinstance(artifacts, list) or len(artifacts) != 2:
+            return False, "test evidence requires results JSON and merged JUnit"
+        raw = None
+        for index, item in enumerate(artifacts):
+            if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+                return False, "test artifact metadata is malformed"
+            candidate = (root / item["path"]).resolve()
+            if not candidate.is_relative_to(root.resolve()) or not candidate.is_file():
+                return False, "test evidence source artifact is absent"
+            if _sha256_file(candidate) != item.get("sha256"):
+                return False, "test evidence source artifact checksum mismatch"
+            if index == 0:
+                from scripts.reconcile_validation_results import reconcile
+                try:
+                    raw = json.loads(candidate.read_text(encoding="utf-8"))
+                    if (not isinstance(raw, dict) or not isinstance(raw.get("nodes"), list)
+                            or raw.get("marker") != ""):
+                        return False, "test results are filtered or have no node list"
+                    findings = reconcile(raw)
+                except (OSError, ValueError, TypeError):
+                    return False, "test results could not be reconciled"
+                if (findings["problems"] or findings["population"] != population
+                        or raw.get("source_fingerprint") != doc.get("source_fingerprint")
+                        or any(findings["counts"].get(name, 0) != counts.get(name, 0)
+                               for name in ("passed", "failed", "error", "skipped", "xfailed", "xpassed", "not_run"))
+                        or any(group["category"] == "unexplained" for group in findings["skip_groups"])):
+                    return False, "test results disagree with the reported summary"
+            else:
+                from scripts.reconcile_validation_results import verify_junit_against_results
+                if raw is None or verify_junit_against_results(raw, candidate):
+                    return False, "merged JUnit disagrees with test results"
+        return True, "strict test reconciliation and artifact checksums passed"
+    schemas = {
+        "polyglot": ("voxdesk.polyglot_evidence/v1", "services"),
+        "security": ("voxdesk.security_evidence/v1", "scanners"),
+        "deploy-assets": ("voxdesk.deploy_asset_validation/v1", "results"),
+        "staging": ("voxdesk.staging_proof/v1", "steps"),
+    }
+    if key in schemas:
+        expected_schema, rows = schemas[key]
+        if (doc.get("schema") != expected_schema or not isinstance(doc.get(rows), list)
+                or not doc[rows]):
+            return False, "artifact schema or component results are missing"
+        if str(doc.get("overall", "")).upper() != "PASS" or doc.get("problems"):
+            return False, "artifact does not report an overall pass"
+        if key == "polyglot" and (not isinstance(doc.get("counts"), dict)
+                                  or doc["counts"].get("failed") != 0):
+            return False, "polyglot failure count is not zero"
+        if key == "deploy-assets" and doc.get("failed") != 0:
+            return False, "deployment validation failure count is not zero"
+        return True, "artifact reports PASS; deployment and provider proof remain separate"
+    return False, "optional evidence is not a required gate result"
 
 
 def collect_evidence(
@@ -778,6 +865,8 @@ def collect_evidence(
                 "age_days": None,
                 "generated_at": None,
                 "summary": {},
+                "reported_pass": False,
+                "verification_note": "artifact missing",
             }
             continue
 
@@ -785,19 +874,26 @@ def collect_evidence(
         age = _age_days(stamp, as_of=as_of)
         stale = age is not None and age > max_age_days
         summary: dict = {}
+        doc: dict = {}
+        valid_doc = False
         try:
             doc = json.loads(chosen.read_text(encoding="utf-8"))
             if isinstance(doc, dict):
+                valid_doc = True
                 for field in ("overall", "status", "total", "counts", "checks_run", "failed"):
                     if field in doc:
                         summary[field] = doc[field]
         except (OSError, json.JSONDecodeError):
             summary = {"parse_error": True}
+        reported_pass, verification_note = _reported_evidence_pass(root, key, doc) if valid_doc else (False, "invalid JSON object")
+        invalid = not valid_doc or age is None or age < 0
         report[key] = {
             "key": key,
             "path": rel,
             "optional": optional,
-            "status": "STALE" if stale else "PRESENT",
+            "status": "INVALID" if invalid else "STALE" if stale else "PRESENT",
+            "reported_pass": reported_pass,
+            "verification_note": verification_note,
             "artifact": str(chosen.relative_to(root)),
             "age_days": round(age, 2) if age is not None else None,
             "generated_at": stamp,
@@ -819,6 +915,10 @@ def evidence_problems(evidence: dict[str, dict]) -> list[str]:
                 f"{key}: {row['artifact']} is STALE "
                 f"({row['age_days']} days old, limit {EVIDENCE_MAX_AGE_DAYS})"
             )
+        elif row["status"] == "INVALID":
+            problems.append(f"{key}: {row['artifact']} is INVALID or future-dated")
+        elif not row.get("reported_pass", False):
+            problems.append(f"{key}: {row['artifact']} is NOT VERIFIED ({row.get('verification_note')})")
     return problems
 
 
@@ -833,15 +933,18 @@ def render_evidence_freshness(evidence: dict[str, dict]) -> list[str]:
         "Generated by `scripts/make_due_diligence_pack.py`. `MISSING` means the",
         "artifact was never produced; `STALE` means it is older than "
         f"{EVIDENCE_MAX_AGE_DAYS} days and therefore describes a different",
-        "checkout. Neither is presented as a pass.",
+        "checkout. `PRESENT` describes freshness, not success; consult the",
+        "reported outcome and verification note. A reported pass in a stale or invalid",
+        "artifact describes only the old record, not current verification.",
         "",
-        "| Evidence | Required | Artifact | Status | Age (days) | Generated (UTC) |",
-        "|---|---|---|---|---|---|",
+        "| Evidence | Required | Artifact | Status | Reported pass | Age (days) | Generated (UTC) |",
+        "|---|---|---|---|---|---|---|",
     ]
     for row in evidence.values():
         lines.append(
             f"| `{row['key']}` | {'yes' if not row['optional'] else 'no (opt-in)'} | "
             f"`{row['artifact'] or row['path']}` | **{row['status']}** | "
+            f"{'yes' if row.get('reported_pass') else 'no'} | "
             f"{row['age_days'] if row['age_days'] is not None else '—'} | "
             f"{row['generated_at'] or '—'} |"
         )
@@ -1091,8 +1194,8 @@ def generate_due_diligence_readme(
         "| **Architecture** | [`docs/DUE_DILIGENCE/ARCHITECTURE.md`](ARCHITECTURE.md) | 5 Mermaid diagrams: Live PSTN call path, Control Plane, Durable Outbox/Jobs, Go/Rust/C++ Realtime SFU, and Browser Web-Call path. |",
         f"| **Test Report** | [`docs/DUE_DILIGENCE/TEST_REPORT.md`](TEST_REPORT.md) | Batch 07 platform tests: `{int(stats['batch07_passed'])}` passed; truth guards: `{int(stats['truth_passed'])}` passed; `{int(stats['collected_pytest_nodes']):,}` pytest nodes collected (collection, not execution). Historical UI/polyglot reports and exact toolchain availability are identified explicitly. |",
         "| **Git History** | [`docs/DUE_DILIGENCE/GIT_HISTORY.md`](GIT_HISTORY.md) | Factual log of all 6 commits in `.git`, including the Oct 3, 2026 NUL-byte corruption incident and its permanent CI guard (`scripts/verify_no_null_bytes.py`). |",
-        "| **Known Limitations** | [`docs/DUE_DILIGENCE/KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) | Auto-generated disclosure of the 3 non-`LIVE` feature rows (`#3` `API_ONLY`, `#19` `NOT_CONFIGURED`, `#35` `PLANNED`) and single-worker concurrency limits. |",
-        "| **Verified Feature Matrix** | [`docs/SALES/FEATURE_MATRIX_VERIFIED.md`](../SALES/FEATURE_MATRIX_VERIFIED.md) | 41-row capability matrix (`38 LIVE`, `1 API_ONLY`, `1 NOT_CONFIGURED`, `1 PLANNED`) generated from `tests/truth/feature_manifest.yaml` and `evidence/junit/feature_evidence.xml`. |",
+        "| **Known Limitations** | [`docs/DUE_DILIGENCE/KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) | Generated disclosure; lexical scanner findings are not a complete audit. |",
+        "| **Verified Feature Matrix** | [`docs/SALES/FEATURE_MATRIX_VERIFIED.md`](../SALES/FEATURE_MATRIX_VERIFIED.md) | Generated evidence-based matrix; offline evidence is not live-provider proof. |",
         "| **Competitive Comparison** | [`docs/SALES/COMPETITIVE_COMPARISON.md`](../SALES/COMPETITIVE_COMPARISON.md) | Sourced 41-row comparison vs. Retell AI with vendor claims explicitly labelled. |",
         "| **Pricing & Sell Gates** | [`docs/SALES/PRICING_AND_TIERS.md`](../SALES/PRICING_AND_TIERS.md) | Band A / B / C commercial tiers mapped to Gates `G0`–`G9`, handoff terms, and explicit exclusions. |",
         "| **Marketplace Listing Copy** | [`docs/SALES/LISTING_COPY.md`](../SALES/LISTING_COPY.md) | Auto-generated Fiverr/Upwork/Acquire copy built strictly from `LIVE` rows. |",
@@ -1321,6 +1424,10 @@ def main(argv: list[str] | None = None) -> int:
         else stats
     )
     generate_known_limitations(ROOT, matrix_rows, evidence, stats_payload)
+    gap_report = scan_declared_gaps.collect_report(
+        ROOT, ROOT / "docs/DUE_DILIGENCE/KNOWN_LIMITATIONS.md",
+        ROOT / "scripts/declared_gaps_allowlist.json",
+    )
     generate_listing_copy(ROOT, matrix_rows, stats)
     pack_name = f"due-diligence-{args.date}.zip"
     generate_due_diligence_readme(ROOT, stats, sbom_counts, pack_name, evidence)
@@ -1347,6 +1454,12 @@ def main(argv: list[str] | None = None) -> int:
                     for row in evidence.values()
                 ],
                 "evidence_problems": problems,
+                "declared_gap_scan": {
+                    "complete": gap_report["complete"],
+                    "matches": gap_report["findings_count"],
+                    "unlisted": gap_report["unlisted_count"],
+                    "scope": gap_report["scope"],
+                },
             },
             indent=2,
         )

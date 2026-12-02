@@ -185,6 +185,31 @@ async def evaluate_dnc(
     )
 
 
+async def evaluate_dnc_many(
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    phones: list[str],
+    *,
+    environment_id: uuid.UUID | None = None,
+    agent_id: str | None = None,
+    lead_ids: dict[str, uuid.UUID] | None = None,
+    max_rows: int = 250_000,
+) -> dict[str, DncVerdict]:
+    """Evaluate legacy DNC sources once per batch; this is NOT indexed cutover.
+
+    Results are keyed by the original phone strings. Existing single-number
+    evaluation remains unchanged. This transitional implementation still scans
+    tenant rows, does not integrate dispatch, and requires a properly scoped
+    session. Errors or limits must never be interpreted as permission to dial.
+    """
+    from app.telephony.dnc_batch_legacy import evaluate_legacy_batch
+
+    return await evaluate_legacy_batch(
+        db, tenant_id, phones, environment_id=environment_id,
+        agent_id=agent_id, lead_ids=lead_ids, max_rows=max_rows,
+    )
+
+
 async def is_blocked(
     db: AsyncSession,
     tenant_id: uuid.UUID,

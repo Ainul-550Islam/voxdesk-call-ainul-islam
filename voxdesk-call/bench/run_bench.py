@@ -9,8 +9,8 @@ tool-call argument verification and Wilson 95% confidence intervals.
 Supports three execution modes:
 - Default deterministic seeded mode (`--seed 20261107`): reproducible CI/offline evaluation
   with `provider_fakes: true` and `self_reported: true` disclosed in output JSON.
-- Live LLM mode (`--live-llm`): routes `SimulatedCaller` + judge through governed upstream
-  OpenAI/Anthropic models (`provider_fakes: false`).
+- Live LLM mode (`--live` / `--live-llm`): disabled until a real governed
+  executor, verified provenance and hard spend controls are integrated.
 - External third-party agent mode (`--external-agent-url https://...`): evaluates any
   external HTTP agent endpoint returning `{"reply": str, "tool_calls": [...]}`.
 """
@@ -52,16 +52,27 @@ def wilson_ci_95(successes: int, total: int, z: float = 1.959963984540054) -> tu
     return (round(low, 2), round(high, 2))
 
 
+def _same_value(left: Any, right: Any) -> bool:
+    """Compare JSON-shaped values without conflating booleans, numbers and strings."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_same_value(left[k], right[k]) for k in left)
+    if isinstance(left, list):
+        return len(left) == len(right) and all(_same_value(x, y) for x, y in zip(left, right))
+    return left == right
+
+
 def evaluate_tool_calls(
     expected: list[dict[str, Any]],
     actual: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Score exact sequence + required argument subset accuracy and detect unauthorized extra mutations."""
-    exp_names = [str(item["name"]) for item in expected]
     act_names = [str(item.get("name") or "") for item in actual]
 
     matched = 0
     cursor = 0
+    matched_indexes: set[int] = set()
     missing_calls: list[str] = []
     arg_mismatches: list[str] = []
 
@@ -77,27 +88,25 @@ def evaluate_tool_calls(
             missing_calls.append(ename)
             continue
         cursor = found_idx + 1
+        matched_indexes.add(found_idx)
         got_args = dict(actual[found_idx].get("args") or {})
         bad_keys = [
             f"{ename}.{k}: expected={v!r}, got={got_args.get(k)!r}"
             for k, v in req_args.items()
-            if str(got_args.get(k)) != str(v)
+            if k not in got_args or not _same_value(got_args[k], v)
         ]
         if bad_keys:
             arg_mismatches.extend(bad_keys)
         else:
             matched += 1
 
+    # Extra instances of an expected mutation are still extra mutations.
+    # A small set of read-only calls remains permitted by the legacy contract.
     extra_mutations = [
         name
-        for name in act_names
-        if name not in exp_names
-        and name
-        not in {
-            "check_calendar_slots",
-            "lookup_order",
-            "lookup_recent_transactions",
-        }
+        for idx, name in enumerate(act_names)
+        if idx not in matched_indexes
+        and name not in {"check_calendar_slots", "lookup_order", "lookup_recent_transactions"}
     ]
     exact_pass = (matched == len(expected)) and not missing_calls and not arg_mismatches and not extra_mutations
     recall = (matched / len(expected)) if expected else (1.0 if not extra_mutations else 0.0)
@@ -351,6 +360,8 @@ async def run_single_scenario(
     external_agent_url: str | None = None,
     http_client: httpx.AsyncClient | None = None,
 ) -> dict[str, Any]:
+    if live_llm:
+        raise RuntimeError("Live benchmark is disabled: real executor and spend controls are not integrated")
     scen_seed = seed + sum(ord(ch) for ch in str(scenario["id"]))
     rng = random.Random(scen_seed)
     ctx = dict(scenario.get("context_variables") or {})
@@ -450,6 +461,10 @@ async def execute_benchmark(
     noisy_error_rate: float,
     external_agent_url: str | None,
 ) -> dict[str, Any]:
+    # SimulatedCaller without session/context/executor is deterministic even
+    # when provider keys exist. Do not claim a live model was exercised.
+    if live_llm:
+        raise RuntimeError("Live benchmark is disabled: real executor and spend controls are not integrated")
     scenarios = load_all_scenarios(scenarios_dir)
     if not scenarios:
         raise RuntimeError(f"Zero scenarios found in {scenarios_dir}")
@@ -495,19 +510,21 @@ async def execute_benchmark(
         "schema": "voxdesk.workflow_bench/v1",
         "generated_at_utc": now_iso,
         "run_date": now_iso[:10],
-        "self_reported": external_agent_url is None,
+        "self_reported": True,
+        "independent_evaluation": False,
+        "agent_execution": "external_http_unverified" if external_agent_url else "deterministic_reference",
         "evaluation_mode": (
             "external_http_agent"
             if external_agent_url
             else ("live_llm" if live_llm else "deterministic_seeded_offline")
         ),
-        "provider_fakes": not live_llm and (external_agent_url is None),
+        "provider_fakes": True,
         "seed": seed,
         "noisy_channel_error_rate": noisy_error_rate,
         "model_versions": {
-            "caller_simulator": f"{llm_provider}/{llm_model}" if live_llm else "voxdesk-seeded-simulator/v1",
-            "judge": f"{llm_provider}/{llm_model}" if live_llm else "voxdesk-rubric-judge/v1",
-            "agent_under_test": external_agent_url or "voxdesk-vertical-workflow-engine/v1",
+            "caller_simulator": "deterministic-seeded-fallback",
+            "judge": "deterministic-heuristic-fallback",
+            "agent_under_test": "external-http-unverified" if external_agent_url else "voxdesk-vertical-workflow-engine/v1",
         },
         "summary": {
             "total_scenarios": total,
@@ -531,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=20261107)
     parser.add_argument("--max-turns", type=int, default=4)
     parser.add_argument("--noisy-error-rate", type=float, default=0.08)
-    parser.add_argument("--live-llm", action="store_true", help="Use live OpenAI/Anthropic credentials.")
+    parser.add_argument("--live", "--live-llm", dest="live_llm", action="store_true", help="Unavailable: real executor and spend controls are not integrated.")
     parser.add_argument("--llm-provider", default=os.environ.get("BENCH_LLM_PROVIDER", "openai"))
     parser.add_argument("--llm-model", default=os.environ.get("OPENAI_MODEL", "gpt-4o-mini"))
     parser.add_argument("--external-agent-url", default=None, help="HTTP URL of third-party agent under test.")
@@ -543,10 +560,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.live_llm:
-        key_var = "ANTHROPIC_API_KEY" if args.llm_provider == "anthropic" else "OPENAI_API_KEY"
-        if not (os.environ.get(key_var) or "").strip():
-            print(f"ERROR: --live-llm requires {key_var} to be set.", file=sys.stderr)
-            return 2
+        print("ERROR: live benchmark is disabled until a real governed executor and hard spend controls are integrated.", file=sys.stderr)
+        return 2
 
     report = asyncio.run(
         execute_benchmark(

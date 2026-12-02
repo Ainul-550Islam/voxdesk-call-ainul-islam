@@ -8,17 +8,20 @@ metrics in [`docs/STATS.json`](../STATS.json), and the verified feature rows in
 
 > **Governance Note**: The dollar bands below represent the repository owner's
 > target valuation ranges (`$30K–$60K`). Gates define **which technical claims
-> are truthful and backed by passing test evidence**. No capability outside the
-> verified `LIVE` rows of `docs/SALES/FEATURE_MATRIX_VERIFIED.md` is included or implied.
+> are truthful and backed by passing test evidence**. Matrix `LIVE` rows may be
+> offline-tested only; they do not establish real-provider or production proof.
 
 <!-- >>> voxdesk:repo-stats >>> -->
-## Verified Repository Snapshot (`docs/STATS.json`)
+## Recorded Repository Snapshot (`docs/STATS.json`)
 
-- **Source files**: `1969` (`459,613` physical lines)
-- **Registered FastAPI routes**: `1838` registered routes
-- **Collected pytest nodes**: `8504` collected tests (`1,365` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
-- **Alembic migration head**: `0095_calls_number_width`
-- **Verified Feature Matrix**: `38` `LIVE` / `41` total (`1` `API_ONLY`, `1` `NOT_CONFIGURED`, `1` `PLANNED`)
+Source, route, collection and JUnit counts may be historical; see the original `generated_date` and partial-refresh note in `docs/STATS.json`.
+
+- **Source files**: `1914` (`443,255` physical lines)
+- **Registered FastAPI routes**: `1662` registered routes
+- **Collected pytest nodes**: `8295` collected tests (`1,364` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
+  JUnit totals are from existing artifacts and may be historical; statistics regeneration does not rerun those tests.
+- **Alembic migration head**: `0096_lead_phone_e164`
+- **Recorded matrix statuses**: `0` `LIVE`, `0` `LIVE (offline)`, `0` `LIVE_PROVEN`, `39` `API_ONLY`, `1` `NOT_CONFIGURED`, `1` `PLANNED` / `41` total. Matrix counts describe the recorded snapshot, not live-provider proof.
 <!-- <<< voxdesk:repo-stats <<< -->
 
 ---
@@ -26,17 +29,17 @@ metrics in [`docs/STATS.json`](../STATS.json), and the verified feature rows in
 ## 1. Gate-to-Evidence Mapping (`G0`–`G9` from `docs/STATS.json`)
 
 Gate statuses below mirror `gates.G0`–`gates.G9` in [`docs/STATS.json`](../STATS.json).
-G0 records the last completed `make verify-truth` run (not a historical JUnit shard). G1–G9 are `NOT_RUN` here: the listed files are supporting evidence, not a recorded run of each entire gate. A failed or unrun required gate blocks its tier. A matrix status is not a provider-evidence tier: fixture-backed rows do not establish a carrier call.
+G0 is revalidated against a fresh, source-matching recorded truth run and evidence hashes; G1–G9 remain `NOT_RUN` until their complete executable gate contracts are implemented. The listed files are supporting evidence, not a recorded run of each entire gate. A failed or unrun required gate blocks its tier. A matrix status is not a provider-evidence tier: fixture-backed rows do not establish a carrier call. Local gate hashes are integrity checks, not independent operator attestation.
 
 | Gate | Scope Summary | Closed By | Verification Evidence in Repository | Measured Status (`docs/STATS.json`) |
 |---|---|---|---|---|
-| **G0: Truth** | Zero filler, clones, facades, padding, or fake success; shrink-only allowlist empty (`0` bytes); CI truth guards. | PART 0, 10 | `make verify-truth`; `reports/PART_0_REPORT.md`, `reports/PART_10_REPORT.md` | `VERIFIED` |
+| **G0: Truth** | Zero filler, clones, facades, padding, or fake success; shrink-only allowlist empty (`0` bytes); CI truth guards. | PART 0, 10 | `make verify-truth`; `reports/PART_0_REPORT.md`, `reports/PART_10_REPORT.md` | `NOT_RUN` |
 | **G1: Evented Platform** | Signed call lifecycle webhooks (`12` event types) via transactional outbox + DLQ redrive; automatic post-call analysis; automated QA review; TTL retention + PII redaction. | PART 1A, 1C, 1D, 1E | Matrix `#25`, `#26`, `#27`, `#36`; `reports/PART_1_REPORT.md` | `NOT_RUN` |
 | **G2: Outbound** | Batch/power dialer with E.164 validation, DNC suppression, recipient timezone windows, Redis CPS pacing, AMD voicemail handling, and `SKIP LOCKED` single-dial guarantee. | PART 1B | Matrix `#17`, `#21`; `tests/campaign/test_batch_dialing.py`, `tests/campaign/test_concurrency.py` | `NOT_RUN` |
 | **G3: Runtime Proof** | Per-turn `LatencyObserver`, smart turn-taking & backchannels, STT/LLM/TTS circuit-breaker failover, DTMF/end-call/transfer/IVR tools, ambient audio/denoise, and number->agent version binding. | PART 2 | Matrix `#1`, `#2`, `#4`–`#7`, `#9`–`#17`; `docs/LATENCY_BENCHMARK.md`; `reports/PART_2_REPORT.md` | `NOT_RUN` |
 | **G4: Web Calling** | Browser web-call WebSocket media transport, single-use ephemeral token minting, origin-allowlisted Shadow DOM voice widget, and Web/Node/Python SDKs. | PART 3 | Matrix `#22`, `#37`; `tests/telephony/test_web_call_flow.py`; `reports/PART_3_REPORT.md` | `NOT_RUN` |
 | **G5: Live Ops** | Zero-overhead `MonitorBus` live listen WebSocket, supervisor whisper-to-AI guidance injection, and live Twilio REST call takeover with rollback. | PART 4 | Matrix `#31`; `tests/telephony/test_takeover.py`, `tests/api/test_live_monitoring_authz.py`; `reports/PART_4_REPORT.md` | `NOT_RUN` |
-| **G6: Flow Builder** | Visual 6-node conversation-flow builder (`conversation`, `function`, `transfer`, `press_digit`, `branch`, `end`), structural validator, `FlowRunner`, and Pipecat `FlowProcessor`. | PART 5 | Matrix `#8`; `tests/builder/test_flow_runner.py`; `reports/PART_5_REPORT.md` | `NOT_RUN` |
+| **G6: Flow Builder** | Visual conversation-flow builder (node types are defined in `app/builder/node.py::FLOW_NODE_TYPES`, with global-node settings and rigid/flex modes), structural validator, `FlowRunner`, and Pipecat `FlowProcessor`. | PART 5 | Matrix `#8`; `tests/builder/test_flow_runner.py`; `reports/PART_5_REPORT.md` | `NOT_RUN` |
 | **G7: Quality Loop** | Multi-turn `SimulatedCaller`, one-click regression test creation from failed calls, live inbound A/B traffic splitting with z-test winner promotion, and custom analytics dashboards. | PART 1G, 6 | Matrix `#28`, `#29`, `#30`, `#32`; `reports/PART_6_REPORT.md` | `NOT_RUN` |
 | **G8: Integrations** | Real Salesforce OAuth 2.0 + PKCE + SOQL + Task/Case/Opportunity writeback, HubSpot/GHL/Jobber adapters, calendar booking, durable automation connectors, and SDKs. | PART 1F, 3, 6 | Matrix `#33`, `#34`, `#37`, `#38`; `tests/integrations/test_salesforce_provider.py` | `NOT_RUN` |
 | **G9: Enterprise & Scale** | OIDC + PKCE and SAML 2.0 SSO (verified against `infra/idp-test/`), SCIM 2.0 provisioning + session revocation, number trust profiles, single-worker capacity model, chaos tests, DR drill, and due-diligence pack. | PART 7, 8, 9 | Matrix `#18`, `#20`, `#36`, `#39`; `docs/CAPACITY_MODEL.md`, `docs/DR_RUNBOOK.md`, `evidence/dr/dr_drill_report.json` | `NOT_RUN` |
@@ -64,7 +67,7 @@ G0 records the last completed `make verify-truth` run (not a historical JUnit sh
 ### Band C — Full Enterprise Suite, Visual Flow Builder & Exclusive/Full Due-Diligence Pack (`≈ $60,000`)
 - **Required Gates**: `Band B + G6 + G8 + G9` (all must be `VERIFIED`; see the measured table above)
 - **Everything in Band B, plus**:
-  - **Visual Conversation-Flow Builder (`G6`)**: `#8` Full 6-node visual conversation-flow builder (React Flow UI + `FlowRunner` + Pipecat `FlowProcessor`).
+  - **Visual Conversation-Flow Builder (`G6`)**: `#8` Visual conversation-flow builder (React Flow UI + `FlowRunner` + Pipecat `FlowProcessor`).
   - **Enterprise CRM & Automation Suite (`G8`)**: `#33` Real Salesforce OAuth 2.0 + PKCE + SOQL + Contact/Lead/Task/Case/Opportunity writeback and HubSpot/GHL/Jobber adapters, `#38` Durable automation connectors.
   - **Enterprise Identity, Scale & Due-Diligence Proof (`G9`)**: `#20` STIR/SHAKEN number trust profiles & KYC registration, `#36` OIDC + PKCE and SAML 2.0 SSO + SCIM 2.0 user/group provisioning (`infra/idp-test/`), `#39` Production Helm chart (`infra/helm/voxdesk/`) with HPA/PDB (`infra/helm/voxdesk/templates/api.yaml`), graceful drain (`app/core/graceful_shutdown.py`), chaos test suite (`tests/resilience/test_chaos_calls.py`), measured capacity model (`docs/CAPACITY_MODEL.md`), scripted DR drill (`scripts/dr_drill.sh`, `docs/DR_RUNBOOK.md`), CycloneDX SBOMs (`sbom/`), and checksummed due-diligence archive (`scripts/make_due_diligence_pack.py`).
 - **License Model**: Buyer's choice of Perpetual Commercial Source License or Exclusive IP Assignment (`LICENSE` Option A) under an Asset Purchase Agreement.
@@ -78,7 +81,7 @@ G0 records the last completed `make verify-truth` run (not a historical JUnit sh
    clean runner to independently verify all test suites, truth guards, migrations,
    SBOMs, and SHA-256 checksums before releasing escrow funds.
 2. **Deliverables at Closing**:
-   - Full git repository (`voxdesk-call`) at migration head `0095_calls_number_width`.
+   - Full git repository (`voxdesk-call`) at the measured migration head recorded in `docs/STATS.json`; new migrations need data review and a maintenance window before deployment.
    - Checksummed due-diligence bundle (`scripts/make_due_diligence_pack.py` + `evidence/pack/SHA256SUMS`).
    - Static OpenAPI 3.1 reference (`docs/api/`), CycloneDX SBOMs (`sbom/*.cdx.json`),
      and third-party license ledger (`THIRD_PARTY_LICENSES.md`).
@@ -103,7 +106,7 @@ The following items are **excluded** from all tiers and are **never claimed as `
    bridging return `501 UNSUPPORTED_CAPABILITY` / `NOT_CONFIGURED` until carrier
    media bridge credentials are configured.
 3. **Speech-to-Speech Default Production Path (`Matrix #3` — `API_ONLY`)**:
-   The cascaded STT -> LLM -> TTS pipeline is `LIVE`; direct speech-to-speech
+   The cascaded STT -> LLM -> TTS pipeline is `LIVE` (offline-tested); direct speech-to-speech
    (`OpenAI Realtime` / `Gemini Live`) is `API_ONLY` and requires external live
    provider keys.
 4. **Live Third-Party Provider Subscriptions**: Buyer supplies their own Twilio,

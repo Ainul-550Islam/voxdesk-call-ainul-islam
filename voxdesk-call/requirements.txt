@@ -92,6 +92,9 @@ alembic==1.14.0
 # Imported directly by provider/configuration validation and SAML parsing; pin
 # these instead of relying on incidental transitive availability.
 jsonschema==4.26.0
+# XLSX import parser; defusedxml is pinned below for safe XML parsing.
+openpyxl==3.1.5
+et-xmlfile==2.0.0
 lxml==6.1.1
 # Imported directly by app/platform_v2/whitelabel/dns.py (custom-domain DNS
 # verification). Already present transitively via email-validator; pinned here

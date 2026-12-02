@@ -5,6 +5,8 @@ is a hypothesis. Two ways to run this: the automated round trip (fast, in CI),
 and the operator drill (writes `evidence/dr/dr_drill_report.json` with measured
 RTO/RPO). Do both; they answer different questions.
 
+> **Evidence scope:** the historical DR drill recorded a revision absent from this checkout. It does not prove restore or table counts for the source head `0096_lead_phone_e164`; rerun the drill before relying on it.
+
 ## 0. What "good" looks like (measured on this tree)
 
 From `evidence/dr/dr_drill_report.json` — re-read the file instead of trusting
@@ -13,7 +15,7 @@ this table:
 | Quantity | Measured | Key |
 |---|---|---|
 | Drill status | **PASS** | `drill_status` |
-| Schema at source and after restore | `0095_calls_number_width` | `alembic_revision_source` / `_restored` |
+| Schema at source and after restore | historical revision 0095_calls_number_width | `alembic_revision_source` / `_restored` |
 | Public tables restored | **362** | `restored_public_tables` |
 | Dump size | 2,946,994 B (≈ 2.8 MiB) | `backup_size_bytes` |
 | Backup duration | **3.71 s** | `metrics.backup_duration_seconds` |
@@ -71,7 +73,7 @@ of customer data and must not be written where no region was proven.
    ```
 3. Verify the restored database before pointing anything at it:
    ```bash
-   psql "$RESTORED_URL" -Atc "select version_num from alembic_version;"       # 0095_calls_number_width
+   psql "$RESTORED_URL" -Atc "select version_num from alembic_version;"       # compare against alembic heads in the deployed image
    psql "$RESTORED_URL" -Atc "select count(*) from information_schema.tables where table_schema='public';"  # 362
    pg_restore --list evidence/dr/backups/voxdesk-<stamp>.dump | wc -l          # archive entry count
    ```

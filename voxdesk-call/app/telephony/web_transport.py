@@ -983,7 +983,7 @@ async def web_call_webrtc_offer_endpoint(
 
     Validates and consumes the single-use web-call `access_token`, then negotiates
     a WebRTC peer connection via `pipecat.transports.smallwebrtc.transport.SmallWebRTCTransport`
-    when `aiortc` is installed. Fails closed with `501 UNSUPPORTED_CAPABILITY` if `aiortc`
+    when `aiortc` is installed. Fails closed with `503 UNSUPPORTED_CAPABILITY` if `aiortc`
     is not installed in the runtime environment.
     """
     origin = extract_request_origin(

@@ -3,7 +3,7 @@
 /**
  * Agent template gallery (PART 18, P18-01 UI half).
  *
- * The seven starter templates are the first thing a new tenant should see,
+ * Starter templates are the first thing a new tenant should see,
  * because an empty builder is the reason trials die. This page is the gallery,
  * the preview and the create flow in one screen:
  *
@@ -124,6 +124,16 @@ export default function NewAgentFromTemplatePage() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [detail]);
 
+  const groupedTemplates = useMemo(() => {
+    const groups = new Map<string, TemplateSummary[]>();
+    for (const template of templates ?? []) {
+      const group = groups.get(template.vertical) ?? [];
+      group.push(template);
+      groups.set(template.vertical, group);
+    }
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [templates]);
+
   if (error) return <div className="error-banner">{error}</div>;
   if (!templates) return <div className="loading">Loading templates…</div>;
 
@@ -132,34 +142,39 @@ export default function NewAgentFromTemplatePage() {
       <header className="page-head">
         <h1>Start from a template</h1>
         <p className="muted">
-          Seven working agents — a real flow, real tools, a post-call analysis
-          schema and the compliance notes that vertical needs. Everything is
-          created as a <strong>draft</strong>: nothing talks to a customer until
-          you review it and switch it live.
+          {templates.length} starter templates, grouped by industry. These are
+          <strong> drafts</strong>, not production-ready agents. Review the flow,
+          integrations, privacy and compliance controls before use.
         </p>
       </header>
 
-      <div className="template-grid">
-        {templates.map((template) => (
-          <button
-            key={template.id}
-            type="button"
-            className="template-card"
-            aria-pressed={template.id === selectedId}
-            onClick={() => setSelectedId(template.id)}
-          >
-            <span className="vertical">{template.vertical}</span>
-            <h2>{template.name}</h2>
-            <p className="muted">{template.summary}</p>
-            <ul className="facts">
-              <li>{template.dynamic_variables?.length ?? 0} variables</li>
-              <li>{template.tools?.length ?? 0} tools</li>
-              <li>{template.simulation_cases?.length ?? 0} test cases</li>
-              <li>{template.kb_placeholders?.length ?? 0} KB documents needed</li>
-            </ul>
-          </button>
-        ))}
-      </div>
+      {groupedTemplates.map(([vertical, group]) => (
+        <section key={vertical} aria-label={`${vertical} templates`}>
+          <h2>{vertical}</h2>
+          <div className="template-grid">
+            {group.map((template) => (
+              <button
+                key={template.id}
+                type="button"
+                className="template-card"
+                aria-pressed={template.id === selectedId}
+                onClick={() => setSelectedId(template.id)}
+              >
+                <span className="vertical">{template.vertical}</span>
+                <h3>{template.name}</h3>
+                <p className="muted">{template.summary}</p>
+                <p>{template.compliance_notes?.[0] ?? "Review compliance requirements before use."}</p>
+                <ul className="facts">
+                  <li>{template.dynamic_variables?.length ?? 0} variables</li>
+                  <li>{template.tools?.length ?? 0} tool descriptions</li>
+                  <li>{template.simulation_cases?.length ?? 0} scenario definitions</li>
+                  <li>{template.kb_placeholders?.length ?? 0} KB documents needed</li>
+                </ul>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
 
       {detailError && <div className="error-banner">{detailError}</div>}
 
@@ -188,7 +203,7 @@ export default function NewAgentFromTemplatePage() {
             ))}
           </ul>
 
-          <h3>After every call it records</h3>
+          <h3>Proposed analysis fields</h3>
           <ul className="facts">
             {(detail.analysis_schema?.fields ?? []).map((field) => (
               <li key={field.name}>
@@ -197,11 +212,11 @@ export default function NewAgentFromTemplatePage() {
             ))}
           </ul>
 
-          <h3>Proven by {detail.simulation_cases?.length ?? 0} scripted calls</h3>
+          <h3>{detail.simulation_cases?.length ?? 0} scenario definitions (not execution evidence)</h3>
           <ul className="facts">
             {(detail.simulation_cases ?? []).map((testCase) => (
               <li key={testCase.name}>
-                {testCase.name} — {testCase.turns.length} turns, ends at{" "}
+                {testCase.name} — {testCase.turns.length} turns, expects node{" "}
                 <code>{testCase.expect_node}</code>
               </li>
             ))}

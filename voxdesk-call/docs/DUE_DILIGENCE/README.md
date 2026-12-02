@@ -10,11 +10,11 @@ For the cleanup, current gate and historical Batch 07 evidence distinction, see 
 
 ## 1. Repository & Runtime Snapshot (`scripts/repo_stats.py`)
 
-- **Source Files (`app/`, `services/`, `dashboard-next/`, `sdk/`)**: `1969`
-- **Physical Source Lines**: `459,613`
-- **Registered FastAPI Routes (`app.main:app`)**: `1838` (`1536` OpenAPI paths / `1811` HTTP operations)
-- **Collected Pytest Nodes**: `8,504` (collection count, not an execution count)
-- **Alembic Migration Head**: `0095_calls_number_width` (`360` registered tables)
+- **Source Files (`app/`, `services/`, `dashboard-next/`, `sdk/`)**: `1959`
+- **Physical Source Lines**: `449,706`
+- **Registered FastAPI Routes (`app.main:app`)**: `1662`
+- **Collected Pytest Nodes**: `8,199` (collection count, not an execution count)
+- **Alembic Migration Head**: `0096_lead_phone_e164` (source graph only; the earlier PostgreSQL comparison covered `0095_model_declared_fks`, not this newer head; see `docs/PART19_SCHEMA_DRIFT.md`)
 - **Fake-Success Allowlist (`scripts/fake_success_allowlist.txt`)**: `0` bytes (`0` entries)
 
 ---
@@ -24,7 +24,7 @@ For the cleanup, current gate and historical Batch 07 evidence distinction, see 
 | Category | Document / Artifact Path | Description |
 |---|---|---|
 | **Architecture** | [`docs/DUE_DILIGENCE/ARCHITECTURE.md`](ARCHITECTURE.md) | 5 Mermaid diagrams: Live PSTN call path, Control Plane, Durable Outbox/Jobs, Go/Rust/C++ Realtime SFU, and Browser Web-Call path. |
-| **Test Report** | [`docs/DUE_DILIGENCE/TEST_REPORT.md`](TEST_REPORT.md) | Batch 07 platform tests: `744` passed; truth guards: `96` passed; `8,504` pytest nodes collected (collection, not execution). Historical UI/polyglot reports and exact toolchain availability are identified explicitly. |
+| **Test Report** | [`docs/DUE_DILIGENCE/TEST_REPORT.md`](TEST_REPORT.md) | Batch 07 platform tests: `744` passed; truth guards: `96` passed; `8,199` pytest nodes collected (collection, not execution). Historical UI/polyglot reports and exact toolchain availability are identified explicitly. |
 | **Git History** | [`docs/DUE_DILIGENCE/GIT_HISTORY.md`](GIT_HISTORY.md) | Historical log of the earlier release, including the Oct 3, 2026 corruption account and the CI guard (`scripts/verify_no_null_bytes.py`). |
 | **Known Limitations** | [`docs/DUE_DILIGENCE/KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) | Auto-generated disclosure of the 3 non-`LIVE` feature rows (`#3` `API_ONLY`, `#19` `NOT_CONFIGURED`, `#35` `PLANNED`) and single-worker concurrency limits. |
 | **Verified Feature Matrix** | [`docs/SALES/FEATURE_MATRIX_VERIFIED.md`](../SALES/FEATURE_MATRIX_VERIFIED.md) | 41-row capability matrix (`38 LIVE`, `1 API_ONLY`, `1 NOT_CONFIGURED`, `1 PLANNED`) generated from `tests/truth/feature_manifest.yaml` and `evidence/junit/feature_evidence.xml`. |

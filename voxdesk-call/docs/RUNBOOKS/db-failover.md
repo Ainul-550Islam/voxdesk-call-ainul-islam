@@ -35,7 +35,7 @@ A Kubernetes readiness probe can remove an unready pod from service endpoints. D
 
 1. Obtain operator authorization, drain API traffic and pause all writers, including the scheduler. Record the last known good write and fence the old primary to prevent split-brain.
 2. Follow the database operator's tested promotion procedure for the actual replication technology. Confirm the candidate's replay position and that the old primary cannot accept writes; `pg_is_in_recovery()` alone cannot prove that data has caught up.
-3. Point one API instance at the new primary. Confirm `/health/ready` and read-only tenant checks. Run `alembic current` against that database and compare with `alembic heads` in the deployment's image. This checkout's single head is `0095_calls_number_width`; the older drill ran at `0062_drop_pcap_artifacts`.
+3. Point one API instance at the new primary. Confirm `/health/ready` and read-only tenant checks. Run `alembic current` against that database and compare with `alembic heads` in the deployment's image. This reconstructed checkout's source head is `0096_lead_phone_e164`; the earlier PostgreSQL metadata comparison covered only `0095_model_declared_fks`, not this head, and was not a recovery drill. The prior recorded head is missing from this checkout; the older drill ran at `0062_drop_pcap_artifacts`.
 4. Resume traffic, then workers, only after checking durable job leases, the outbox and the possibility of duplicate external effects. Record recovery time and any acknowledged data loss.
 
 ## 4. Logical dump restore

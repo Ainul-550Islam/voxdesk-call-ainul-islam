@@ -27,7 +27,7 @@ def test_feature_missing_failed_or_skipped_evidence_cannot_be_live():
     feature = {'id': 1, 'name': 'Delivery', 'status': 'LIVE', 'evidence_tests': ['tests/test_delivery.py::test_send']}
     for result in ({}, {'tests/test_delivery.py::test_send': False}):
         assert '| API_ONLY |' in render([feature], result, '2026-10-07')
-    assert '| LIVE |' in render([feature], {'tests/test_delivery.py::test_send': True}, '2026-10-07')
+    assert '| LIVE (offline) |' in render([feature], {'tests/test_delivery.py::test_send': True}, '2026-10-07')
     feature['evidence_tests'] = []
     assert '| API_ONLY |' in render([feature], {}, '2026-10-07')
 

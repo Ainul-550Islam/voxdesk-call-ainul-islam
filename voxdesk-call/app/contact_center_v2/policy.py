@@ -30,6 +30,7 @@ from app.db.models import Call, CallDirection, Campaign, Lead, LeadStatus, Tenan
 from app.leads.consent import voice_denied
 from app.leads.models import LeadConsent
 from app.telephony import dnc, phone
+from app.telephony.dnc_lead_screen import screen_leads
 from app.telephony.number_provisioning import PhoneNumber
 from app.telephony.number_trust import NumberTrustProfile
 
@@ -237,6 +238,11 @@ async def prepare_contacts(
             )
         ).scalars().all()
     }
+    # This is only preparation-time screening, never call authorization.
+    # Obtain and validate all results before changing any contact scrub state.
+    verdicts = await screen_leads(
+        session, tenant_id=policy.tenant_id, environment_id=policy.environment_id, leads=leads
+    )
     eligible = blocked = 0
     for lead in leads:
         contact = existing.get(lead.id)
@@ -253,15 +259,9 @@ async def prepare_contacts(
         blocked_reason = ""
         if lead.status is LeadStatus.DNC:
             blocked_reason = "lead_dnc"
-        is_blocked, dnc_reason = await dnc.is_blocked(
-            session,
-            policy.tenant_id,
-            lead.phone,
-            lead_id=lead.id,
-            environment_id=lead.environment_id,
-        )
-        if is_blocked:
-            blocked_reason = dnc_reason or "dnc"
+        verdict = verdicts[lead.id]
+        if verdict.blocked:
+            blocked_reason = verdict.reason or "dnc"
         consent = await latest_consent(session, lead)
         denied = await voice_denied(
             session, policy.tenant_id, lead.id, environment_id=lead.environment_id

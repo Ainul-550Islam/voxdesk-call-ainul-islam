@@ -1,4 +1,4 @@
-.PHONY: docs-build release-bundle
+.PHONY: docs-build release-bundle verify-package
 .PHONY: help up down logs migrate seed demo demo-live demo-reset test lint deps-check contracts-check api-docs sbom due-diligence-pack verify-truth verify-fe-be verify-sale check-backend check-frontend check-docker check-other check-all test-backend-fast test-backend-full test-migrations dev worker clean ui-build ui-test ui-parity frontend-install frontend-test frontend-typecheck frontend-build frontend-check \
         staging-proof live-evidence polyglot-evidence security-evidence verify-deploy-assets verify-artifacts \
         frontend-install frontend-test frontend-typecheck frontend-build frontend-check compose-config
@@ -155,7 +155,15 @@ verify-artifacts:
 # without duplicating or overriding the recipe.
 verify-hygiene: verify-artifacts
 
-verify-truth: verify-fe-be
+verify-package:
+	python3 scripts/verify_package_integrity.py
+
+# PyTorch's import sets KMP_INIT_AT_FORK=FALSE if it is absent. Set the same
+# default before collection so importing app.main inside the truth suite does not
+# invalidate the environment-sensitive collection cache and spawn a second,
+# memory-intensive pytest process. Preserve an explicit operator override.
+verify-truth: export KMP_INIT_AT_FORK ?= FALSE
+verify-truth: verify-package verify-fe-be
 	python3 scripts/verify_no_dead_routers.py --strict
 	python3 scripts/strip_generated_tails.py --check dashboard-next
 	python3 scripts/verify_no_filler.py
@@ -169,7 +177,10 @@ verify-truth: verify-fe-be
 	test ! -s scripts/fake_success_allowlist.txt
 	# Tracked environment files must never carry generated secrets
 	# (enforced in depth by tests/truth/test_no_tracked_secrets.py).
-	test -z "$$(git ls-files -- '.env' '.env.*' '*.env' ':!*.example')"
+	@git rev-parse --is-inside-work-tree >/dev/null || { echo 'A Git checkout is required to verify tracked secrets' >&2; exit 1; }
+	@tracked_env="$$(git ls-files -- '.env' '.env.*' '*.env' ':!*.example')" || exit 1; test -z "$$tracked_env"
+	# Collect once outside pytest so truth tests do not spawn a second heavy suite.
+	python3 scripts/pytest_collection_stats.py
 	python3 -m pytest tests/truth -q
 
 check-backend:
@@ -226,13 +237,16 @@ test-backend-full:
 	python3 scripts/pytest_chunks.py --chunk-size 25 --per-chunk-timeout 180 --marker "not real_provider and not live" --junit-dir reports/check/chunks --summary reports/check/pytest_summary.json
 
 test-migrations:
+	python3 scripts/verify_migration_test_safety.py
 	alembic heads
 	alembic upgrade head
 	alembic downgrade base
 	alembic upgrade head
 	python3 scripts/migrate.py
+	python3 -m pytest tests/test_models_match_migrations.py -q
 
-verify-sale:
+verify-sale: verify-package
+	python3 scripts/scan_declared_gaps.py
 	$(MAKE) verify-truth
 	$(MAKE) lint
 	$(MAKE) deps-check

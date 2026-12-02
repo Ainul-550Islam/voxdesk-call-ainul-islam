@@ -34,12 +34,13 @@ pytestmark = pytest.mark.asyncio
 
 
 # ---------------------------------------------------------------------------
-# Catalog: the seven templates exist and each one is shippable
+# Catalog: the required templates exist and validate structurally
 # ---------------------------------------------------------------------------
 
 
-def test_all_seven_templates_ship():
+def test_all_templates_ship():
     ids = {t.id for t in all_templates()}
+    assert len(ids) >= 15
     assert ids == set(REQUIRED_TEMPLATE_IDS), (
         f"missing: {sorted(set(REQUIRED_TEMPLATE_IDS) - ids)}; "
         f"unexpected: {sorted(ids - set(REQUIRED_TEMPLATE_IDS))}"

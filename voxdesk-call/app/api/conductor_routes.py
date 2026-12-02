@@ -19,6 +19,7 @@ from typing import Any, NoReturn
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.conductor_preview_routes import router as _preview_router
 from app.auth.dependencies import Permission, TenantContext, require_permission
 from app.core.errors import AppError
 from app.db.session import get_session
@@ -719,3 +720,6 @@ async def add_attachment(
             "kind": payload.kind,
             "url": payload.url,
         }
+
+# Read-only previews. They do not create or apply dashboard proposals.
+router.include_router(_preview_router)

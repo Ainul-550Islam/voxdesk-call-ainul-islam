@@ -10,8 +10,9 @@ Enforces a `<= 7` day freshness rule and provides `--check` to fail non-zero on 
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 import json
+import math
 from pathlib import Path
 import sys
 from typing import Any
@@ -127,6 +128,32 @@ def _age_in_days(run_date_str: str | None, ref: date | None) -> int | None:
     return (ref - parsed).days
 
 
+def _fresh_provider_entry(entry: Any, *, reference_date: date | None, max_age_days: int) -> bool:
+    """Require a timestamped real PASS, not a stale row in a refreshed ledger.
+
+    For today's UTC date, compare against the actual clock. An explicitly
+    supplied historical/future reference date is treated as end-of-day UTC,
+    which keeps reproduction deterministic while never granting beyond seven
+    full elapsed days at that reference point. Naive timestamps fail closed.
+    """
+    if not isinstance(entry, dict) or entry.get("status") != "PASS" or entry.get("provider_fakes") is not False:
+        return False
+    raw = entry.get("recorded_at_utc")
+    if not isinstance(raw, str) or reference_date is None or max_age_days < 0:
+        return False
+    try:
+        stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            return False
+        stamp = stamp.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return False
+    now = datetime.now(timezone.utc)
+    reference = (now if reference_date == now.date() else
+                 datetime.combine(reference_date, time.max, tzinfo=timezone.utc))
+    return stamp <= reference and reference - stamp <= timedelta(days=max_age_days)
+
+
 def load_latest_real_evidence(real_root: Path) -> dict[str, Any] | None:
     if not real_root.exists():
         return None
@@ -190,6 +217,21 @@ def provider_requirement_satisfied(requirement: dict[str, Any], ledger: dict[str
     details = entry.get("details")
     if not isinstance(details, dict):
         return False
+
+    if capability == "twilio_bidirectional_media_audio":
+        levels = details.get("channel_rms")
+        return (
+            details.get("evidence_scope") == "twilio_bidirectional_media_audio"
+            and details.get("controlled_caller_wav_played") is True
+            and details.get("script_transcript_matched") is True
+            and details.get("carrier_leg_correlated") is True
+            and details.get("provider_provenance_verified") is True
+            and details.get("usage_row_bound_to_call") is True
+            and details.get("cleanup_confirmed") is True
+            and isinstance(levels, list) and len(levels) == 2
+            and all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                    and math.isfinite(value) and 0.005 <= value <= 1 for value in levels)
+        )
 
     if capability == "telnyx_bidirectional_media_audio":
         def positive_count(name: str) -> bool:
@@ -283,14 +325,19 @@ def evaluate_provider_cell(
 
     run_date = str(real_doc.get("run_date") or str(real_doc.get("generated_at") or "")[:10] or "UNVERIFIED")
     age = _age_in_days(run_date, reference_date)
-    if age is None or age > max_age_days:
-        return f"STALE_REAL (>{max_age_days}d: {run_date})"
+    if age is None or age < 0 or age > max_age_days:
+        return f"STALE_REAL (invalid, future or >{max_age_days}d: {run_date})"
 
     statuses = [provider_requirement_status(item, ledger) for item in prov_entries]
     if any(s == "FAIL" for s in statuses):
         failed = [p for p, s in zip(providers, statuses) if s == "FAIL"]
         return f"FAILED_REAL ({run_date}: {', '.join(failed)})"
-    if prov_entries and all(provider_requirement_satisfied(item, ledger) for item in prov_entries):
+    if prov_entries and all(
+        provider_requirement_satisfied(item, ledger)
+        and _fresh_provider_entry(_matching_provider_entry(item, ledger),
+                                  reference_date=reference_date, max_age_days=max_age_days)
+        for item in prov_entries
+    ):
         return f"VERIFIED_REAL ({run_date}: {', '.join(providers)})"
     if any(s == "SKIPPED_NO_CREDENTIALS" for s in statuses):
         return f"PENDING_CREDENTIALS ({run_date})"
@@ -330,7 +377,12 @@ def grant_tier(
             raw_ledger = real_doc.get("providers") or {}
             ledger = raw_ledger if isinstance(raw_ledger, dict) else {}
             fresh = age is not None and 0 <= age <= max_age_days
-            if fresh and all(provider_requirement_satisfied(item, ledger) for item in requirements):
+            if fresh and all(
+                provider_requirement_satisfied(item, ledger)
+                and _fresh_provider_entry(_matching_provider_entry(item, ledger),
+                                          reference_date=reference_date, max_age_days=max_age_days)
+                for item in requirements
+            ):
                 granted = "LIVE_PROVIDER"
 
     if test_status is not None and test_status in ALLOWED_TIERS:
@@ -385,7 +437,7 @@ def render(
         if verified and not junit_stale:
             date_cell = str(verified_date)
         elif verified and junit_stale:
-            date_cell = f"Stale (>{max_age_days}d: {verified_date})"
+            date_cell = f"Stale or future (as of reference date: {verified_date})"
         else:
             date_cell = "Not verified"
         tier_cell = grant_tier(
@@ -395,8 +447,16 @@ def render(
             max_age_days=max_age_days,
             test_status=status,
         )
+        # A passing fake-provider test is not a live-provider demonstration.
+        # Keep the underlying status/tier decisions intact; qualify only the
+        # displayed status so downstream readers cannot mistake fakes for live.
+        display_status = status
+        if status == "LIVE" and tier_cell == "LIVE_FAKE":
+            display_status = "LIVE (offline)"
+        elif status == "LIVE" and tier_cell != "LIVE_PROVIDER":
+            display_status = tier_cell
         rows.append(
-            f"| {feature['id']}: {name} | {status} | {tier_cell} | {provider_cell} | {proof} | {date_cell} |"
+            f"| {feature['id']}: {name} | {display_status} | {tier_cell} | {provider_cell} | {proof} | {date_cell} |"
         )
 
     header = (
@@ -405,11 +465,11 @@ def render(
         "supplied JUnit evidence (`evidence/junit/feature_evidence.xml`), and real external provider "
         "ledgers (`docs/EVIDENCE_STATUS.md`). Both `Test status` and `Provider evidence` enforce a "
         f"`<= {max_age_days}` day freshness window. No live-provider or production-readiness claim follows "
-        "from `API_ONLY` or `PENDING_CREDENTIALS`. Missing, failed, skipped, stale, or ambiguous evidence "
+        "from `API_ONLY`, `LIVE (offline)` or `PENDING_CREDENTIALS`. Missing, failed, skipped, stale, or ambiguous evidence "
         "never establishes `LIVE` or `VERIFIED_REAL`. The tier legend lives in "
         "`docs/EVIDENCE_STATUS.md`; this header deliberately does not repeat the tier name "
         "so that `grep -c` over this file counts rows, not prose.\n\n"
-        f"Rendered with reference date `{reference_date}`. Every `Stale (>Nd: ...)` marker and "
+        f"Rendered with reference date `{reference_date}`. Every `Stale or future` marker and "
         f"every tier downgrade below is relative to that date, not to the day this file is read. "
         "Regenerate with `python3 scripts/generate_feature_matrix.py --reference-date evidence` "
         "(the snapshot gate, which compares this file against the evidence it ships beside) or "
@@ -455,21 +515,26 @@ def render_evidence_status(
             for entry in providers_map.values()
             if isinstance(entry, dict) and str(entry.get("status") or "") == "PASS"
         )
+        fresh_passed = sum(
+            1 for entry in providers_map.values()
+            if _fresh_provider_entry(entry, reference_date=reference_date, max_age_days=max_age_days)
+        )
         if passed == 0:
-            # A ledger full of SKIPPED_NO_CREDENTIALS is a dated artefact, not evidence.
-            freshness_banner = (
-                f"NO PROVIDER RAN (`{len(providers_map)}` entries, `0` PASS, all skipped for missing "
-                f"credentials; run date `{run_date}`)"
+            all_skipped = bool(providers_map) and all(
+                isinstance(entry, dict) and entry.get("status") == "SKIPPED_NO_CREDENTIALS"
+                for entry in providers_map.values()
             )
-        elif age is not None and 0 <= age <= max_age_days:
+            label = "NO PROVIDER RAN" if all_skipped else "NO PROVIDER PASSED"
+            freshness_banner = f"{label} (`{len(providers_map)}` entries, `0` PASS; run date `{run_date}`)"
+        elif age is not None and 0 <= age <= max_age_days and fresh_passed:
             freshness_banner = (
-                f"FRESH (`{passed}` provider(s) PASS; `{age}` day(s) old as of `{reference_date}`; "
-                f"window `<= {max_age_days}` days)"
+                f"FRESH (`{fresh_passed}` of `{passed}` PASS entries fresh; `{age}` day(s) old as of "
+                f"`{reference_date}`; window `<= {max_age_days}` days)"
             )
         else:
             freshness_banner = (
-                f"STALE (`{age}` day(s) old as of `{reference_date}`; exceeds `<= {max_age_days}` "
-                "day window)"
+                f"STALE OR INVALID (ledger age `{age}` day(s); no qualifying fresh timestamped PASS "
+                f"within `<= {max_age_days}` days as of `{reference_date}`)"
             )
 
     lines = [
@@ -510,22 +575,18 @@ def render_evidence_status(
     ]
 
     age = _age_in_days(run_date, reference_date) if real_doc is not None else None
-    run_passed = sum(
-        1 for entry in providers_map.values() if isinstance(entry, dict) and entry.get("status") == "PASS"
-    )
-    if real_doc is None:
-        fresh_cell = "`MISSING`"
-    elif run_passed == 0:
-        # Dated but empty: nothing ran, so a date-based verdict would be a lie.
-        fresh_cell = "`NO RUN`"
-    elif age is not None and 0 <= age <= max_age_days:
-        fresh_cell = f"`FRESH ({age}d)`"
-    else:
-        fresh_cell = f"`STALE ({age}d)`" if age is not None else "`MISSING`"
-
     for slug, stage, default_file in CANONICAL_PROVIDERS:
         entry = providers_map.get(slug) or {}
         status = str(entry.get("status") or "NOT_RUN")
+        if real_doc is None:
+            fresh_cell = "`MISSING`"
+        elif status != "PASS":
+            fresh_cell = "`NO PASS`" if status == "FAIL" else "`NO RUN`"
+        elif (age is not None and 0 <= age <= max_age_days
+              and _fresh_provider_entry(entry, reference_date=reference_date, max_age_days=max_age_days)):
+            fresh_cell = "`FRESH`"
+        else:
+            fresh_cell = "`STALE OR INVALID`"
         lat = entry.get("latency_ms")
         lat_cell = f"{float(lat):.1f}" if isinstance(lat, (int, float)) else "—"
         model_cell = f"`{entry['model']}`" if entry.get("model") else f"`{default_file}`"
@@ -641,7 +702,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             r_date = str(real_doc.get("run_date") or str(real_doc.get("generated_at") or "")[:10])
             r_age = _age_in_days(r_date, ref_date)
-            if r_age is None or r_age > args.max_age_days:
+            if r_age is None or r_age < 0 or r_age > args.max_age_days:
                 errors.append(
                     f"Real-provider integration evidence is stale: {r_date!r} ({r_age} days > {args.max_age_days})."
                 )
@@ -655,11 +716,11 @@ def main(argv: list[str] | None = None) -> int:
             passed_provs = [
                 k
                 for k, v in (real_doc.get("providers") or {}).items()
-                if isinstance(v, dict) and v.get("status") == "PASS"
+                if _fresh_provider_entry(v, reference_date=ref_date, max_age_days=args.max_age_days)
             ]
             if not passed_provs:
                 errors.append(
-                    "Real-provider ledger exists but no provider PASSed (all skipped for missing credentials)."
+                    "Real-provider ledger has no fresh timestamped non-fake provider PASS."
                 )
 
     if args.check:

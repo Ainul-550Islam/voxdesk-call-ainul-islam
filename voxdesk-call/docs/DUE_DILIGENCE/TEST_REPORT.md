@@ -33,7 +33,7 @@ treating them as current validation.
 | **Fake-Success Scanner** | `python scripts/verify_no_fake_success.py` | `0` unallowlisted findings; `scripts/fake_success_allowlist.txt` is `0` bytes |
 | **Dependency Pin Verification** | `python scripts/verify_dependencies.py` | `OK: all third-party imports are declared in requirements.txt` |
 | **Protobuf / OpenAPI / AsyncAPI Contracts** | `python scripts/verify_contracts.py` | `OK: contracts verified` |
-| **Alembic Single Head Verification** | `python -m alembic heads` | `0095_calls_number_width (head)` (`360` registered tables) |
+| **Alembic Single Head Verification** | `python -m alembic heads` | `0096_lead_phone_e164 (head)` from a source-graph check; no fresh full-schema parity or production database proof for this head |
 | **Terraform / Helm / Caddy** | `make batch07-check` | `PASS`; see `reports/deploy_asset_validation.json` |
 | **SDK / Admin Console** | `make batch07-check` | `PASS`; native Android/iOS source checks were structural, not compiled |
 

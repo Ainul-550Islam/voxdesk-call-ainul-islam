@@ -43,7 +43,7 @@ test("workflows catalog sends the API key header and prints a table", async () =
   const code = await run(["workflows", "catalog"], h.io);
   assert.equal(code, 0);
   assert.equal(h.calls[0].url, "https://api.test/api/workflow-library/catalog");
-  assert.equal(h.calls[0].init.headers["X-API-Key"], "test-key");
+  assert.equal(h.calls[0].init.headers.Authorization, "Bearer test-key");
   assert.match(h.lines.join("\n"), /slack/);
 });
 
@@ -54,7 +54,7 @@ test("--json prints only JSON", async () => {
   assert.deepEqual(JSON.parse(h.lines[0]), { integrations: [] });
 });
 
-test("a server error prints its code and exits 1", async () => {
+test("a server error prints its status without reflecting server text and exits 1", async () => {
   const h = harness({
     ok: false,
     status: 409,
@@ -63,7 +63,8 @@ test("a server error prints its code and exits 1", async () => {
   });
   const code = await run(["calls", "get", "c-1"], h.io);
   assert.equal(code, 1);
-  assert.match(h.errors[0], /review_missing/);
+  assert.match(h.errors[0], /HTTP 409/);
+  assert.doesNotMatch(h.errors[0], /not signed off/);
 });
 
 test("a network failure is reported, not thrown", async () => {

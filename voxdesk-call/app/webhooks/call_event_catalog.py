@@ -10,24 +10,33 @@ from copy import deepcopy
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+from app.ai_dialer.events import CAMPAIGN_EVENTS as DIALER_CAMPAIGN_EVENTS
+from app.ai_dialer.events import CONTACT_EVENTS as DIALER_CONTACT_EVENTS
+
 VERSION = 1
 CALL_EVENTS = frozenset({
     "call_started", "call_ended", "call_analyzed", "transfer_started",
     "transfer_completed", "transfer_failed", "voicemail_detected",
     "dtmf_received", "recording_ready",
 })
-EVENT_NAMES = CALL_EVENTS | {"batch_started", "batch_completed", "agent_published"}
+EVENT_NAMES = CALL_EVENTS | {"batch_started", "batch_completed", "agent_published"} | DIALER_CAMPAIGN_EVENTS | DIALER_CONTACT_EVENTS
 
 
 def schema_for(event: str) -> dict:
     """Return a fresh schema so callers cannot mutate the canonical contract."""
     if event not in EVENT_NAMES:
         raise ValueError("Unknown customer webhook event")
-    identity = "call_id" if event in CALL_EVENTS else (
-        "batch_id" if event.startswith("batch_") else "agent_id"
-    )
-    properties = {identity: {"type": "string", "format": "uuid"}}
-    required = [identity]
+    if event in DIALER_CAMPAIGN_EVENTS or event in DIALER_CONTACT_EVENTS:
+        required = ["campaign_id"]
+        if event in DIALER_CONTACT_EVENTS:
+            required.append("contact_id")
+        properties = {key: {"type": "string", "format": "uuid"} for key in required}
+    else:
+        identity = "call_id" if event in CALL_EVENTS else (
+            "batch_id" if event.startswith("batch_") else "agent_id"
+        )
+        properties = {identity: {"type": "string", "format": "uuid"}}
+        required = [identity]
     if event in CALL_EVENTS:
         properties.update({
             "status": {"enum": ["ringing", "in_progress", "completed", "failed",

@@ -1,17 +1,17 @@
 {
   "schema": "voxdesk.repo_stats/v1",
-  "generated_date": "2026-11-23",
-  "source_files": 1969,
-  "source_physical_lines": 459613,
-  "registered_routes": 1838,
-  "collected_pytest_nodes": 8504,
-  "junit_passed_tests": 1365,
+  "generated_date": "2026-11-28",
+  "source_files": 1914,
+  "source_physical_lines": 443255,
+  "registered_routes": 1662,
+  "collected_pytest_nodes": 8295,
+  "junit_passed_tests": 1364,
   "junit_failed_tests": 0,
   "junit_skipped_tests": 18,
   "junit_suites": {
     "feature_evidence": {
-      "tests": 533,
-      "passed": 525,
+      "tests": 532,
+      "passed": 524,
       "failures": 0,
       "errors": 0,
       "skipped": 8
@@ -38,21 +38,19 @@
       "skipped": 10
     }
   },
-  "alembic_head": "0095_calls_number_width",
+  "junit_provenance_note": "Counts are parsed from existing JUnit artifacts, which may be historical; regenerating repository statistics does not rerun or attest those tests.",
+  "alembic_head": "0096_lead_phone_e164",
   "feature_matrix": {
     "total": 41,
-    "LIVE": 38,
-    "API_ONLY": 1,
+    "LIVE": 0,
+    "API_ONLY": 39,
     "NOT_CONFIGURED": 1,
-    "PLANNED": 1
-  },
-  "last_truth_run": {
-    "command": "make verify-truth",
-    "exit_code": 0,
-    "finished_utc": "2026-11-19T11:19:31+00:00"
+    "PLANNED": 1,
+    "LIVE (offline)": 0,
+    "LIVE_PROVEN": 0
   },
   "gates": {
-    "G0": "VERIFIED",
+    "G0": "NOT_RUN",
     "G1": "NOT_RUN",
     "G2": "NOT_RUN",
     "G3": "NOT_RUN",
@@ -62,5 +60,8 @@
     "G7": "NOT_RUN",
     "G8": "NOT_RUN",
     "G9": "NOT_RUN"
-  }
+  },
+  "alembic_head_measured_utc": null,
+  "partial_refresh_note": "Only the Alembic head and recorded feature-matrix status counts were re-measured. Source, routes, test and JUnit counts retain their original generated_date. Runner clock was inconsistent with the session date, so head measurement time is not asserted. Gate passes require new complete runs.",
+  "matrix_counts_note": "Counts read from FEATURE_MATRIX_VERIFIED.md as a dated snapshot (reference date 2026-11-27); no provider proof or full gate pass inferred."
 }

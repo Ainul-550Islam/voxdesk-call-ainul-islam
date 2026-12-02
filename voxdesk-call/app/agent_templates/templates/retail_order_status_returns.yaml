@@ -1,0 +1,95 @@
+id: retail_order_status_returns
+name: Retail Order Status and Returns
+vertical: retail
+summary: Collect order details and explain a supplied returns policy without promising an outcome.
+config:
+  voice: configured-default
+  language: en-US
+  first_message: Hello, I am an AI assistant. How can I help you?
+  llm_model: gpt-4o-mini
+  max_call_seconds: 420
+  end_call_after_silence_seconds: 12
+tools:
+- name: lookup_order
+  description: 'SAMPLE ONLY: requires a tenant-configured and reviewed implementation; no executor or
+    endpoint is supplied by this template.'
+  params: {}
+- name: create_return_label
+  description: 'SAMPLE ONLY: requires a tenant-configured and reviewed implementation; no executor or
+    endpoint is supplied by this template.'
+  params: {}
+dynamic_variables:
+- name: order_number
+  type: string
+  purpose: Order identifier
+  required: false
+  examples: []
+- name: postcode
+  type: string
+  purpose: Postcode used in an approved verification process
+  required: false
+  examples: []
+flow:
+  mode: rigid
+  initial_variables: {}
+  nodes:
+  - id: start
+    node_type: start
+    params: {}
+  - id: intake
+    node_type: conversation
+    params:
+      prompt: Ask for order number and postcode and use only a verified lookup. Explain return eligibility
+        only from the supplied policy. Ask whether the customer prefers exchange or refund. Escalate high-value
+        or uncertain orders to staff. Never say a label, refund or exchange was created without a confirmed
+        backend result.
+  - id: end
+    node_type: end
+    params: {}
+  edges:
+  - id: e1
+    source_id: start
+    target_id: intake
+  - id: e2
+    source_id: intake
+    target_id: end
+analysis_schema:
+  fields:
+  - name: return_requested
+    type: boolean
+  - name: return_preference
+    type: enum
+    values:
+    - exchange
+    - refund
+    - unknown
+simulation_cases:
+- name: scenario 1
+  turns:
+  - Where is my order?
+  expect_node: intake
+- name: scenario 2
+  turns:
+  - I want a refund
+  expect_node: intake
+- name: scenario 3
+  turns:
+  - Can I exchange this?
+  expect_node: intake
+- name: scenario 4
+  turns:
+  - This is an expensive order
+  expect_node: intake
+- name: scenario 5
+  turns:
+  - My postcode does not match
+  expect_node: intake
+kb_placeholders:
+- returns-policy.md — eligibility, deadlines and high-value escalation
+- order-support.md — approved identity check
+compliance_notes:
+- 'AI disclosure: tell callers they are speaking with an AI assistant. Sample only, not legal advice;
+  review and test before deployment.'
+- Handle order information under the organization privacy policy and recording-consent rules.
+- 'The flow is a draft conversational scaffold: its prompt is not an enforced safety control, and sample
+  tools are not connected. Configure approved controls, integrations and human escalation before use.'

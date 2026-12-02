@@ -42,6 +42,8 @@ from app.db.models import (
 from app.db.session import get_session
 from app.resilience.idempotency import get_idempotent_resource_id, store_idempotent_resource_id
 from app.telephony import dnc
+from app.telephony.batch_dnc_prefetch import prefetch_dnc
+from app.telephony.batch_ingest_plan import DuplicateRecipient, plan_recipients
 from app.telephony import phone as phone_util
 from app.telephony.outbound import sync_batch_from_calls
 from app.tenancy.isolation import HierarchyError, to_http
@@ -423,18 +425,26 @@ async def _ingest_recipient(
     name: str,
     custom_fields: Dict[str, Any],
     check_dnc: bool,
+    dnc_verdict: dnc.DncVerdict | None = None,
 ) -> tuple[BatchRecipient, bool]:
-    """Create ``BatchRecipient`` and (when not DNC-blocked) its backing ``Lead`` row."""
+    """Create a recipient and backing lead; precomputed checks are snapshots."""
     blocked = False
     block_reason = ""
     if check_dnc:
-        is_blk, reason = await dnc.is_blocked(
-            session,
-            batch.tenant_id,
-            phone_norm,
-            environment_id=campaign.environment_id,
-            agent_id=batch.agent_id,
-        )
+        if dnc_verdict is not None:
+            if (not isinstance(dnc_verdict, dnc.DncVerdict) or type(dnc_verdict.blocked) is not bool
+                    or dnc_verdict.normalized_phone != phone_norm
+                    or dnc_verdict.blocked != (dnc_verdict.reason is not None)):
+                raise ValueError("invalid precomputed DNC verdict")
+            is_blk, reason = dnc_verdict.blocked, dnc_verdict.reason
+        else:
+            is_blk, reason = await dnc.is_blocked(
+                session,
+                batch.tenant_id,
+                phone_norm,
+                environment_id=campaign.environment_id,
+                agent_id=batch.agent_id,
+            )
         if is_blk:
             blocked = True
             block_reason = reason or "Blocked by tenant DNC list"
@@ -550,6 +560,11 @@ async def create_batch_call(
         await session.flush()
 
         campaign = await _ensure_backing_campaign(session, batch)
+        dnc_verdicts = await prefetch_dnc(
+            session, tenant_id=batch.tenant_id, environment_id=campaign.environment_id,
+            agent_id=batch.agent_id, phones=[phone for phone, _ in normalized_recipients],
+            enabled=payload.check_dnc,
+        )
 
         dnc_blocked_count = 0
         for norm_phone, r_in in normalized_recipients:
@@ -561,6 +576,7 @@ async def create_batch_call(
                 name=r_in.name,
                 custom_fields=r_in.custom_fields,
                 check_dnc=payload.check_dnc,
+                dnc_verdict=dnc_verdicts[norm_phone] if payload.check_dnc else None,
             )
             if is_blocked:
                 dnc_blocked_count += 1
@@ -781,20 +797,24 @@ async def add_recipients(
             detail=f"batch limit exceeded ({MAX_RECIPIENTS_PER_BATCH} max)",
         )
 
-    added = 0
-    skipped = 0
-    dnc_blocked = 0
+    try:
+        plan = plan_recipients(
+            payload.recipients, existing_phones=frozenset(existing_phones),
+            skip_duplicates=payload.skip_duplicates, phone_of=lambda r: r.phone,
+            normalize=_normalize_phone,
+        )
+    except DuplicateRecipient as exc:
+        raise HTTPException(status_code=409, detail=f"duplicate phone in batch: {exc.phone}") from None
 
-    for r in payload.recipients:
-        norm = _normalize_phone(r.phone)
-        if norm in existing_phones:
-            if payload.skip_duplicates:
-                skipped += 1
-                continue
-            raise HTTPException(
-                status_code=409, detail=f"duplicate phone in batch: {norm}"
-            )
-        existing_phones.add(norm)
+    dnc_verdicts = await prefetch_dnc(
+        session, tenant_id=batch.tenant_id, environment_id=campaign.environment_id,
+        agent_id=batch.agent_id, phones=[phone for phone, _ in plan.accepted],
+        enabled=payload.check_dnc,
+    )
+    added = 0
+    skipped = plan.skipped
+    dnc_blocked = 0
+    for norm, r in plan.accepted:
         _, is_blk = await _ingest_recipient(
             session,
             batch=batch,
@@ -803,12 +823,13 @@ async def add_recipients(
             name=r.name,
             custom_fields=r.custom_fields,
             check_dnc=payload.check_dnc,
+            dnc_verdict=dnc_verdicts[norm] if payload.check_dnc else None,
         )
         if is_blk:
             dnc_blocked += 1
         added += 1
 
-    batch.total_recipients = len(existing_phones)
+    batch.total_recipients = len(plan.all_phones)
     batch.failed_recipients = (batch.failed_recipients or 0) + dnc_blocked
     batch.updated_at = _now()
 
