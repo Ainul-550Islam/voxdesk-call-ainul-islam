@@ -74,6 +74,9 @@ _SUBPROCESS_HEAVY_FILES = frozenset({
     "tests/test_memory_safe_final_validation.py",
     "tests/test_stt_lazy_import.py",
     "tests/truth/test_part9_packaging_sales_proof.py",
+    # Cold docs verification launches a full collection; never keep a large
+    # unrelated execution batch resident alongside that nested interpreter.
+    "tests/truth/test_docs_numbers_match_code.py",
 })
 
 #: Exit code used when the run itself went fine but the population does not

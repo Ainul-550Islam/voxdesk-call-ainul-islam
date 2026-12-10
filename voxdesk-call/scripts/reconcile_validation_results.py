@@ -347,6 +347,9 @@ def main(argv: list[str] | None = None) -> int:
         default_results = ARTIFACTS / "pytest_chunks_results.json"
         if args.strict and default_results.is_file():
             args.results = default_results
+        elif args.strict:
+            print("BLOCKED: missing artifacts/pytest_chunks_results.json; run the current full population with scripts/pytest_chunks.py --results-out. No full-suite reconciliation claimed.")
+            return 2
         else:
             legacy_merge()
             return 0

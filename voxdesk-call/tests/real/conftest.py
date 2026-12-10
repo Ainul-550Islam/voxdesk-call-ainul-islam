@@ -83,6 +83,12 @@ def default_evidence_dir() -> Path:
         path = Path(override)
         return path if path.is_absolute() else ROOT / path
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    opt_in = (os.environ.get("VOXDESK_REAL_INTEGRATION") or "").strip().lower()
+    if opt_in not in {"1", "true", "yes"}:
+        # Offline full-suite runs still retain honest skip ledgers, but must not
+        # replace the latest published provider evidence merely by being run.
+        # An explicit output directory above remains authoritative for CI.
+        return ROOT / "artifacts" / "real-integrations-skipped" / today
     return ROOT / "evidence" / "real-integrations" / today
 
 

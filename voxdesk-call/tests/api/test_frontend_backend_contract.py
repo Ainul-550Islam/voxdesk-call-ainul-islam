@@ -63,6 +63,9 @@ def backend(scanner: ModuleType) -> dict:
 
 
 def test_the_repository_passes_with_an_empty_allowlist(scanner: ModuleType) -> None:
+    sources = scanner.iter_source_files()
+    assert any("vite-port" in path.parts for path in sources)
+    assert all(path.is_relative_to(ROOT / "dashboard-next") for path in sources)
     report = scanner.scan(set())
     unmatched = report["unmatched"]
     assert unmatched == [], f"dashboard calls a path the backend does not serve: {unmatched}"

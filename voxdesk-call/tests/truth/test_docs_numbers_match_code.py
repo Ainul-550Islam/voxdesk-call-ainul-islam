@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from scripts.verify_docs_match_code import (
     Mismatch,
     compare_readme,
@@ -23,7 +25,14 @@ from scripts.verify_docs_match_code import (
 ROOT = Path(__file__).resolve().parents[2]
 
 
+# The helper permits 900 seconds for a real cold collection. A 120-second
+# blanket timeout used to kill this guard first, under nested-import pressure.
+# This remains bounded and measures every node; no skip-tests/cache seeding.
+@pytest.mark.timeout(960)
 def test_documented_numbers_match_the_code():
+    from scripts.pytest_chunks import _SUBPROCESS_HEAVY_FILES
+
+    assert "tests/truth/test_docs_numbers_match_code.py" in _SUBPROCESS_HEAVY_FILES
     problems, measured = verify(ROOT)
     assert measured["registered_routes"] > 0
     assert measured["migration_head"], "a single Alembic head must be measurable"
