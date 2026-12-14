@@ -245,11 +245,11 @@ verify-sale:
 	python3 scripts/ui_parity.py --check
 	cd dashboard-next && (test -d node_modules || npm ci --silent) && npm run typecheck && npx vitest run
 	cd services/realtime/gateway-go && GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=auto go test -race ./...
-	cd experimental/signal-go && GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=auto go test -race ./...
-	cd experimental/ops && GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=auto go test -race ./...
-	CARGO_HOME=/tmp/cargo PATH="/tmp/cargo/bin:$$HOME/.cargo/bin:$$PATH" cargo test --manifest-path experimental/control-plane/Cargo.toml --workspace
+	cd services/signal-go && GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=auto go test -race ./...
+	cd services/ops && GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=auto go test -race ./...
+	CARGO_HOME=/tmp/cargo PATH="/tmp/cargo/bin:$$HOME/.cargo/bin:$$PATH" cargo test --manifest-path services/control-plane/Cargo.toml --workspace
 	CARGO_HOME=/tmp/cargo PATH="/tmp/cargo/bin:$$HOME/.cargo/bin:$$PATH" cargo test --manifest-path services/realtime/media-engine-rs/Cargo.toml --workspace
-	$(MAKE) -C experimental/media-plane test
+	$(MAKE) -C services/media-plane test
 	python3 scripts/make_due_diligence_pack.py
 	test ! -s scripts/fake_success_allowlist.txt
 	ls -lh dist/due-diligence-*.zip dist/SHA256SUMS
@@ -546,7 +546,7 @@ openapi-regen:
 	$(PYTHON) -m pytest tests/test_openapi_contract_matches_live_app.py -q
 
 # --- Go services ------------------------------------------------------------
-GO_MODULES := services/sip-gateway services/realtime/gateway-go experimental/signal-go experimental/ops
+GO_MODULES := services/sip-gateway services/realtime/gateway-go services/signal-go services/ops
 go-test-all:
 	@set -e; for dir in $(GO_MODULES); do \
 		echo "== go test -race ./... ($$dir) =="; \
@@ -554,7 +554,7 @@ go-test-all:
 	done
 
 # --- Rust services ----------------------------------------------------------
-CARGO_CRATES := services/realtime/media-engine-rs experimental/control-plane
+CARGO_CRATES := services/realtime/media-engine-rs services/control-plane
 cargo-test-all:
 	@set -e; for dir in $(CARGO_CRATES); do \
 		echo "== cargo test ($$dir) =="; \

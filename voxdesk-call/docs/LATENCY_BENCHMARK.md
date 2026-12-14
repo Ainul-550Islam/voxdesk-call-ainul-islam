@@ -106,17 +106,14 @@ extra N-call study. The [study runner](../scripts/run_real_call_study.py) docume
 the output format and recording handling; [provider evidence status](EVIDENCE_STATUS.md)
 links the dated integration ledger and its JUnit result.
 
-## Controlled callee (operator-deployed only)
+## Controlled callee — NOT_RUN
 
-The repository includes `scripts/serve_study_callee.py`. On the owner’s staging host,
-set `VOXDESK_STUDY_CALLEE=1`, `STUDY_CALLEE_PUBLIC_ORIGIN` (its public HTTPS origin),
-the callee account’s `TWILIO_AUTH_TOKEN` and the approved `TWILIO_PHONE_NUMBER` / `TWILIO_TEST_TO_NUMBER`
-pair. Serve `scripts.serve_study_callee:app` with Uvicorn behind that origin. Configure the
-**dedicated, owned second number**, with permission, to POST to `/answer`. The responder verifies
-Twilio’s signature and exact incoming number pair, plays a calibration motif and a short,
-credited [spoken passage](../bench/fixtures/speech/README.md) three times with pauses, then hangs up.
-It cannot dial, transfer or create recordings. The originating account must own or have verified
-the destination. Run a one-call calibration and inspect the private recording before a larger study.
+The controlled-callee helper described by earlier revisions is absent from this
+checkout. Its deployment, signature validation and calibration responder are
+therefore **NOT_RUN**, not included functionality. The earlier setup instructions
+have been withdrawn rather than claiming a nonexistent script can be deployed.
+Before any authorized live study, the owner must supply and validate an owned,
+consenting test destination and a working callee. No paid call was attempted.
 
 ## Alerts
 

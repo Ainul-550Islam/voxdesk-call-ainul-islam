@@ -74,4 +74,4 @@ What `scripts/dr_drill.sh` performs:
 Related operational runbooks:
 - `docs/OPS.md` — routine backups, secret rotation, and webhook DLQ redrive
 - `docs/STEP10-BACKUP-SYNC.md` — off-host backup synchronization
-- `docs/runbooks/` — incident response playbooks (`db-failover.md`, `high-latency.md`, `provider-outage.md`, `webhook-backlog.md`)
+- `docs/RUNBOOKS/` — incident response playbooks (`db-failover.md`, `high-latency.md`, `provider-outage.md`, `webhook-backlog.md`)

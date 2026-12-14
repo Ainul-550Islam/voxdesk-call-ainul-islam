@@ -75,6 +75,26 @@ async def chaos_db_factory():
         await engine.dispose()
 
 
+@pytest.fixture
+async def readiness_cache(monkeypatch):
+    """Keep this test's async Redis client on its own event loop.
+
+    A module-global client first opened by another function-scoped test retains
+    that test's now-closed loop. Use a fresh real cache and close it on this loop;
+    fault injection, reachability and recovery assertions remain real.
+    """
+    from app.core import cache as cache_module
+
+    cache = cache_module.Cache(cache_module.settings.redis_url)
+    monkeypatch.setattr(cache_module, "_cache", cache)
+    try:
+        yield cache
+    finally:
+        client = getattr(cache._backend, "_client", None)
+        if client is not None:
+            await client.aclose()
+
+
 @pytest.fixture(autouse=True)
 def _clean_chaos_and_drain():
     """Ensure chaos engine and drain coordinator are reset around every test."""
@@ -234,7 +254,9 @@ async def test_fatal_provider_outage_fails_call_cleanly_and_records_events(chaos
 
 
 @pytest.mark.asyncio
-async def test_database_and_redis_faults_during_active_calls_and_readiness_probes(chaos_db_factory):
+async def test_database_and_redis_faults_during_active_calls_and_readiness_probes(
+    chaos_db_factory, readiness_cache
+):
     """Injects Redis connection drop and transient DB fault while calls run and readiness is probed."""
     factory, tenant_id, _ = chaos_db_factory
     pcm16_audio = load_recorded_caller_pcm16()
@@ -276,12 +298,16 @@ async def test_database_and_redis_faults_during_active_calls_and_readiness_probe
     assert "redis_in_memory_fallback" in res["fallback_events"]
     assert "database_commit_retry_recovered" in res["fallback_events"]
 
+    # Verify the owned backend really answers before the recovery probe.
+    assert await readiness_cache.ping() is True
+
     # Clearing faults restores readiness
     chaos.clear()
     with patch("app.core.health.check_database", new=AsyncMock(return_value=True)):
         recovered = await readiness()
     assert recovered["ready"] is True
     assert recovered["body"]["checks"]["database"] == {"ok": True}
+    assert recovered["body"]["checks"]["redis"]["ok"] is True
 
 
 @pytest.mark.asyncio

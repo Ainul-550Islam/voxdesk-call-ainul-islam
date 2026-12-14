@@ -10,24 +10,54 @@ here is enforced by code (`Settings.validate_security()`, `scripts/migrate.py`,
 
 ## Local full-stack development
 
-The root `docker-compose.yml` runs FastAPI, PostgreSQL, Redis and the scheduler behind one Nginx entry point. It no longer runs a UI container: the Vite console that used to have one (`dashboard/`, `npm run dev` on :5173) was retired and deleted in P10-05, and `dashboard-next` is not statically exported either — `dashboard-next/next.config.js:75-79` (P17A-03) ships a Node server, so `app/main.py`'s static mount logs `dashboard.not_built` and `/` through Nginx returns the API's own 404. That is the honest current state of the dev stack; the API paths below are what this proxy is for.
+The root `docker-compose.yml` runs FastAPI, PostgreSQL, Redis, the scheduler,
+and the canonical Next standalone `web` image behind one Nginx entry point.
+The approved PART-1 transition retired only the original Vite `dashboard/`;
+`dashboard-next/vite-port/` remains maintained production code with independent
+fixes. This stack intentionally uses the same `Dockerfile` target `web` as
+production, not a Vite server or an unconfigured separate-origin Next dev server.
 
 ```bash
 cp .env.example .env
 # Replace SECRET_KEY and METRICS_TOKEN with locally generated random values.
 docker compose up --build
+# After changing UI sources, rebuild the web service:
+docker compose up --build -d web
 ```
 
-Open `http://localhost:8080`. The API is available under the same origin at `/api`; health is at `/health`. PostgreSQL and Redis use private container networking, and PostgreSQL data persists in the named `pgdata` volume. The API entry point applies Alembic migrations before accepting traffic. No live provider credentials are included, and provider calls remain credential-gated.
+Open `http://localhost:8080`: Nginx sends documents, `/docs`, and Next assets to
+`web:3000`; API prefixes, `/health`, `/redoc`, `/openapi.json`, and WebSocket
+upgrades go to `api:8000`. Browser API requests remain same-origin. `/metrics`
+retains application token gating. No auth, tenant, CSP or TLS check is disabled.
+PostgreSQL data persists in `pgdata`; dev-only host ports/default credentials
+must not be used in production. The API entry point applies Alembic migrations.
+No provider credentials are included; provider calls stay credential-gated.
 
-For frontend hot reload, run PostgreSQL, Redis and the API through Compose and start the console separately with `cd dashboard-next && npm run dev` (`next dev -H 0.0.0.0`, default port 3000); point the browser at `http://localhost:3000`, which calls the API on this same origin's `/api/...` through its own rewrite. There is no longer a Vite dev server to start: `dashboard/` is gone from the tree, and `scripts/ui_parity.py --check` reports `PORT 0` pages still to move.
+Hot reload on an independently started `next dev` server is **not a configured
+full-stack entrypoint**: `next.config.mjs` has no API rewrite. Use the built
+same-origin stack above; do not point a browser at another origin and assume
+API routing exists. The minimal dev stack does not include the production
+realtime gateway; gateway-backed `/realtime/ws` journeys require the full
+production topology and approved local test data. Unknown document URLs remain
+Next 404s, not a synthetic success or catch-all SPA response.
+
+Route parity checks retain the frozen 116-route inventory and report 112 DONE /
+0 PORT / 4 DEAD. These are structural mappings, not proof of legacy hash/bookmark
+compatibility. Old `#/...` and workspace links are not newly certified here;
+external-consumer inventory and any compatibility adapter need a separately
+reviewed contract. Do not claim blanket URL equivalence from route counts.
 
 Before committing deployment changes, validate the resolved configuration with `docker compose config` and run the frontend and backend verification targets documented in the Makefile.
 
 ## 1. Deployment dependency graph
 
-Built from the repository, not assumed. Arrows mean "depends on to serve or
-run correctly":
+Production document traffic is served by the separate `web` service built from
+Next standalone; Caddy routes documents to `web:3000` and API prefixes to
+`api:8000`. The production realtime WebSocket path has its own gateway. The
+backend/worker dependency diagram below omits those frontend/gateway nodes;
+it is not a complete browser topology. Staging's separate Compose file has
+no frontend service and is not certified as a full UI stack by this transition.
+Arrows below mean "depends on to serve or run correctly":
 
 ```
                      ┌──────────────┐
@@ -37,7 +67,7 @@ run correctly":
                             │ reverse_proxy api:8000  (and grafana:3000 when
                             │ GRAFANA_DOMAIN is set)
                 ┌───────────▼───────────┐
-                │         api           │  FastAPI + built dashboard
+                │         api           │  FastAPI (Next runs separately)
                 │  (127.0.0.1:8000)     │  entrypoint → migrate.py → uvicorn
                 └──┬───────┬────────┬───┘
         ┌──────────▼──┐ ┌──▼──────┐ │ ┌──────────────┐

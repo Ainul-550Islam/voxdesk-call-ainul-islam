@@ -328,7 +328,7 @@ async def test_a_violating_offer_is_recorded_with_the_violations(
 
 async def test_you_cannot_swap_with_yourself(db: AsyncSession, plat_scope: PlatScope):
     owner = await agent(db, plat_scope, "self")
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE, hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE, hours=8)
     with pytest.raises(ValidationFailed):
         await swaps.offer_swap(
             db,
@@ -344,7 +344,7 @@ async def test_someone_elses_shift_is_not_found(db: AsyncSession, plat_scope: Pl
     owner = await agent(db, plat_scope, "owner")
     stranger = await agent(db, plat_scope, "stranger")
     other = await agent(db, plat_scope, "third")
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE, hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE, hours=8)
     with pytest.raises(NotFound):
         await swaps.offer_swap(
             db,
@@ -376,7 +376,7 @@ async def test_a_started_shift_cannot_be_offered(db: AsyncSession, plat_scope: P
 async def _offered(db: AsyncSession, scope: PlatScope, tag: str):
     owner = await agent(db, scope, f"{tag}-owner")
     target = await agent(db, scope, f"{tag}-target")
-    shift = await seed_shift(db, scope, owner, starts_at=BASE + timedelta(days=30), hours=8)
+    shift = await seed_shift(db, scope, owner, starts_at=OFFER_BASE, hours=8)
     swap = await swaps.offer_swap(
         db,
         tenant_id=scope.tenant.id,
@@ -432,8 +432,8 @@ async def test_a_violating_swap_cannot_be_approved(db: AsyncSession, plat_scope:
     owner = await agent(db, plat_scope, "vowner")
     target = await agent(db, plat_scope, "vtarget")
     boss = await manager(db, plat_scope)
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE + timedelta(days=60), hours=8)
-    await seed_shift(db, plat_scope, target, starts_at=BASE + timedelta(days=60), hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE + timedelta(days=7), hours=8)
+    await seed_shift(db, plat_scope, target, starts_at=OFFER_BASE + timedelta(days=7), hours=8)
     swap = await swaps.offer_swap(
         db,
         tenant_id=plat_scope.tenant.id,
@@ -564,7 +564,7 @@ async def test_a_shift_must_be_open_before_it_can_be_bid_on(
 ):
     owner = await agent(db, plat_scope, "closed")
     bidder = await agent(db, plat_scope, "closed-bidder")
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE + timedelta(days=30), hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE, hours=8)
     with pytest.raises(Conflict):
         await swaps.place_bid(
             db,
@@ -577,7 +577,7 @@ async def test_a_shift_must_be_open_before_it_can_be_bid_on(
 
 async def test_opening_a_shift_marks_it_open(db: AsyncSession, plat_scope: PlatScope):
     owner = await agent(db, plat_scope, "open")
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE + timedelta(days=30), hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE, hours=8)
     opened = await swaps.open_shift(db, tenant_id=plat_scope.tenant.id, shift_id=shift.id)
     assert opened.status == "open"
 
@@ -596,7 +596,7 @@ async def test_a_bid_is_scored_by_hours_and_preference(
 ):
     owner = await agent(db, plat_scope, "score")
     bidder = await agent(db, plat_scope, "score-bidder")
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE + timedelta(days=30), hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE, hours=8)
     await swaps.open_shift(db, tenant_id=plat_scope.tenant.id, shift_id=shift.id)
     bid = await swaps.place_bid(
         db,
@@ -613,7 +613,7 @@ async def test_a_bid_is_scored_by_hours_and_preference(
 async def test_the_same_person_cannot_bid_twice(db: AsyncSession, plat_scope: PlatScope):
     owner = await agent(db, plat_scope, "twicebid")
     bidder = await agent(db, plat_scope, "twicebid-bidder")
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE + timedelta(days=30), hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE, hours=8)
     await swaps.open_shift(db, tenant_id=plat_scope.tenant.id, shift_id=shift.id)
     await swaps.place_bid(
         db,
@@ -639,11 +639,11 @@ async def test_the_lowest_score_wins_and_the_rest_are_rejected(
     boss = await manager(db, plat_scope)
     light = await agent(db, plat_scope, "award-light")
     heavy = await agent(db, plat_scope, "award-heavy")
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE + timedelta(days=30), hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE, hours=8)
     # The heavy bidder already carries a full week, so the shift would overload them.
     for offset in range(1, 6):
         await seed_shift(
-            db, plat_scope, heavy, starts_at=BASE + timedelta(days=30 + offset), hours=8
+            db, plat_scope, heavy, starts_at=OFFER_BASE + timedelta(days=offset), hours=8
         )
     await swaps.open_shift(db, tenant_id=plat_scope.tenant.id, shift_id=shift.id)
     heavy_bid = await swaps.place_bid(
@@ -676,7 +676,7 @@ async def test_the_lowest_score_wins_and_the_rest_are_rejected(
 async def test_awarding_without_bids_is_a_conflict(db: AsyncSession, plat_scope: PlatScope):
     owner = await agent(db, plat_scope, "nobids")
     boss = await manager(db, plat_scope)
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE + timedelta(days=30), hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE, hours=8)
     await swaps.open_shift(db, tenant_id=plat_scope.tenant.id, shift_id=shift.id)
     with pytest.raises(Conflict):
         await swaps.award_shift(
@@ -688,7 +688,7 @@ async def test_awarding_twice_is_a_conflict(db: AsyncSession, plat_scope: PlatSc
     owner = await agent(db, plat_scope, "awtwice")
     bidder = await agent(db, plat_scope, "awtwice-bidder")
     boss = await manager(db, plat_scope)
-    shift = await seed_shift(db, plat_scope, owner, starts_at=BASE + timedelta(days=30), hours=8)
+    shift = await seed_shift(db, plat_scope, owner, starts_at=OFFER_BASE, hours=8)
     await swaps.open_shift(db, tenant_id=plat_scope.tenant.id, shift_id=shift.id)
     await swaps.place_bid(
         db,

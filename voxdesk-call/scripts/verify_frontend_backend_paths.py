@@ -66,8 +66,8 @@ QUOTE_CHARS = "\"'`"
 
 
 def iter_source_files() -> list[Path]:
-    """Every shipping TypeScript source file in either dashboard."""
-    roots = [ROOT / "dashboard" / "src", ROOT / "dashboard-next"]
+    """Every shipping Next TypeScript file, including maintained vite-port code."""
+    roots = [ROOT / "dashboard-next"]
     found: list[Path] = []
     for root in roots:
         if not root.is_dir():

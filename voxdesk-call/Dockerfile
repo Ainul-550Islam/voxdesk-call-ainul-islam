@@ -2,8 +2,8 @@
 # CANONICAL PRODUCTION FRONTEND: dashboard-next/ (Next.js, `output: 'standalone'`).
 #
 # PART 17A (P17A-03) replaced the Vite build stage with this one. The Vite
-# dashboard is no longer built *or* shipped: `dashboard/` was deleted once
-# `docs/UI_PARITY.md` showed no PORT rows (P17A-05), and every page it served now
+# dashboard is no longer built *or* shipped: `dashboard/` was retired in the approved PART-1 transition after
+# `docs/UI_PARITY.md` showed no PORT rows. Its mapped pages now
 # lives in `dashboard-next/app` (49 marketing routes and 11 console pages ported
 # verbatim in P17A-02, the rest already native).
 #

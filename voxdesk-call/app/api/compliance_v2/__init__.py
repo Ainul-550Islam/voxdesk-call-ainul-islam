@@ -47,7 +47,7 @@ from app.auth.permissions import Permission
 MANIFEST_FORMAT = "voxdesk.compliance.manifest.v1"
 
 #: Area name -> the module that serves it. Kept as data so the manifest and the
-#: router assembly cannot drift apart.
+#: router asselsmbly cannot drift apart.
 AREAS = {
     "siem": siem_routes.router,
     "audit": audit_routes.router,

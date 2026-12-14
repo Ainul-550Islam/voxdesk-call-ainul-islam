@@ -12,23 +12,19 @@ from pathlib import Path
 
 from app.main import app
 import app.telephony.media_gateway as media_gateway
-import app.telephony.realtime as realtime
+import importlib.util
+import app.telephony.stream_tokens as stream_tokens
 import app.telephony.web_transport as web_transport
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_realtime_module_has_no_fabricated_orchestrator_or_ws_handler() -> None:
-    assert not hasattr(realtime, "RealtimeVoiceSessionOrchestrator")
-    assert not hasattr(realtime, "handle_ws_message")
-
-    source = (REPO_ROOT / "app" / "telephony" / "realtime.py").read_text(encoding="utf-8")
-    assert "def handle_ws_message" not in source
-    assert "class RealtimeVoiceSessionOrchestrator" not in source
-    assert "I heard:" not in source
-    assert "Hello, I am ready" not in source
-    assert 'reply_text.encode("utf-8")' not in source
-    assert 'greeting.encode("utf-8")' not in source
+    assert importlib.util.find_spec("app.telephony.realtime") is None
+    assert not (REPO_ROOT / "app" / "telephony" / "realtime.py").exists()
+    assert callable(stream_tokens.issue_media_stream_token)
+    assert callable(stream_tokens.verify_media_stream_token)
+    assert not hasattr(stream_tokens, "RealtimeVoiceSessionOrchestrator")
 
 
 def test_telephony_routes_deleted_mock_media_stream_endpoint() -> None:

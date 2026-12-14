@@ -1,10 +1,10 @@
-# services/ — the services that carry a call
+# services/ — canonical service sources, not a production-readiness claim
 
-This directory contains **only code that runs customer calls in production.**
-Everything else the repository builds in another language lives in
-`experimental/` and is explicitly *not* on the call path and *not* part of any
-sale claim. The rule, and the evidence required to move a service between the
-two, is `docs/adr/ADR-003-polyglot-scope.md`.
+Optional services are **not on the call path** and **not part of sale claims**.
+PART-1 RI-05 removed a duplicate experimental tree; every service now has one
+canonical source copy here. Directory placement does not promote optional code
+into production. Runtime boundaries remain governed by
+`docs/adr/ADR-003-polyglot-scope.md` (ADR-003).
 
 ## Layout
 
@@ -25,7 +25,7 @@ services/
                           (off by default; PART 13 made it config-gated)
 ```
 
-## Why only these three
+## Production-wired services — unchanged
 
 They are the only non-Python components that appear in
 `docker-compose.prod.yml`, in the Helm chart, or in a deployment path at all.
@@ -39,12 +39,17 @@ The rest of the platform — the conversation runtime, the flow engine, the
 telephony state machine, scheduling, billing — is Python in `app/`, and that is
 the brain of every call. The Go and Rust services are the edges around it.
 
-## Moved out
+## Optional sources — retained once, not deployed
 
-`control-plane/` (Rust), `signal-go/` (Go), `media-plane/` (C++) and `ops/` (Go)
-now live in `experimental/`. They are tested and CI still builds them, but no
-deployment starts them and no production code imports them. See
-`experimental/README.md` for what each one is and why it was set aside.
+- `services/control-plane/` — Rust shadow/control-plane design.
+- `services/signal-go/` — Go differential signalling design.
+- `services/media-plane/` — C++ DSP primitives, not the production Rust media engine.
+- `services/ops/` — Go operator-tooling design.
+
+These four directories are **not on the call path** and **not part of sale claims**.
+CI/check commands build their canonical sources, but that does not establish
+production deployment, live-provider execution or promotion. The duplicate
+experimental tree was deliberately removed; it must not return.
 
 ## The polyglot gate
 

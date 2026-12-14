@@ -4,6 +4,7 @@
 - **Date**: 2026-11-08
 - **Phase**: PART 17B — Platform Operations (Gate G17b)
 - **Closes**: S-15
+- **PART-1 amendment (2026-12-02, RI-05):** Source deduplication supersedes only the old directory-placement decision. Optional services remain off the production call path; no promotion is authorized.
 
 ---
 
@@ -57,32 +58,30 @@ assertion:
   `media-engine`) and `sip-gateway` behind `sipGateway.enabled` (default `false`).
 - `grep -rn "services/control-plane\|services/signal-go\|services/media-plane\|services/ops" app/` returns **nothing**. No production code references anything in `experimental/`.
 
-### 2. Everything else is `experimental/`
+### 2. Optional service sources are retained once
 
-Moved out of `services/` by this ADR:
+The former experimental/ source copies were byte-identical duplicates. PART-1
+RI-05 deleted that duplicate tree and retains these canonical workspaces:
 
-| Directory | Was | Now |
+| Optional component | Canonical source | Runtime boundary |
 |---|---|---|
-| `control-plane/` (Rust) | `services/control-plane` | `experimental/control-plane` |
-| `signal-go/` (Go) | `services/signal-go` | `experimental/signal-go` |
-| `media-plane/` (C++) | `services/media-plane` | `experimental/media-plane` |
-| `ops/` (Go) | `services/ops` | `experimental/ops` |
+| Rust control-plane | `services/control-plane` | Not on the call path |
+| Go signalling design | `services/signal-go` | Not on the call path |
+| C++ DSP primitives | `services/media-plane` | Not on the call path |
+| Go operator tooling | `services/ops` | Not on the call path |
 
-`experimental/` carries a README whose first line is the rule: *not on the call
-path, not part of sale claims*. CI still builds and tests these services
-(`.github/workflows/polyglot.yml`, jobs renamed to the new paths) because a
-broken build is still a broken repository — but those jobs are evidence about
-**design**, and are not release-gating.
+These optional services are **not part of sale claims**. CI and local build
+commands use the canonical sources. Directory deduplication changes no runtime
+deployment, imports, ports or promotion criteria.
 
-### 3. Direction of dependency is one-way
+### 3. Dependency direction is unchanged
 
-Production code may not import, call, or require anything under
-`experimental/`. This is enforced, not documented-and-forgotten:
-`tests/deployment/test_polyglot_scope.py` walks `app/`, `infra/`, the compose
-files and the Helm chart and fails if an `experimental/` path appears as a
-runtime dependency. CI may reference it; production may not.
+Production code must not import, call or require these four optional workspaces.
+`tests/deployment/test_polyglot_scope.py` checks application imports, production
+compose/Caddy files and Helm templates. It separately checks that the deleted
+duplicate tree stays absent and CI targets the retained canonical sources.
 
-## What it would take to promote a service out of `experimental/`
+## What it would take to promote an optional service
 
 Promotion is a product decision, and the bar is evidence — not a green test
 suite. A service moves onto the call path only when **all five** hold:
@@ -117,7 +116,7 @@ Diligence can check one table instead of sixteen directories. Sales claims map
 to deployed artefacts. The four experimental services keep their tests, so the
 design work is not thrown away, and their CI jobs still protect the repo.
 
-**Costs.** Paths moved, so `.github/workflows/polyglot.yml`,
+**Costs (historical directory move; superseded by the PART-1 amendment).** Paths moved, so `.github/workflows/polyglot.yml`,
 `scripts/check_other.sh`, `scripts/polyglot_evidence.py`,
 `scripts/build_prompt8b_report.py`, `.github/workflows/security-scan.yml` and
 `Makefile` targets were rewritten; old commit links into `services/*` still
@@ -131,7 +130,7 @@ either path functional, and this ADR preserves that.
 
 ## References
 
-- `experimental/README.md` — the house rules for that directory
+- `services/README.md` — current production/optional boundary after deduplication
 - `services/README.md` — what remains, and why
 - `docs/adr/ADR-001-sip-ingress.md` — the SIP ingress decision
 - `docs/CURRENT-ARCHITECTURE.md`, `docs/DUE_DILIGENCE/ARCHITECTURE.md`

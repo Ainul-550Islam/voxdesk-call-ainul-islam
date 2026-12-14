@@ -92,7 +92,7 @@ jobs:
           node-version: 20
 
       # The shipped JS surface is exactly one tree. `dashboard/` (Vite) was
-      # retired in PART 17A (P17A-05) and its files are no longer in git, so an
+      # retired in the approved PART-1 Next-only transition, so an
       # audit step pointed at it would fail on a missing working directory.
       # `sbom/node-dashboard.cdx.json` stays as the historical record of the
       # retired bundle; PART 18 regenerates the SBOM set from what ships.
@@ -108,7 +108,7 @@ jobs:
       - name: cargo audit (Rust workspaces high/critical CVEs)
         run: |
           cargo install cargo-audit --locked
-          (cd experimental/control-plane && cargo audit --deny warnings)
+          (cd services/control-plane && cargo audit --deny warnings)
           (cd services/realtime/media-engine-rs && cargo audit --deny warnings)
 
       - uses: actions/setup-go@v5
@@ -118,8 +118,8 @@ jobs:
       - name: govulncheck (Go services vulnerability check)
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
-          (cd experimental/signal-go && govulncheck ./...)
-          (cd experimental/ops && govulncheck ./...)
+          (cd services/signal-go && govulncheck ./...)
+          (cd services/ops && govulncheck ./...)
 
       - name: Upload dependency audit artifacts
         if: always()

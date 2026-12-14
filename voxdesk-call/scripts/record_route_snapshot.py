@@ -31,7 +31,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 SNAPSHOT = ROOT / "tests" / "truth" / "routes_snapshot.json"
-DIST_INDEX = ROOT / "dashboard" / "dist" / "index.html"
+# This flag describes only FastAPI's optional static mount, not the separate
+# Next standalone service. Keep the historical snapshot schema stable.
+DIST_INDEX = ROOT / "dashboard-next" / "out" / "index.html"
 
 
 def build_snapshot() -> dict:

@@ -30,7 +30,10 @@ with redirect_stdout(io.StringIO()):
 
 openapi_json = json.dumps(schema, indent=2, sort_keys=True) + "\n"
 (ROOT / "contracts" / "openapi.json").write_text(openapi_json, encoding="utf-8")
-(ROOT / "docs" / "api" / "openapi.json").write_text(openapi_json, encoding="utf-8")
+docs_schema = ROOT / "docs" / "api" / "openapi.json"
+if docs_schema.exists() or docs_schema.is_symlink():
+    docs_schema.unlink()
+docs_schema.symlink_to("../../contracts/openapi.json")
 
 paths = schema.get("paths", {})
 method_counts: Counter[str] = Counter()
@@ -69,7 +72,7 @@ md_lines = [
     f"- **Total Unique Paths**: `{len(paths)}`",
     f"- **Total HTTP Operations**: `{total_ops}`",
     f"- **Total Tag Groups**: `{len(by_tag)}`",
-    "- **Machine-Readable Schema**: [`openapi.json`](openapi.json) (mirrored at [`../../contracts/openapi.json`](../../contracts/openapi.json))",
+    "- **Machine-Readable Schema**: [`openapi.json`](openapi.json) (linked to [`../../contracts/openapi.json`](../../contracts/openapi.json))",
     "- **Static HTML Reference (Redoc / Scalar + Offline Explorer)**: [`index.html`](index.html)",
     "",
     "### Operations by HTTP Method",

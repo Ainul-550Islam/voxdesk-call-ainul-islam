@@ -36,7 +36,13 @@ def test_stats_json_is_single_source_of_truth() -> None:
     junit_passed = int(stats["junit_passed_tests"])
     head = str(stats["alembic_head"])
     fm = stats["feature_matrix"]
-    assert fm == {"total": 41, "LIVE": 38, "API_ONLY": 1, "NOT_CONFIGURED": 1, "PLANNED": 1}
+    # Counts follow the generated matrix, including new evidence-scoped rows.
+    measured_matrix = repo_stats.matrix_status_counts()
+    assert fm["total"] == sum(measured_matrix.values())
+    assert fm["total"] >= 43
+    for status in ("LIVE", "API_ONLY", "NOT_CONFIGURED", "PLANNED", "PARTIAL"):
+        assert fm[status] == measured_matrix.get(status, 0)
+    assert fm["PARTIAL"] >= 1  # conference-transfer limitation must stay visible
 
     # 1. README.md must embed identical numbers in its JSON block
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

@@ -46,9 +46,11 @@ def test_junit_uses_exact_node_identity_and_failure_dominates_retries(tmp_path):
 def test_manifest_has_all_features_and_no_unsupported_live_claim():
     import yaml
     manifest = yaml.safe_load(Path('tests/truth/feature_manifest.yaml').read_text())
-    assert len(manifest['features']) == 41
+    assert {feature['id'] for feature in manifest['features']} == set(range(1, 44))
+    assert len(manifest['features']) == 43
+    assert next(f for f in manifest['features'] if f['id'] == 13)['status'] == 'PARTIAL'
     for feature in manifest['features']:
-        assert feature['status'] in {'LIVE', 'API_ONLY', 'PLANNED', 'NOT_CONFIGURED'}
+        assert feature['status'] in {'LIVE', 'API_ONLY', 'PLANNED', 'NOT_CONFIGURED', 'PARTIAL'}
         if feature['status'] == 'LIVE':
             assert feature['evidence_tests']
 

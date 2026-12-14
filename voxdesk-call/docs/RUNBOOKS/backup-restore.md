@@ -13,7 +13,7 @@ this table:
 | Quantity | Measured | Key |
 |---|---|---|
 | Drill status | **PASS** | `drill_status` |
-| Schema at source and after restore | `0095_calls_number_width` | `alembic_revision_source` / `_restored` |
+| Schema at source and after restore | `0091_call_debug_pcap_metadata` | `alembic_revision_source` / `_restored` |
 | Public tables restored | **362** | `restored_public_tables` |
 | Dump size | 2,946,994 B (≈ 2.8 MiB) | `backup_size_bytes` |
 | Backup duration | **3.71 s** | `metrics.backup_duration_seconds` |
@@ -71,7 +71,7 @@ of customer data and must not be written where no region was proven.
    ```
 3. Verify the restored database before pointing anything at it:
    ```bash
-   psql "$RESTORED_URL" -Atc "select version_num from alembic_version;"       # 0095_calls_number_width
+   psql "$RESTORED_URL" -Atc "select version_num from alembic_version;"       # 0091_call_debug_pcap_metadata
    psql "$RESTORED_URL" -Atc "select count(*) from information_schema.tables where table_schema='public';"  # 362
    pg_restore --list evidence/dr/backups/voxdesk-<stamp>.dump | wc -l          # archive entry count
    ```

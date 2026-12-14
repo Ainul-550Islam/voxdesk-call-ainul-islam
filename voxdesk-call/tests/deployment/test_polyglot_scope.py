@@ -6,9 +6,9 @@ The ADR says three things that are checkable rather than merely stated:
 
 1. `services/realtime/gateway-go` and `services/realtime/media-engine-rs` are on
    the call path and are the ones the deployment artefacts reference.
-2. `experimental/` is not on the call path.
-3. Nothing in production *depends* on `experimental/` — CI may reference it,
-   production may not.
+2. Optional service workspaces have one canonical copy under services/.
+3. Nothing in production depends on the optional service workspaces; CI builds
+   their canonical sources without promoting them into a deployment.
 
 If any of these stops being true, the sales claim stops being true, and this
 file fails. Written for PART 17B / P17B-02 (audit finding S-15).
@@ -23,7 +23,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-EXPERIMENTAL_SERVICES = ("control-plane", "signal-go", "media-plane", "ops")
+OPTIONAL_SERVICES = ("control-plane", "signal-go", "media-plane", "ops")
 
 #: Artefacts that decide what a deployment actually runs.
 DEPLOYMENT_ARTEFACTS = (
@@ -43,29 +43,22 @@ def _text(path: Path) -> str:
 # ---------------------------------------------------------------------------
 
 
-def test_each_set_aside_service_lives_under_experimental() -> None:
-    for name in EXPERIMENTAL_SERVICES:
-        assert (ROOT / "experimental" / name).is_dir(), f"experimental/{name} is missing"
-        assert not (ROOT / "services" / name).exists(), (
-            f"services/{name} still exists; ADR-003 moved it to experimental/ and "
-            "leaving a copy behind recreates the ambiguity the ADR resolves"
-        )
+def test_each_optional_service_has_one_canonical_copy() -> None:
+    assert not (ROOT / "experimental").exists(), "duplicate experimental tree returned"
+    for name in OPTIONAL_SERVICES:
+        assert (ROOT / "services" / name).is_dir(), f"services/{name} is missing"
 
 
-def test_experimental_readme_states_the_rule_in_its_first_lines() -> None:
-    """The README is what a buyer or auditor actually opens first."""
-    body = _text(ROOT / "experimental" / "README.md")
+def test_service_readme_states_the_boundary_in_its_first_lines() -> None:
+    body = _text(ROOT / "services" / "README.md")
     first_paragraph = " ".join(body.splitlines()[:12]).lower()
     assert "not on the call path" in first_paragraph
     assert "not part of sale claims" in first_paragraph
 
 
-def test_services_directory_contains_only_call_path_code() -> None:
+def test_services_directory_has_only_canonical_workspaces() -> None:
     present = {p.name for p in (ROOT / "services").iterdir() if p.is_dir()}
-    assert present == {"realtime", "sip-gateway"}, (
-        f"services/ contains {sorted(present)}; per ADR-003 only the deployed "
-        "call-path services may live there"
-    )
+    assert present == {"realtime", "sip-gateway", *OPTIONAL_SERVICES}
     assert (ROOT / "services" / "realtime" / "gateway-go").is_dir()
     assert (ROOT / "services" / "realtime" / "media-engine-rs").is_dir()
 
@@ -88,7 +81,7 @@ def test_no_deployment_artefact_references_an_experimental_service() -> None:
         if not path.exists():
             continue
         body = _text(path)
-        for service in EXPERIMENTAL_SERVICES:
+        for service in OPTIONAL_SERVICES:
             for needle in (f"experimental/{service}", f"services/{service}"):
                 if needle in body:
                     offenders.append(f"{name}: {needle}")
@@ -104,7 +97,7 @@ def test_helm_renders_gateway_and_media_engine_deployments() -> None:
     assert (helm / "realtime-gateway.yaml").is_file()
     assert (helm / "media-engine.yaml").is_file()
     # And the experimental services have no template at all.
-    for name in EXPERIMENTAL_SERVICES:
+    for name in OPTIONAL_SERVICES:
         assert not (helm / f"{name}.yaml").exists(), (
             f"infra/helm/voxdesk/templates/{name}.yaml exists; an experimental "
             "service must not be deployable"
@@ -143,21 +136,19 @@ def test_no_production_python_module_names_an_experimental_service_path() -> Non
     offenders = []
     for path in _production_python_files():
         body = _text(path)
-        for service in EXPERIMENTAL_SERVICES:
+        for service in OPTIONAL_SERVICES:
             needle = f"services/{service}"
             if needle in body:
                 offenders.append(f"{path.relative_to(ROOT)}: {needle}")
     assert not offenders, "stale path to a service moved to experimental/:\n  " + "\n  ".join(offenders)
 
 
-def test_ci_still_builds_the_experimental_services() -> None:
-    """Moved is not deleted: a broken build in experimental/ still breaks HEAD."""
+def test_ci_builds_the_canonical_optional_services() -> None:
+    """Deduplication preserves CI coverage, without treating it as deployment."""
     workflow = _text(ROOT / ".github" / "workflows" / "polyglot.yml")
-    for name in EXPERIMENTAL_SERVICES:
-        assert f"experimental/{name}" in workflow, (
-            f"the polyglot workflow no longer builds experimental/{name}; "
-            "either restore the job or delete the directory deliberately"
-        )
+    assert "experimental/" not in workflow
+    for name in OPTIONAL_SERVICES:
+        assert f"services/{name}" in workflow
 
 
 # ---------------------------------------------------------------------------
@@ -182,11 +173,10 @@ def test_adr_states_the_call_path_and_the_promotion_evidence() -> None:
 def test_services_readme_points_at_the_adr() -> None:
     body = _text(ROOT / "services" / "README.md")
     assert "ADR-003" in body
-    assert "experimental/" in body
-    for name in EXPERIMENTAL_SERVICES:
-        assert f"├── {name}/" not in body and f"│   └── {name}/" not in body, (
-            f"services/README.md still lists {name} under services/"
-        )
+    assert "not on the call path" in body
+    assert "not part of sale claims" in body
+    for name in OPTIONAL_SERVICES:
+        assert f"services/{name}/" in body
 
 
 def test_the_adr_index_lists_adr_003() -> None:
@@ -198,9 +188,9 @@ def test_the_adr_index_lists_adr_003() -> None:
     assert referencing, "no other document references ADR-003"
 
 
-@pytest.mark.parametrize("service", EXPERIMENTAL_SERVICES)
-def test_moved_service_kept_its_own_readme(service: str) -> None:
+@pytest.mark.parametrize("service", OPTIONAL_SERVICES)
+def test_canonical_optional_service_kept_its_own_readme(service: str) -> None:
     """The design work is preserved, not just relocated."""
-    assert (ROOT / "experimental" / service / "README.md").is_file() or (
+    assert (ROOT / "services" / service / "README.md").is_file() or (
         ROOT / "experimental" / service / "Cargo.toml"
     ).is_file()

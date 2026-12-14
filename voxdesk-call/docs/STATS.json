@@ -1,17 +1,61 @@
 {
   "schema": "voxdesk.repo_stats/v1",
-  "generated_date": "2026-11-23",
-  "source_files": 1969,
-  "source_physical_lines": 459613,
-  "registered_routes": 1838,
-  "collected_pytest_nodes": 8504,
-  "junit_passed_tests": 1365,
+  "generated_date": "2026-12-03",
+  "provenance": {
+    "source_inputs_sha256": "6643bba29f1c574bb4d4ccd1f777276af9b313999a4a3443dec0b9d430db959f",
+    "source_input_files": 2887,
+    "methods": {
+      "source_files": "File count under app, services, dashboard-next, sdk; SOURCE_SUFFIXES only; generated/vendor/build directories pruned.",
+      "source_physical_lines": "splitlines() count over the exact same source-file set, not logical LOC.",
+      "registered_routes": "len(app.main.app.routes), including mounts, WebSockets and duplicate registrations; not static decorators or unique HTTP paths.",
+      "collected_pytest_nodes": "Successful full pytest --collect-only via scripts.pytest_collection_stats; fingerprinted cache; collection is not execution.",
+      "junit_totals": "Sum of testsuite counters in each named JUNIT_PATHS artifact; separate timestamps and hashes below; may repeat tests across runs.",
+      "alembic_head": "Alembic ScriptDirectory.get_heads(); exactly one required.",
+      "feature_matrix": "Status-column counts in generated FEATURE_MATRIX_VERIFIED.md; internal LIVE means fake-provider test status, not provider proof.",
+      "gates": "NOT_RUN until a complete gate execution is separately substantiated; artifact existence alone never grants a gate pass."
+    },
+    "artifacts": {
+      "evidence/junit/feature_evidence.xml": {
+        "sha256": "6f088d42f7096a50ee784efb1410f59d69cfff5c279c4f8ac032b7476ee8a38a",
+        "suite_timestamps": [
+          "2026-12-02T09:52:54.145346+00:00"
+        ],
+        "scope": "artifact execution totals; not a deduplicated fresh full-suite result"
+      },
+      "evidence/batch07/batch07-platform-junit.xml": {
+        "sha256": "3cf7a26aa50f1b13d785d6762a699117e7aed291966bad560240b9e8c1a02a6b",
+        "suite_timestamps": [
+          "2026-10-28T05:16:51.323994+00:00"
+        ],
+        "scope": "artifact execution totals; not a deduplicated fresh full-suite result"
+      },
+      "evidence/batch07/batch07-truth-junit.xml": {
+        "sha256": "225e5facad59aebd6a64f53be7206a83890cc979c50d0250ed8da3999b562c8f",
+        "suite_timestamps": [
+          "2026-10-28T05:17:38.866724+00:00"
+        ],
+        "scope": "artifact execution totals; not a deduplicated fresh full-suite result"
+      },
+      "evidence/batch07/batch07-live-junit.xml": {
+        "sha256": "92d03369e17cc9942df17b35b749f23f0a3d43acee8cacf0a93ba251db2e8ca2",
+        "suite_timestamps": [
+          "2026-10-28T05:06:09.879985+00:00"
+        ],
+        "scope": "artifact execution totals; not a deduplicated fresh full-suite result"
+      }
+    }
+  },
+  "source_files": 1959,
+  "source_physical_lines": 449540,
+  "registered_routes": 1662,
+  "collected_pytest_nodes": 8163,
+  "junit_passed_tests": 1413,
   "junit_failed_tests": 0,
   "junit_skipped_tests": 18,
   "junit_suites": {
     "feature_evidence": {
-      "tests": 533,
-      "passed": 525,
+      "tests": 581,
+      "passed": 573,
       "failures": 0,
       "errors": 0,
       "skipped": 8
@@ -38,21 +82,17 @@
       "skipped": 10
     }
   },
-  "alembic_head": "0095_calls_number_width",
+  "alembic_head": "0091_call_debug_pcap_metadata",
   "feature_matrix": {
-    "total": 41,
-    "LIVE": 38,
+    "total": 43,
+    "LIVE": 39,
     "API_ONLY": 1,
     "NOT_CONFIGURED": 1,
-    "PLANNED": 1
-  },
-  "last_truth_run": {
-    "command": "make verify-truth",
-    "exit_code": 0,
-    "finished_utc": "2026-11-19T11:19:31+00:00"
+    "PLANNED": 1,
+    "PARTIAL": 1
   },
   "gates": {
-    "G0": "VERIFIED",
+    "G0": "NOT_RUN",
     "G1": "NOT_RUN",
     "G2": "NOT_RUN",
     "G3": "NOT_RUN",

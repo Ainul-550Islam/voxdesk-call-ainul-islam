@@ -33,12 +33,12 @@ Browser
 - Health: gateway health reflects engine availability
 
 **EXPERIMENTAL (NOT on the call path, NOT in production compose):**
-Since PART 17B these four live under `experimental/` — see
-`experimental/README.md` and `docs/adr/ADR-003-polyglot-scope.md`:
-- `experimental/signal-go` (Go 1.27) — differential signaling hub, counterpart to Rust control-plane signal crate, CI-tested in polyglot.yml
-- `experimental/control-plane` (Rust 1.90 per CI) — roadmap Phase 2, session/broadcast/ratelimit/registry/retry/scheduler/usage, shadow-parity path
-- `experimental/media-plane` (C++17) — DSP foundation (jitter_buffer, consistent_hash_router, fft, spectral_denoise, g711, vad), NOT full production WebRTC stack per its own README (missing MediaControl RPC, streaming denoiser wrapper, Opus, DTLS-SRTP, congestion control)
-- `experimental/ops` (Go 1.27) — `voxops` CLI, operator tooling
+PART-1 RI-05 retains one copy under `services/`; their production status is
+unchanged. See `services/README.md` and `docs/adr/ADR-003-polyglot-scope.md`:
+- `services/signal-go` (Go 1.27) — differential signaling hub, counterpart to Rust control-plane signal crate, CI-tested in polyglot.yml
+- `services/control-plane` (Rust 1.90 per CI) — roadmap Phase 2, session/broadcast/ratelimit/registry/retry/scheduler/usage, shadow-parity path
+- `services/media-plane` (C++17) — DSP foundation (jitter_buffer, consistent_hash_router, fft, spectral_denoise, g711, vad), NOT full production WebRTC stack per its own README (missing MediaControl RPC, streaming denoiser wrapper, Opus, DTLS-SRTP, congestion control)
+- `services/ops` (Go 1.27) — `voxops` CLI, operator tooling
 
 ```
 Canonical: Browser --WebSocket--> gateway-go --control--> media-engine-rs --UDP--> Browser (ICE)
@@ -91,14 +91,14 @@ API-key or service-account restriction.
 | gateway-go | Go | 1.27 | YES | WebSocket edge |
 | media-engine-rs | Rust | 1.90 | YES | SFU/media |
 | sip-gateway | Go + Kamailio | 1.27 | CONFIG-GATED | SIP ingress (PART 13) |
-| signal-go | Go | 1.27 | NO — `experimental/` | Differential signaling |
-| control-plane | Rust | 1.90 | NO — `experimental/` | Shadow parity control |
-| media-plane | C++17 | g++ 14 | NO — `experimental/` | DSP primitives |
-| ops (voxops) | Go | 1.27 | NO — `experimental/` | Backup/ops |
+| signal-go | Go | 1.27 | NO — optional source | Differential signaling |
+| control-plane | Rust | 1.90 | NO — optional source | Shadow parity control |
+| media-plane | C++17 | g++ 14 | NO — optional source | DSP primitives |
+| ops (voxops) | Go | 1.27 | NO — optional source | Backup/ops |
 
 The three rows marked YES/CONFIG-GATED are the only non-Python components with a
 deployment path. `docs/adr/ADR-003-polyglot-scope.md` is the authority on this
-split and on the evidence required to promote a service out of `experimental/`.
+split and on the evidence required to promote an optional service onto the runtime path.
 
 ## Verification
 

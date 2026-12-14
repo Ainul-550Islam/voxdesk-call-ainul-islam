@@ -15,6 +15,17 @@ also has a `pstn_study_calls` input (default `0`); a positive value explicitly
 requests that many additional paid PSTN calls and uploads dated JSON/CSV study
 artifacts. The daily schedule never runs that extra N-call study.
 
+## Offline skip-ledger isolation
+
+Without the real-integration opt-in, the default skip ledger is retained under
+`artifacts/real-integrations-skipped/YYYY-MM-DD/real_integrations.json`, not the
+published `evidence/real-integrations` tree read by the feature-matrix generator.
+This prevents an ordinary full test run from changing published evidence inputs.
+An explicit `VOXDESK_REAL_EVIDENCE_DIR` always takes precedence, including for
+non-opted-in runs. Approved opted-in runs keep the dated canonical default;
+missing credentials still record skips, never passes. The workflow already sets
+an explicit evidence directory; no provider gate or workflow was relaxed.
+
 ## Provider gates
 
 - **Twilio:** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`,

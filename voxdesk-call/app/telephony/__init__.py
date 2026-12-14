@@ -107,10 +107,6 @@ def __getattr__(name: str):
         from app.telephony import media_gateway
 
         return getattr(media_gateway, name)
-    if name == "RealtimeVoiceSessionOrchestrator":
-        from app.telephony.realtime import RealtimeVoiceSessionOrchestrator
-
-        return RealtimeVoiceSessionOrchestrator
     if name == "TelephonyWebhookProcessor":
         from app.telephony.webhooks import TelephonyWebhookProcessor
 

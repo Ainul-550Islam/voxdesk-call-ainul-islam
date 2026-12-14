@@ -56,7 +56,7 @@ $ compare every delivered file with the patched tree → 61/61 identical, 0 diff
 $ test ! -e docs/runbooks                                  → old directory gone
 $ bash scripts/check_helm.sh                               → PASS (11 checks)
 $ bash scripts/sync_chart_alerts.sh --check                → in sync
-$ python3 scripts/migrate.py                               → 0095_calls_number_width, 362 tables
+$ python3 scripts/migrate.py                               → 0091_call_debug_pcap_metadata, 362 tables
 $ python3 -m pytest tests/deployment/test_runbook_links.py → 6 passed
 ```
 
@@ -100,12 +100,12 @@ $ bash scripts/sync_chart_alerts.sh --check
 chart alerts are in sync with observability/alerts.yml
 
 $ DATABASE_URL=…voxdesk… python3 scripts/migrate.py
-INFO  [alembic.runtime.migration] Will assume transactional DDL.      → head 0095_calls_number_width, 362 public tables
+INFO  [alembic.runtime.migration] Will assume transactional DDL.      → head 0091_call_debug_pcap_metadata, 362 public tables
 ```
 
 ```
 $ python3 scripts/verify_docs_match_code.py --skip-tests
-measured: {"registered_routes": 1838, "migration_head": "0095_calls_number_width",
+measured: {"registered_routes": 1838, "migration_head": "0091_call_debug_pcap_metadata",
            "source_files": 1969, "source_physical_lines": 459613}
 documented numbers and references match the code
 ```
@@ -135,7 +135,7 @@ $ DATABASE_URL=…voxdesk_dr… bash scripts/dr_drill.sh
 | Backup / verify | 3.788 s / 0.0491 s |
 | Rows lost across the drill | **0** |
 | Dump | 2,946,991 B |
-| Revision source → restored | `0095_calls_number_width` → `0095_calls_number_width` |
+| Revision source → restored | `0091_call_debug_pcap_metadata` → `0091_call_debug_pcap_metadata` |
 | Restored public tables | **362** |
 
 A second run of the same drill earlier in the day produced 3.77 s / 3.69 s, so the

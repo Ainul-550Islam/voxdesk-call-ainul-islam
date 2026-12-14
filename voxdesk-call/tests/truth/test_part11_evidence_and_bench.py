@@ -30,7 +30,9 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_feature_manifest_declares_evidence_tier_and_provider_evidence() -> None:
     manifest = yaml.safe_load((ROOT / "tests" / "truth" / "feature_manifest.yaml").read_text(encoding="utf-8"))
     features = manifest["features"]
-    assert len(features) == 41
+    assert {feat["id"] for feat in features} == set(range(1, 44))
+    assert len(features) == 43
+    assert next(feat for feat in features if feat["id"] == 13)["status"] == "PARTIAL"
     for feat in features:
         assert feat.get("evidence_tier") in {
             "LIVE_PROVIDER",
@@ -63,7 +65,37 @@ def test_manifest_provider_nodes_name_real_test_functions() -> None:
             assert test_name in function_names, f"provider evidence points at no real test: {node}"
 
 
-def test_generate_feature_matrix_check_and_seven_day_freshness_rule(tmp_path: Path) -> None:
+def test_generate_feature_matrix_check_and_seven_day_freshness_rule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A non-opted-in provider test must retain its skip without changing the
+    # generator's canonical evidence inputs. Explicit CI output and approved
+    # opt-in paths must continue to work; do not filter/ignore real ledgers.
+    from tests.real import conftest as real_fixtures
+
+    with monkeypatch.context() as patch:
+        patch.setattr(real_fixtures, "ROOT", tmp_path)
+        patch.delenv("VOXDESK_REAL_EVIDENCE_DIR", raising=False)
+        for disabled in ("", "0", "false"):
+            patch.setenv("VOXDESK_REAL_INTEGRATION", disabled)
+            offline = real_fixtures.default_evidence_dir()
+            assert offline.is_relative_to(tmp_path / "artifacts")
+        writer = real_fixtures.RealEvidenceWriter(directory=offline)
+        writer.record(provider="deepgram", status="SKIPPED_NO_CREDENTIALS",
+                      test_node="tests/real/example.py::test_example", reason="no opt-in")
+        assert json.loads(writer.json_path.read_text())["run_status"] == "NO_PROVIDER_RAN"
+        assert not (tmp_path / "evidence").exists()
+        for enabled in ("1", "true", "yes", " TRUE "):
+            patch.setenv("VOXDESK_REAL_INTEGRATION", enabled)
+            assert real_fixtures.default_evidence_dir().is_relative_to(
+                tmp_path / "evidence" / "real-integrations"
+            )
+        patch.setenv("VOXDESK_REAL_INTEGRATION", "0")
+        patch.setenv("VOXDESK_REAL_EVIDENCE_DIR", "explicit-ci-evidence")
+        assert real_fixtures.default_evidence_dir() == tmp_path / "explicit-ci-evidence"
+        patch.setenv("VOXDESK_REAL_EVIDENCE_DIR", str(tmp_path / "absolute-evidence"))
+        assert real_fixtures.default_evidence_dir() == tmp_path / "absolute-evidence"
+
     # The committed docs must be the render of the committed evidence, and that has to be
     # checkable on any day: `--reference-date evidence` pins the render to the date inside
     # `evidence/junit/feature_evidence.xml`. The previous version of this guard hardcoded

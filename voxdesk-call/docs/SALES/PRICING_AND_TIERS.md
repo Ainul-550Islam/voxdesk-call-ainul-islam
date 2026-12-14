@@ -14,11 +14,11 @@ metrics in [`docs/STATS.json`](../STATS.json), and the verified feature rows in
 <!-- >>> voxdesk:repo-stats >>> -->
 ## Verified Repository Snapshot (`docs/STATS.json`)
 
-- **Source files**: `1969` (`459,613` physical lines)
-- **Registered FastAPI routes**: `1838` registered routes
-- **Collected pytest nodes**: `8504` collected tests (`1,365` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
-- **Alembic migration head**: `0095_calls_number_width`
-- **Verified Feature Matrix**: `38` `LIVE` / `41` total (`1` `API_ONLY`, `1` `NOT_CONFIGURED`, `1` `PLANNED`)
+- **Source files**: `1959` (`449,540` physical lines)
+- **Registered FastAPI routes**: `1662` registered routes
+- **Collected pytest nodes**: `8163` collected tests (`1,413` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
+- **Alembic migration head**: `0091_call_debug_pcap_metadata`
+- **Feature Matrix**: `39` `LIVE_FAKE` / `43` total; other statuses: `{'API_ONLY': 1, 'NOT_CONFIGURED': 1, 'PLANNED': 1, 'PARTIAL': 1}`
 <!-- <<< voxdesk:repo-stats <<< -->
 
 ---
@@ -30,7 +30,7 @@ G0 records the last completed `make verify-truth` run (not a historical JUnit sh
 
 | Gate | Scope Summary | Closed By | Verification Evidence in Repository | Measured Status (`docs/STATS.json`) |
 |---|---|---|---|---|
-| **G0: Truth** | Zero filler, clones, facades, padding, or fake success; shrink-only allowlist empty (`0` bytes); CI truth guards. | PART 0, 10 | `make verify-truth`; `reports/PART_0_REPORT.md`, `reports/PART_10_REPORT.md` | `VERIFIED` |
+| **G0: Truth** | Zero filler, clones, facades, padding, or fake success; shrink-only allowlist empty (`0` bytes); CI truth guards. | PART 0, 10 | `make verify-truth`; `reports/PART_0_REPORT.md`, `reports/PART_10_REPORT.md` | `NOT_RUN` |
 | **G1: Evented Platform** | Signed call lifecycle webhooks (`12` event types) via transactional outbox + DLQ redrive; automatic post-call analysis; automated QA review; TTL retention + PII redaction. | PART 1A, 1C, 1D, 1E | Matrix `#25`, `#26`, `#27`, `#36`; `reports/PART_1_REPORT.md` | `NOT_RUN` |
 | **G2: Outbound** | Batch/power dialer with E.164 validation, DNC suppression, recipient timezone windows, Redis CPS pacing, AMD voicemail handling, and `SKIP LOCKED` single-dial guarantee. | PART 1B | Matrix `#17`, `#21`; `tests/campaign/test_batch_dialing.py`, `tests/campaign/test_concurrency.py` | `NOT_RUN` |
 | **G3: Runtime Proof** | Per-turn `LatencyObserver`, smart turn-taking & backchannels, STT/LLM/TTS circuit-breaker failover, DTMF/end-call/transfer/IVR tools, ambient audio/denoise, and number->agent version binding. | PART 2 | Matrix `#1`, `#2`, `#4`–`#7`, `#9`–`#17`; `docs/LATENCY_BENCHMARK.md`; `reports/PART_2_REPORT.md` | `NOT_RUN` |
@@ -78,7 +78,7 @@ G0 records the last completed `make verify-truth` run (not a historical JUnit sh
    clean runner to independently verify all test suites, truth guards, migrations,
    SBOMs, and SHA-256 checksums before releasing escrow funds.
 2. **Deliverables at Closing**:
-   - Full git repository (`voxdesk-call`) at migration head `0095_calls_number_width`.
+   - Full git repository (`voxdesk-call`) at migration head `0091_call_debug_pcap_metadata`.
    - Checksummed due-diligence bundle (`scripts/make_due_diligence_pack.py` + `evidence/pack/SHA256SUMS`).
    - Static OpenAPI 3.1 reference (`docs/api/`), CycloneDX SBOMs (`sbom/*.cdx.json`),
      and third-party license ledger (`THIRD_PARTY_LICENSES.md`).

@@ -16,7 +16,7 @@ echo "=================================================================="
 # ------------------------------------------------------------------
 # Step 1 — Shipped UI: dashboard-next/ (Next.js, standalone output)
 # ------------------------------------------------------------------
-# The Vite app is gone (PART 17A, P17A-05). It is not built, not tested and not
+# The original Vite app was retired in the approved PART-1 transition. It is not built, tested or
 # audited here, because it does not exist: `docs/UI_PARITY.md` records where each
 # of its 116 routes went, and `scripts/ui_parity.py` is the gate that says so.
 echo "[Step 1/7] Checking shipped UI: dashboard-next/ (Next.js)..."

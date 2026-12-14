@@ -22,7 +22,7 @@ FACADE_SEED = frozenset(
         'crm_writeback', 'ab_testing', 'retention', 'post_call_analysis', 'transfer_control',
         'multichannel',
     )
-) | {'app/telephony/realtime.py', 'app/integrations/connector.py'}
+) | {'app/integrations/connector.py'}
 CORRUPT_PREFIX = 'corrupt or unparseable source'
 
 

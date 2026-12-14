@@ -195,7 +195,9 @@ def audit_go() -> None:
 # ------------------------------------------------- frontend config/imports ---
 
 def audit_frontend() -> None:
-    for pkg_json in (ROOT / "dashboard" / "package.json", ROOT / "dashboard-next" / "package.json"):
+    # Next, including its maintained vite-port subtree, is the only supported UI.
+    # Require its manifest; do not require a retired app to be recreated.
+    for pkg_json in (ROOT / "dashboard-next" / "package.json",):
         if not pkg_json.exists():
             note("frontend", str(pkg_json.relative_to(ROOT)), "package.json missing")
             continue

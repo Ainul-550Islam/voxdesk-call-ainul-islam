@@ -4,7 +4,7 @@ from pathlib import Path
 from uuid import uuid4
 import pytest
 from app.core.config import settings, Settings
-from app.telephony.realtime import ConfigurationError, issue_media_stream_token, verify_media_stream_token
+from app.telephony.stream_tokens import ConfigurationError, issue_media_stream_token, verify_media_stream_token
 
 
 @pytest.mark.parametrize('secret', ['', '   '])

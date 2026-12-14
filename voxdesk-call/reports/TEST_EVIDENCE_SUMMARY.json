@@ -1,33 +1,36 @@
 {
   "schema": "voxdesk.test_evidence_summary/v1",
-  "generated_at": "2026-10-30T05:47:28Z",
-  "commit_sha": "554fb1f9602d1dd0a62d407b9b3f991c41e369e1",
+  "generated_at": "2026-12-04T15:24:21Z",
+  "commit_sha": "8a1eb82955d0ad1eb4f34ffcc9423f40cc3d1f56",
   "marker": "",
-  "population": 6738,
-  "recorded": 6738,
+  "population": 8163,
+  "recorded": 8163,
   "counts": {
-    "passed": 6659,
+    "passed": 8035,
     "failed": 0,
     "error": 0,
-    "skipped": 78,
-    "xfailed": 1,
+    "skipped": 128,
+    "xfailed": 0,
     "xpassed": 0,
     "not_run": 0
   },
-  "duration_seconds": 328.72,
+  "duration_seconds": 2015.21,
   "reconciled": true,
   "problems": [],
   "artifacts": [
     {
-      "path": "reports/check/pytest_results.json",
-      "bytes": 1242223,
-      "sha256": "2ab80a847583bdb51a69314265dbcee02d3b7baa8d0febfa2c89a9c280180b3b"
+      "path": "artifacts/part1-next-only-full/results.json",
+      "bytes": 2507031,
+      "sha256": "6b11964bd0331515cb2cc4a8233e0032d1097b793bfb354472c9c7e8f573d6a3"
     },
     {
-      "path": "reports/check/junit_all.xml",
-      "bytes": 1189844,
-      "sha256": "b4807c1b73c15a8249678150177bfcec450465cffdc3c1c9aeb4c8957955f6b2"
+      "path": "artifacts/part1-next-only-full/junit.xml",
+      "bytes": 1446084,
+      "sha256": "bcfe4366f96b0a9b3d8a5c94570f2619847b84e8a13227fe6843ff354fbb60c5"
     }
   ],
-  "note": "Counts come from scripts/pytest_chunks.py --results-out. The artifacts listed here are uploaded as workflow artifacts, not committed; verify a copy against the sha256 recorded above."
+  "note": "Fresh entire current-source post-Next-only population, executed locally using evidence/PART-1/run_next_only_full_population.py. Raw artifacts delivered in voxdesk-PART-1-next-only-full-tests.tar.gz; not CI, provider, cross-language or full sale proof. Reconciled is accounting only; use strict exit/failure counts for test success. Historical runs and their raw artifacts are preserved separately, no outcomes merged.",
+  "execution_source_inputs_sha256": "6643bba29f1c574bb4d4ccd1f777276af9b313999a4a3443dec0b9d430db959f",
+  "current_source_inputs_sha256": "6643bba29f1c574bb4d4ccd1f777276af9b313999a4a3443dec0b9d430db959f",
+  "current_source_full_population_executed": true
 }

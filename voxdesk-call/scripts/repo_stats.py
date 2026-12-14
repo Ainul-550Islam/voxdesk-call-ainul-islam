@@ -14,6 +14,8 @@ from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 import io
+import hashlib
+import subprocess
 import json
 import os
 from pathlib import Path
@@ -33,7 +35,7 @@ SOURCE_SKIP_PARTS = {'node_modules', 'target', 'build', 'dist', 'vendor', '__pyc
 
 STATS_PATH = ROOT / 'docs' / 'STATS.json'
 MATRIX_PATH = ROOT / 'docs' / 'SALES' / 'FEATURE_MATRIX_VERIFIED.md'
-MATRIX_ROW = re.compile(r'^\|\s*(\d+):\s+(.+?)\s*\|\s*(LIVE|API_ONLY|PLANNED|NOT_CONFIGURED|LIVE_PROVEN)\s*\|')
+MATRIX_ROW = re.compile(r'^\|\s*(\d+):\s+(.+?)\s*\|\s*(LIVE|API_ONLY|PLANNED|NOT_CONFIGURED|LIVE_PROVEN|PARTIAL)\s*\|')
 
 JUNIT_PATHS: tuple[tuple[str, str], ...] = (
     ('feature_evidence', 'evidence/junit/feature_evidence.xml'),
@@ -142,36 +144,44 @@ def matrix_status_counts(path: Path = MATRIX_PATH) -> dict[str, int]:
 
 
 def _gate_statuses(root: Path, junit_info: dict[str, object], matrix_counts: dict[str, int]) -> dict[str, str]:
-    """Derive gate statuses from on-disk JUnit & benchmark artifacts (never hard-coded)."""
-    suites = junit_info.get('suites', {})
-    assert isinstance(suites, dict)
-    feat = suites.get('feature_evidence', {})
-    feat_ok = bool(feat.get('passed', 0) > 0 and feat.get('failures', 0) == 0 and feat.get('errors', 0) == 0)
-    truth = suites.get('batch07_truth', {})
-    truth_ok = bool(truth.get('passed', 0) > 0 and truth.get('failures', 0) == 0 and truth.get('errors', 0) == 0)
-    allowlist_empty = not (root / 'scripts' / 'fake_success_allowlist.txt').exists() or (
-        (root / 'scripts' / 'fake_success_allowlist.txt').stat().st_size == 0
-    )
-    latency_ok = (root / 'docs' / 'LATENCY_BENCHMARK.md').is_file()
-    capacity_ok = (root / 'evidence' / 'capacity' / 'voice_capacity_ramp.json').is_file()
-    dr_ok = (root / 'evidence' / 'dr' / 'dr_drill_report.json').is_file()
-    sbom_ok = len(list((root / 'sbom').glob('*.cdx.json'))) >= 4 if (root / 'sbom').is_dir() else False
-    live_count = int(matrix_counts.get('LIVE', 0)) + int(matrix_counts.get('LIVE_PROVEN', 0))
+    """Artifact presence is not evidence that an entire release gate executed."""
+    return {f'G{i}': 'NOT_RUN' for i in range(10)}
 
-    def _verdict(cond: bool) -> str:
-        return 'VERIFIED' if cond else 'UNVERIFIED'
 
+def measurement_provenance(root: Path) -> dict[str, object]:
+    files = []
+    for directory in (*SOURCE_ROOTS, 'tests', 'scripts'):
+        for path in (root / directory).rglob('*'):
+            if (path.is_file() and path.suffix in SOURCE_SUFFIXES | {'.yaml', '.yml', '.sh'}
+                    and not set(path.relative_to(root).parts) & SOURCE_SKIP_PARTS):
+                files.append(path)
+    files += [root / p for p in ('Makefile', 'pytest.ini', 'requirements.txt', 'requirements-test.txt') if (root / p).is_file()]
+    digest = hashlib.sha256()
+    for path in sorted(set(files)):
+        digest.update(str(path.relative_to(root)).encode() + b'\0' + hashlib.sha256(path.read_bytes()).digest())
+    artifacts = {}
+    for _, rel in JUNIT_PATHS:
+        path = root / rel
+        if not path.is_file():
+            continue
+        tree = ET.parse(path).getroot()
+        artifacts[rel] = {'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+                          'suite_timestamps': sorted({suite.get('timestamp', 'unknown') for suite in tree.iter('testsuite')}),
+                          'scope': 'artifact execution totals; not a deduplicated fresh full-suite result'}
     return {
-        'G0': _verdict(allowlist_empty and truth_ok),
-        'G1': _verdict(feat_ok),
-        'G2': _verdict(feat_ok),
-        'G3': _verdict(feat_ok and latency_ok),
-        'G4': _verdict(feat_ok and (root / 'widget' / 'embed.js').is_file()),
-        'G5': _verdict(feat_ok),
-        'G6': _verdict(feat_ok),
-        'G7': _verdict(feat_ok),
-        'G8': _verdict(feat_ok and (root / 'sdk' / 'node' / 'package.json').is_file()),
-        'G9': _verdict(feat_ok and capacity_ok and dr_ok and sbom_ok and live_count >= 38),
+        'source_inputs_sha256': digest.hexdigest(),
+        'source_input_files': len(set(files)),
+        'methods': {
+            'source_files': 'File count under app, services, dashboard-next, sdk; SOURCE_SUFFIXES only; generated/vendor/build directories pruned.',
+            'source_physical_lines': 'splitlines() count over the exact same source-file set, not logical LOC.',
+            'registered_routes': 'len(app.main.app.routes), including mounts, WebSockets and duplicate registrations; not static decorators or unique HTTP paths.',
+            'collected_pytest_nodes': 'Successful full pytest --collect-only via scripts.pytest_collection_stats; fingerprinted cache; collection is not execution.',
+            'junit_totals': 'Sum of testsuite counters in each named JUNIT_PATHS artifact; separate timestamps and hashes below; may repeat tests across runs.',
+            'alembic_head': 'Alembic ScriptDirectory.get_heads(); exactly one required.',
+            'feature_matrix': 'Status-column counts in generated FEATURE_MATRIX_VERIFIED.md; internal LIVE means fake-provider test status, not provider proof.',
+            'gates': 'NOT_RUN until a complete gate execution is separately substantiated; artifact existence alone never grants a gate pass.',
+        },
+        'artifacts': artifacts,
     }
 
 
@@ -187,6 +197,7 @@ def build_stats_document(
     return {
         'schema': 'voxdesk.repo_stats/v1',
         'generated_date': existing_date,
+        'provenance': measurement_provenance(root),
         'source_files': int(stats['source_files']),
         'source_physical_lines': int(stats['source_physical_lines']),
         'registered_routes': int(stats['registered_routes']),
@@ -202,6 +213,7 @@ def build_stats_document(
             'API_ONLY': int(matrix_counts.get('API_ONLY', 0)),
             'NOT_CONFIGURED': int(matrix_counts.get('NOT_CONFIGURED', 0)),
             'PLANNED': int(matrix_counts.get('PLANNED', 0)),
+            'PARTIAL': int(matrix_counts.get('PARTIAL', 0)),
         },
         'gates': _gate_statuses(root, junit_info, matrix_counts),
     }
@@ -222,13 +234,14 @@ def _status_table(counts: dict[str, int]) -> str:
     lines = ['| Status | Features | Meaning |', '|---|---|---|']
     meanings = {
         'LIVE_PROVEN': 'proven against a real provider account; evidence in `evidence/live/`',
-        'LIVE': 'exercised end to end by the automated suite, without a live provider account',
+        'LIVE': 'LIVE_FAKE = tested with fake providers; execution artifact: `evidence/junit/feature_evidence.xml`',
         'API_ONLY': 'implemented and routed, not exercised end to end',
         'NOT_CONFIGURED': 'correctly refuses to operate until the buyer supplies credentials',
         'PLANNED': 'not implemented',
+        'PARTIAL': 'only part implemented; conference hold music and three-way bridging unsupported',
     }
     for status, count in sorted(counts.items(), key=lambda item: -item[1]):
-        lines.append(f'| {status} | {count} | {meanings.get(status, "")} |')
+        lines.append(f'| {"LIVE_FAKE" if status == "LIVE" else status} | {count} | {meanings.get(status, "")} |')
     lines.append(f'| **Total** | **{total}** | |')
     return '\n'.join(lines)
 
@@ -303,7 +316,8 @@ flowchart TB
 
 Generated by `python scripts/repo_stats.py --write-readme` (also persisted to
 `docs/STATS.json`). Physical source lines exclude generated/vendor/build trees;
-collected tests are not passed tests.
+collected tests are not passed tests. Counting methods and artifact dates/hashes live in
+`docs/STATS.json`; current execution status is generated in [docs/REPO_STATUS.md](docs/REPO_STATUS.md).
 
 ```json
 {stats_json}
@@ -394,8 +408,8 @@ the evidence behind them are in [docs/SECURITY_POSTURE.md](docs/SECURITY_POSTURE
 
 The repository tracks source, not output. `bash scripts/repo_cleanup.sh` (dry run
 by default, `--apply` to act) untracks logs, archives and oversized generated
-files and moves historical reports into `docs/archive/history/`. CI fails if any
-of them come back.
+files. Removed historical material remains recoverable in Git history; it is
+not a shipped archive directory. CI fails if forbidden artifacts come back.
 
 ## License and handoff
 
@@ -436,13 +450,16 @@ def _sync_pricing_snapshot(root: Path, doc: dict[str, object]) -> None:
             f"- **Registered FastAPI routes**: `{int(doc['registered_routes'])}` registered routes",
             f"- **Collected pytest nodes**: `{int(doc['collected_pytest_nodes'])}` collected tests (`{int(doc['junit_passed_tests']):,}` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)",
             f"- **Alembic migration head**: `{doc['alembic_head']}`",
-            f"- **Verified Feature Matrix**: `{int(fm.get('LIVE', 0))}` `LIVE` / `{int(fm.get('total', 0))}` total (`{int(fm.get('API_ONLY', 0))}` `API_ONLY`, `{int(fm.get('NOT_CONFIGURED', 0))}` `NOT_CONFIGURED`, `{int(fm.get('PLANNED', 0))}` `PLANNED`)",
+            f"- **Feature Matrix**: `{int(fm.get('LIVE', 0))}` `LIVE_FAKE` / `{int(fm.get('total', 0))}` total; other statuses: `{ {k: v for k, v in fm.items() if k not in ('total', 'LIVE')} }`",
             end_marker,
         ]
     )
     before, rest = text.split(start_marker, 1)
     _, after = rest.split(end_marker, 1)
-    pricing_path.write_text(before + block + after, encoding='utf-8')
+    updated = before + block + after
+    updated = re.sub(r'(?m)^(\| \*\*G(\d):.*\|)\s*`(?:VERIFIED|UNVERIFIED|NOT_RUN|BLOCKED)` \|$',
+                     lambda match: match.group(1) + f" `{doc['gates'].get('G' + match.group(2), 'NOT_RUN')}` |", updated)
+    pricing_path.write_text(updated, encoding='utf-8')
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -195,7 +195,7 @@ def test_entrypoint_honors_compose_command_after_migration():
 
 def test_development_compose_and_proxy_cover_the_full_stack():
     compose = yaml.safe_load((REPO / "docker-compose.yml").read_text())
-    assert set(compose["services"]) == {"db", "redis", "api", "scheduler", "dashboard", "nginx"}
+    assert set(compose["services"]) == {"db", "redis", "api", "scheduler", "web", "nginx"}
     for service in ("api", "scheduler"):
         # Validation must also work from a clean checkout, before .env exists.
         assert compose["services"][service]["env_file"] == [
@@ -204,6 +204,16 @@ def test_development_compose_and_proxy_cover_the_full_stack():
     assert compose["services"]["scheduler"]["entrypoint"] == [
         "python", "-m", "scripts.scheduler"
     ]
+
+    web = compose["services"]["web"]
+    assert web["build"] == {"context": ".", "target": "web"}
+    assert web["environment"]["HOSTNAME"] == "0.0.0.0"
+    assert web["environment"]["NODE_ENV"] == "production"
+    assert "volumes" not in web  # do not mask the built Next/vite-port tree
+    assert "ports" not in web  # browser entrypoint is Nginx, not another origin
+    assert "web" in compose["services"]["nginx"]["depends_on"]
+    assert not (REPO / "dashboard").exists()
+    assert (REPO / "dashboard-next" / "vite-port" / "src").is_dir()
 
     text = (REPO / "deploy" / "nginx.conf").read_text()
     groups = re.findall(r"location\s+~\s+\^/\(\?:([^)]+)\)", text)
@@ -214,10 +224,19 @@ def test_development_compose_and_proxy_cover_the_full_stack():
     }
     assert {
         "api", "auth", "channels", "messaging", "public", "scim", "sso",
-        "telephony", "webhooks", "widget", "ws", "docs", "redoc",
+        "telephony", "webhooks", "widget", "ws", "redoc",
         "openapi.json", "metrics", ".well-known", "robots.txt",
         "sitemap.xml", "security.txt",
     } <= prefixes
+    assert "docs" not in prefixes  # marketing /docs belongs to Next, as in Caddy
+    assert "server web:3000;" in text
+    default_location = text.split("    location / {", 1)[1]
+    assert "proxy_pass http://voxdesk_web;" in default_location
+    assert "proxy_pass http://voxdesk_api;" not in default_location
+    assert 'proxy_set_header Upgrade $http_upgrade;' in text
+    assert 'proxy_set_header Connection $connection_upgrade;' in text
+    for header in ("X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy"):
+        assert f"add_header {header}" in text
     assert "location = /health" in text
     assert "location ^~ /health/" in text
 

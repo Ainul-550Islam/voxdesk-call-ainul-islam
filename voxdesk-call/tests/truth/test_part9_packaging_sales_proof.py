@@ -67,24 +67,53 @@ def test_sales_and_due_diligence_docs_exist_and_obey_truth_rules() -> None:
         p = ROOT / rel
         assert p.exists() and p.stat().st_size > 100, f"Missing or empty required file: {rel}"
 
-    # Verify competitive comparison labels Retell claims as Vendor claim and maps #1..#41
+    # CL-02 deliberately withdrew the exhaustive October parity table. Guard the
+    # narrower sourced comparison, not the unsupported claims it replaced.
+    import re
+    import yaml
+
     comp = (ROOT / "docs" / "SALES" / "COMPETITIVE_COMPARISON.md").read_text(encoding="utf-8")
-    assert "Vendor claim:" in comp
-    for fid in range(1, 42):
-        assert f"**#{fid}:" in comp, f"Missing Matrix #{fid} in COMPETITIVE_COMPARISON.md"
+    assert "source-scoped comparison" in comp
+    assert "**Vendor claims**" in comp
+    assert "CL-02-vendor-sources.md" in comp
+    assert "not an exhaustive vendor feature audit" in comp
+    assert "Matrix #13 is PARTIAL" in comp
+    assert "No vendor-parity claim." in comp
+    for source in ("S1", "S2", "S3", "S4"):
+        assert f"{source}: https://" in comp
+    manifest = yaml.safe_load((ROOT / "tests/truth/feature_manifest.yaml").read_text())
+    known_ids = {int(feature["id"]) for feature in manifest["features"]}
+    cited_ids = {int(value) for value in re.findall(r"#(\d+)", comp)}
+    assert cited_ids <= known_ids
+    assert {13, 42, 43} <= cited_ids
 
-    # Verify listing copy only lists 38 LIVE rows in its traceability table
+    # Verify listing copy excludes the explicitly unproven rows from its traceability table
     listing = (ROOT / "docs" / "SALES" / "LISTING_COPY.md").read_text(encoding="utf-8")
-    assert "`#38`" in listing
-    assert "| `#3` |" not in listing
-    assert "| `#19` |" not in listing
-    assert "| `#35` |" not in listing
+    included = listing.split("## Included capabilities\n", 1)[1].split(
+        "## Excluded or partial capabilities", 1
+    )[0]
+    listed_ids = {int(value) for value in re.findall(r"^- \*\*\[Matrix #(\d+)\]", included, re.M)}
+    matrix = (ROOT / "docs/SALES/FEATURE_MATRIX_VERIFIED.md").read_text(encoding="utf-8")
+    verified_ids = {
+        int(value) for value in re.findall(
+            r"^\| (\d+): .*?\| LIVE \| (?:LIVE_FAKE|LIVE_PROVIDER) \|", matrix, re.M
+        )
+    }
+    assert listed_ids == verified_ids
+    assert 38 in listed_ids
+    assert listed_ids.isdisjoint({3, 13, 19, 35})
 
-    # Verify known limitations discloses all 3 non-LIVE rows
+    # Verify known limitations discloses the unproven status classes
     lim = (ROOT / "docs" / "DUE_DILIGENCE" / "KNOWN_LIMITATIONS.md").read_text(encoding="utf-8")
-    assert "`API_ONLY`" in lim
-    assert "`NOT_CONFIGURED`" in lim
-    assert "`PLANNED`" in lim
+    limitation_statuses = {
+        int(fid): status for fid, status in re.findall(
+            r"^\| (\d+) \| [^\n]+? \| (API_ONLY|PARTIAL|NOT_CONFIGURED|PLANNED) \|", lim, re.M
+        )
+    }
+    assert limitation_statuses == {
+        int(feature["id"]): feature["status"]
+        for feature in manifest["features"] if feature["status"] != "LIVE"
+    }
 
     # Verify git history documents all 6 commits and the NUL-byte incident
     hist = (ROOT / "docs" / "DUE_DILIGENCE" / "GIT_HISTORY.md").read_text(encoding="utf-8")

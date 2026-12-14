@@ -17,7 +17,7 @@ re-read `evidence/dr/dr_drill_report.json` rather than trusting this table:
 | Backup duration (2.9 MB dump, 362 tables at head `0095`) | **3.71 s** | `metrics.backup_duration_seconds` |
 | Dump verification (`pg_restore --list`) | **0.046 s** | `metrics.backup_verify_duration_seconds` |
 | Rows lost across failover in the drill | **0** | `metrics.rpo_data_loss_rows` |
-| Schema after restore | head `0095_calls_number_width`, **362** public tables | `alembic_revision_restored`, `rendered_public_tables` |
+| Schema after restore | head `0091_call_debug_pcap_metadata`, **362** public tables | `alembic_revision_restored`, `rendered_public_tables` |
 
 These are single-host numbers on a 2 GB sandbox; treat them as a floor, not as
 an SLA for a production region failover. Two consecutive runs of the same drill
@@ -48,7 +48,7 @@ infrastructure — run the drill quarterly and record the date and both numbers.
    writes and is not still in recovery:
    ```bash
    psql "$VOXDESK_PG_URL" -Atc "select pg_is_in_recovery();"   # expect: f
-   psql "$VOXDESK_PG_URL" -Atc "select version_num from alembic_version;"  # expect: 0095_calls_number_width
+   psql "$VOXDESK_PG_URL" -Atc "select version_num from alembic_version;"  # expect: 0091_call_debug_pcap_metadata
    ```
 3. **Point the platform at the new primary.** `DATABASE_URL` comes from the
    `voxdesk-runtime` Secret (or the External Secret that renders it). Change it
