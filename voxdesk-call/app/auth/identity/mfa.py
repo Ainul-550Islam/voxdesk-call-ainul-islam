@@ -73,6 +73,15 @@ def _now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def _epoch(value: datetime) -> float:
+    """Unix time for a naive UTC value.
+
+    ``value.timestamp()`` on its own reads a naive datetime as *local* time, so
+    on any host that is not set to UTC every authenticator code was rejected.
+    """
+    return value.replace(tzinfo=timezone.utc).timestamp()
+
+
 def _naive(value: datetime | None) -> datetime | None:
     if value is None:
         return None
@@ -305,7 +314,7 @@ async def confirm_enrollment(
     step = totp.verify(
         secret,
         code,
-        timestamp=_now().timestamp(),
+        timestamp=_epoch(_now()),
         period=factor.period_seconds,
         digits=factor.digits,
         window=settings.mfa_totp_window,
@@ -602,7 +611,7 @@ async def _check_code(session: AsyncSession, user: User, code: str) -> _CodeOutc
     step = totp.verify(
         secret,
         code,
-        timestamp=_now().timestamp(),
+        timestamp=_epoch(_now()),
         period=factor.period_seconds,
         digits=factor.digits,
         window=settings.mfa_totp_window,

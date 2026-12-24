@@ -16,7 +16,7 @@ metrics in [`docs/STATS.json`](../STATS.json), and the verified feature rows in
 
 Source, route, collection and JUnit counts may be historical; see the original `generated_date` and partial-refresh note in `docs/STATS.json`.
 
-- **Source files**: `2049` (`455,621` physical lines)
+- **Source files**: `2049` (`455,630` physical lines)
 - **Registered FastAPI routes**: `1665` registered routes
 - **Collected pytest nodes**: `8590` collected tests (`1,413` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
   JUnit totals are from existing artifacts and may be historical; statistics regeneration does not rerun those tests.

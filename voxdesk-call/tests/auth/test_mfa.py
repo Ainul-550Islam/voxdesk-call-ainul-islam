@@ -36,6 +36,19 @@ from tests.conftest import make_tenant, make_user
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture(autouse=True)
+def _non_utc_host(monkeypatch):
+    """UTC+6 local time. Windows has no tzset and keeps the machine's zone."""
+    if not hasattr(time, "tzset"):
+        yield
+        return
+    monkeypatch.setenv("TZ", "Asia/Dhaka")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
 async def _enroll(db, user) -> tuple[str, list[str]]:
     """Run the two-step enrollment and return (secret, recovery codes)."""
     start = await identity_mfa.begin_enrollment(db, user, commit=True)

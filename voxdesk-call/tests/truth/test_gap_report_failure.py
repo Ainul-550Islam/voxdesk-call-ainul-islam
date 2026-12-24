@@ -23,6 +23,9 @@ def test_generation_fails_before_overwriting_invalid_manual_marker(tmp_path):
 
 def test_generation_fails_for_unscannable_symlink(tmp_path):
     setup_gap_root(tmp_path)
-    (tmp_path / 'app/alias.py').symlink_to(tmp_path / 'app/example.py')
+    try:
+        (tmp_path / 'app/alias.py').symlink_to(tmp_path / 'app/example.py')
+    except OSError as exc:
+        pytest.skip(f'cannot create symlinks here: {exc}')
     with pytest.raises(scanner.ScanError):
         pack.generate_known_limitations(tmp_path, [], repo_stats={})

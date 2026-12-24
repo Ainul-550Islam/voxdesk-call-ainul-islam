@@ -89,7 +89,6 @@ def _login(client: httpx.AsyncClient, email: str, *, ip: str = "203.0.113.10"):
     )
 
 
-@pytest.mark.anyio
 async def test_the_login_endpoint_throttles_per_source(auth_client, auth_app) -> None:
     codes = []
     for index in range(LIMIT + 2):
@@ -105,7 +104,6 @@ async def test_the_login_endpoint_throttles_per_source(auth_client, auth_app) ->
     )
 
 
-@pytest.mark.anyio
 async def test_the_limit_is_enforced_before_the_account_is_looked_up(
     auth_client, auth_app
 ) -> None:
@@ -121,7 +119,6 @@ async def test_the_limit_is_enforced_before_the_account_is_looked_up(
     )
 
 
-@pytest.mark.anyio
 async def test_the_throttle_carries_retry_after_and_a_structured_body(auth_client) -> None:
     for index in range(LIMIT):
         await _login(auth_client, f"headers{index}@example.com")
@@ -136,7 +133,6 @@ async def test_the_throttle_carries_retry_after_and_a_structured_body(auth_clien
     assert detail.get("code") == "rate_limited", f"unexpected body: {body}"
 
 
-@pytest.mark.anyio
 async def test_the_budget_is_per_source_address(auth_client) -> None:
     for index in range(LIMIT):
         await _login(auth_client, f"srca{index}@example.com", ip="203.0.113.10")
@@ -149,7 +145,6 @@ async def test_the_budget_is_per_source_address(auth_client) -> None:
     )
 
 
-@pytest.mark.anyio
 async def test_the_limit_follows_the_configured_value(auth_client, monkeypatch) -> None:
     monkeypatch.setattr(settings, "login_ip_limit_per_minute", 1)
     reset_identity_limiter()

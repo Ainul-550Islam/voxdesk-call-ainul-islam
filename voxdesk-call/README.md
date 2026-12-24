@@ -74,7 +74,7 @@ collected tests are not passed tests. Counting methods and artifact dates/hashes
 ```json
 {
   "source_files": 2049,
-  "source_physical_lines": 455621,
+  "source_physical_lines": 455630,
   "registered_routes": 1665,
   "collected_pytest_nodes": 8590,
   "passed_tests": "not measured by collection"

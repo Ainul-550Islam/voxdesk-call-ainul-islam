@@ -25,7 +25,7 @@ Route table::
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -371,7 +371,7 @@ async def reauthenticate(
             },
         )
     row = await identity_sessions.get_session(session, ctx.user_id, ctx.session_id)
-    if row is None or not row.is_live(datetime.now().astimezone().replace(tzinfo=None)):
+    if row is None or not row.is_live(datetime.now(timezone.utc)):
         raise HTTPException(
             status_code=401,
             detail={"code": "session_revoked", "message": "This session has ended."},

@@ -339,7 +339,7 @@ class TOTPClock:
         """The code for ``ahead`` steps from now, consuming nothing."""
         from app.auth.identity import totp
 
-        return totp.totp(secret, self.now().timestamp() + ahead * self._period)
+        return totp.totp(secret, self.now().replace(tzinfo=timezone.utc).timestamp() + ahead * self._period)
 
     def consume(self, secret: str, *, ahead: int = 1) -> str:
         """The next unused code -- and move the clock onto its step."""
@@ -369,7 +369,7 @@ async def enroll_totp(db, user, clock: TOTPClock | None = None) -> str:
     from app.auth.identity import totp
 
     start = await identity_mfa.begin_enrollment(db, user, commit=True)
-    stamp = (clock or TOTPClock(settings.mfa_totp_period_seconds)).now().timestamp()
+    stamp = (clock or TOTPClock(settings.mfa_totp_period_seconds)).now().replace(tzinfo=timezone.utc).timestamp()
     await identity_mfa.confirm_enrollment(
         db, user, code=totp.totp(start.secret, stamp), commit=True
     )

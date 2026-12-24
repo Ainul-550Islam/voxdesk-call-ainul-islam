@@ -10,7 +10,7 @@ establish real-provider evidence: fixture-backed runs are not carrier calls.
 
 ## Recorded Repository Statistics (`docs/STATS.json`; not freshly verified)
 
-- **Source files**: `2049` (`455,621` physical lines)
+- **Source files**: `2049` (`455,630` physical lines)
 - **Registered FastAPI routes**: `1665`
 - **Collected pytest nodes**: `8,590` (collection count; `1,413` passed JUnit test executions recorded in `docs/STATS.json`; those files may be historical and were not rerun by the pack generator)
 - **Alembic migration head**: `0096_lead_phone_e164`

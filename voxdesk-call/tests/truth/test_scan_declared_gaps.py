@@ -132,7 +132,10 @@ class DeclaredGapScannerTests(unittest.TestCase):
         bad.unlink()
         outside = self.root / "outside.py"
         outside.write_text("value=1\n", encoding="utf-8")
-        (self.root / "app" / "link.py").symlink_to(outside)
+        try:
+            (self.root / "app" / "link.py").symlink_to(outside)
+        except OSError as exc:
+            self.skipTest(f"cannot create symlinks here: {exc}")
         self.assertEqual(self.run_scan()[0], 2)
 
     def test_rejects_extra_allowlist_fields_and_duplicate_ids(self) -> None:
