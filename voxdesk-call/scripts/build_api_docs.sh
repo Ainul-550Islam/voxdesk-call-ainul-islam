@@ -33,7 +33,8 @@ openapi_json = json.dumps(schema, indent=2, sort_keys=True) + "\n"
 docs_schema = ROOT / "docs" / "api" / "openapi.json"
 if docs_schema.exists() or docs_schema.is_symlink():
     docs_schema.unlink()
-docs_schema.symlink_to("../../contracts/openapi.json")
+# A real copy, not a symlink: symlinks check out as one-line text files on Windows.
+docs_schema.write_text(openapi_json, encoding="utf-8")
 
 paths = schema.get("paths", {})
 method_counts: Counter[str] = Counter()

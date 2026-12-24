@@ -150,7 +150,7 @@ def _registered_tables() -> frozenset[str]:
 
 def test_there_is_exactly_one_head():
     heads = _script_directory().get_heads()
-    assert heads == ["0091_call_debug_pcap_metadata"], heads
+    assert heads == ["0096_lead_phone_e164"], heads
 
 
 def test_the_history_is_a_single_linear_chain():

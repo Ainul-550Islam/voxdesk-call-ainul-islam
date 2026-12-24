@@ -66,6 +66,17 @@ def validate_runtime_config(*, strict: bool | None = None) -> list[ValidationIss
     issues: list[ValidationIssue] = []
     if not settings.database_url.strip():
         issues.append(ValidationIssue("database_url_missing", "database", "DATABASE_URL is required"))
+    try:
+        from app.compliance_v2.settings import get_compliance_v2_settings
+
+        get_compliance_v2_settings()
+    except Exception as exc:  # noqa: BLE001 - checked at startup so no request ever hits it
+        # These settings are otherwise read lazily by the residency middleware, so a bad
+        # value (for example the development KMS in production) answered every request
+        # with a 500 instead of refusing to start.
+        text = str(exc)
+        reason = next((ln.strip() for ln in text.splitlines() if "Value error" in ln), text.splitlines()[0] if text else type(exc).__name__)
+        issues.append(ValidationIssue("compliance_configuration_invalid", "compliance_v2", reason[:240]))
     if settings.voice_provider_max_retries < 0 or settings.voice_provider_max_retries > 5:
         issues.append(ValidationIssue("retry_limit_invalid", "voice", "voice provider retry limit must be between 0 and 5"))
     if settings.voice_provider_timeout_seconds <= 0:

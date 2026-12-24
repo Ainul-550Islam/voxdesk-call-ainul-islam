@@ -915,7 +915,6 @@ dependencies = [
 name = "webrtc"
 version = "0.0.0"
 dependencies = [
- "protocol",
  "streams",
 ]
 

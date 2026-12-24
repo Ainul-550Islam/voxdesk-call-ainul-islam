@@ -133,15 +133,25 @@ def run(app: Any = None, *, live_client: Any = None) -> HarnessReport:
     for name, probe_status, evidence in probe_sliding_window():
         report.record(name, probe_status, evidence=evidence)
 
+    try:
+        asyncio.get_running_loop()
+        loop_running = True
+    except RuntimeError:
+        loop_running = False
+
     for sink, limit in IDENTITY_SINKS.items():
-        try:
-            rows = asyncio.run(probe_identity_sink(sink, limit=3))
-        except RuntimeError:
-            loop = asyncio.new_event_loop()
-            try:
-                rows = loop.run_until_complete(probe_identity_sink(sink, limit=3))
-            finally:
-                loop.close()
+        if loop_running:
+            # Inside a live server (``POST .../security/harness/run``) asyncio.run() cannot
+            # nest, and the sink probe resets the process-wide identity limiter, which
+            # would wipe real brute-force counters. Run it from the CLI instead.
+            report.record(
+                f"rate_limit.identity_sink.{sink}",
+                SKIP,
+                "skipped inside a running server (the probe resets the shared identity "
+                "limiter); run `python -m security_harness.runner --app`",
+            )
+            continue
+        rows = asyncio.run(probe_identity_sink(sink, limit=3))
         for name, probe_status, evidence in rows:
             report.record(name, probe_status, evidence=evidence)
 

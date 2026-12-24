@@ -5,10 +5,10 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 ## Summary Metrics
 
 - **OpenAPI Version**: `3.1.0`
-- **Total Unique Paths**: `1364`
-- **Total HTTP Operations**: `1635`
+- **Total Unique Paths**: `1367`
+- **Total HTTP Operations**: `1638`
 - **Total Tag Groups**: `172`
-- **Machine-Readable Schema**: [`openapi.json`](openapi.json) (mirrored at [`../../contracts/openapi.json`](../../contracts/openapi.json))
+- **Machine-Readable Schema**: [`openapi.json`](openapi.json) (linked to [`../../contracts/openapi.json`](../../contracts/openapi.json))
 - **Static HTML Reference (Redoc / Scalar + Offline Explorer)**: [`index.html`](index.html)
 
 ### Operations by HTTP Method
@@ -18,7 +18,7 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | `DELETE` | 81 |
 | `GET` | 706 |
 | `PATCH` | 65 |
-| `POST` | 752 |
+| `POST` | 755 |
 | `PUT` | 31 |
 
 ## Tag Inventory
@@ -39,7 +39,7 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | `agent-templates` | 3 | `GET /api/agent-templates`, `GET /api/agent-templates/{template_id}`, `POST /api/agent-templates/{template_id}/instantiate` |
 | `agent-test` | 4 | `GET /api/v1/agent-tests/{session_id}`, `POST /api/v1/agent-tests/{session_id}/events`, `GET /api/v1/agent-tests/{session_id}/health` (+1 more) |
 | `agent-tools-v2` | 7 | `GET /api/v1/agent-tools/enablements`, `PUT /api/v1/agent-tools/enablements`, `POST /api/v1/agent-tools/tools/{tool_name}/dry-run` (+4 more) |
-| `agent-versions` | 4 | `GET /api/agents/{agent_id}/environments`, `POST /api/agents/{agent_id}/promote`, `GET /api/agents/{agent_id}/versions/diff` (+1 more) |
+| `agent-versions` | 5 | `POST /api/agents/{agent_id}/drafts/merge-preview`, `GET /api/agents/{agent_id}/environments`, `POST /api/agents/{agent_id}/promote` (+2 more) |
 | `agents` | 10 | `GET /api/agents`, `POST /api/agents`, `GET /api/agents/{agent_id}` (+7 more) |
 | `ai-evals` | 5 | `GET /api/tenants/{tenant_id}/ai/evals/datasets`, `POST /api/tenants/{tenant_id}/ai/evals/datasets`, `POST /api/tenants/{tenant_id}/ai/evals/runs` (+2 more) |
 | `ai-governance` | 12 | `GET /api/ai/costs`, `GET /api/ai/health`, `GET /api/ai/models` (+9 more) |
@@ -80,7 +80,7 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | `compliance-v2-residency` | 7 | `GET /api/tenants/{tenant_id}/compliance/residency/check`, `POST /api/tenants/{tenant_id}/compliance/residency/check-key`, `GET /api/tenants/{tenant_id}/compliance/residency/pin` (+4 more) |
 | `compliance-v2-security` | 3 | `GET /api/tenants/{tenant_id}/compliance/security/harness/allowlist`, `GET /api/tenants/{tenant_id}/compliance/security/harness/corpus`, `POST /api/tenants/{tenant_id}/compliance/security/harness/run` |
 | `compliance-v2-siem` | 10 | `GET /api/tenants/{tenant_id}/compliance/siem/dead-letters`, `POST /api/tenants/{tenant_id}/compliance/siem/dead-letters/{dead_letter_id}/redrive`, `POST /api/tenants/{tenant_id}/compliance/siem/dispatch` (+7 more) |
-| `conductor` | 24 | `POST /api/v1/conductor/build-chart`, `GET /api/v1/conductor/context`, `POST /api/v1/conductor/investigate-calls` (+21 more) |
+| `conductor` | 26 | `POST /api/v1/conductor/analytics/preview`, `POST /api/v1/conductor/build-chart`, `GET /api/v1/conductor/context` (+23 more) |
 | `conductor-reviews` | 4 | `POST /api/v1/conductor/reviews/proposals/{proposal_id}/accept-safe`, `POST /api/v1/conductor/reviews/proposals/{proposal_id}/changes/{change_id}/accept`, `GET /api/v1/conductor/reviews/proposals/{proposal_id}/grouped-changes` (+1 more) |
 | `conductor-webhooks` | 1 | `POST /api/v1/conductor/webhooks/events` |
 | `connectors` | 9 | `GET /api/connectors`, `POST /api/connectors`, `GET /api/connectors/providers` (+6 more) |

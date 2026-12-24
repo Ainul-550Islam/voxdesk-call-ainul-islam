@@ -196,7 +196,7 @@ def find_zero_byte_files(
             except OSError as exc:  # pragma: no cover - unreadable file is an error
                 findings.append(
                     ZeroByteFinding(
-                        path=str(path.relative_to(root_path)),
+                        path=path.relative_to(root_path).as_posix(),
                         kind="unreadable",
                         size=-1,
                         reason=f"could not read file: {exc.__class__.__name__}",
@@ -209,7 +209,7 @@ def find_zero_byte_files(
             kind, reason = verdict
             findings.append(
                 ZeroByteFinding(
-                    path=str(path.relative_to(root_path)),
+                    path=path.relative_to(root_path).as_posix(),
                     kind=kind,
                     size=len(data),
                     reason=reason,

@@ -9,7 +9,6 @@ Python, pytest, and pytest plugin versions are unchanged.
 
 from __future__ import annotations
 
-import fcntl
 from contextlib import contextmanager
 import hashlib
 import importlib.metadata
@@ -84,15 +83,42 @@ def _fingerprint(root: Path) -> str:
     return digest.hexdigest()
 
 
+if sys.platform == "win32":
+    import msvcrt
+    import time
+
+    def _lock(handle) -> None:
+        handle.seek(0)
+        while True:  # block until free, as flock does
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:
+                time.sleep(0.1)
+
+    def _unlock(handle) -> None:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl
+
+    def _lock(handle) -> None:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+
+    def _unlock(handle) -> None:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 @contextmanager
 def _exclusive_lock(path: Path) -> Iterator[None]:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as lock_file:
-        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        _lock(lock_file)
         try:
             yield
         finally:
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            _unlock(lock_file)
 
 
 def _cached_count(cache_path: Path, fingerprint: str) -> int | None:

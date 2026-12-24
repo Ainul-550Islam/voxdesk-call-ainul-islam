@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any, Literal, Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -16,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import TenantContext, require_permission
 from app.auth.permissions import Permission
-from app.core.errors import BadRequestError, NotFoundError
+from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.db.session import get_session as get_db
 from app.services import agent_service
 from app.services.agent_version_merge_service import (
@@ -331,7 +332,47 @@ async def merge_agent_versions(
         "strategy": payload.strategy,
         "resolutions_applied": {
             path: choice for path, choice in payload.resolutions.items()
+            if any(c.path == path for c in result.conflicts)
         },
     }
     body.update(resolved.as_dict())
     return body
+
+
+# ---------------------------------------------------------------- named draft merge preview
+
+
+class DraftMergePreviewPayload(_StrictModel):
+    base_version: int = Field(ge=1, strict=True)
+    ours_draft_id: UUID
+    theirs_draft_id: UUID
+    resolutions: dict[str, Literal["ours", "theirs"]] = Field(default_factory=dict, max_length=500)
+    expected_preview_token: str | None = Field(default=None, min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
+
+
+@router.post("/{agent_id}/drafts/merge-preview", response_model=dict)
+async def preview_named_draft_merge(
+    agent_id: UUID,
+    payload: DraftMergePreviewPayload,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Preview two stored named drafts; this endpoint never saves or publishes."""
+    from app.builder.version_service import (
+        DraftMergeInputError, DraftMergeNotFound, DraftMergeStale, preview_draft_merge,
+    )
+
+    try:
+        return await preview_draft_merge(
+            session, tenant_id=ctx.tenant_id, agent_id=agent_id,
+            base_version=payload.base_version, ours_draft_id=payload.ours_draft_id,
+            theirs_draft_id=payload.theirs_draft_id,
+            bound_environment_id=ctx.environment_id, resolutions=payload.resolutions,
+            expected_preview_token=payload.expected_preview_token,
+        )
+    except DraftMergeNotFound as exc:
+        raise NotFoundError("Agent, version or draft not found") from exc
+    except DraftMergeStale as exc:
+        raise ConflictError("Preview inputs changed; request a new preview") from exc
+    except DraftMergeInputError as exc:
+        raise BadRequestError(str(exc)) from exc

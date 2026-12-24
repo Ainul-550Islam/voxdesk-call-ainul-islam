@@ -1,9 +1,9 @@
 {
   "schema": "voxdesk.repo_stats/v1",
-  "generated_date": "2026-12-03",
+  "generated_date": "2026-12-21",
   "provenance": {
-    "source_inputs_sha256": "6643bba29f1c574bb4d4ccd1f777276af9b313999a4a3443dec0b9d430db959f",
-    "source_input_files": 2887,
+    "source_inputs_sha256": "bed5d7a4d89703bd6e472a6dafb38a3ee4e3e6850edd601fc3ab0d476644abc5",
+    "source_input_files": 3144,
     "methods": {
       "source_files": "File count under app, services, dashboard-next, sdk; SOURCE_SUFFIXES only; generated/vendor/build directories pruned.",
       "source_physical_lines": "splitlines() count over the exact same source-file set, not logical LOC.",
@@ -16,9 +16,9 @@
     },
     "artifacts": {
       "evidence/junit/feature_evidence.xml": {
-        "sha256": "6f088d42f7096a50ee784efb1410f59d69cfff5c279c4f8ac032b7476ee8a38a",
+        "sha256": "728c619ee80069c586c7ac29e0e2765704f81ae0e7e8ae2106a40cb9c87a56d0",
         "suite_timestamps": [
-          "2026-12-02T09:52:54.145346+00:00"
+          "2026-12-15T03:22:43.818264+00:00"
         ],
         "scope": "artifact execution totals; not a deduplicated fresh full-suite result"
       },
@@ -45,10 +45,10 @@
       }
     }
   },
-  "source_files": 1959,
-  "source_physical_lines": 449540,
-  "registered_routes": 1662,
-  "collected_pytest_nodes": 8163,
+  "source_files": 2049,
+  "source_physical_lines": 455621,
+  "registered_routes": 1665,
+  "collected_pytest_nodes": 8590,
   "junit_passed_tests": 1413,
   "junit_failed_tests": 0,
   "junit_skipped_tests": 18,
@@ -82,10 +82,13 @@
       "skipped": 10
     }
   },
-  "alembic_head": "0091_call_debug_pcap_metadata",
+  "junit_provenance_note": "Counts are parsed from existing JUnit artifacts, which may be historical; regenerating repository statistics does not rerun or attest those tests.",
+  "alembic_head": "0096_lead_phone_e164",
   "feature_matrix": {
     "total": 43,
-    "LIVE": 39,
+    "LIVE": 0,
+    "LIVE (offline)": 39,
+    "LIVE_PROVEN": 0,
     "API_ONLY": 1,
     "NOT_CONFIGURED": 1,
     "PLANNED": 1,
@@ -102,5 +105,6 @@
     "G7": "NOT_RUN",
     "G8": "NOT_RUN",
     "G9": "NOT_RUN"
-  }
+  },
+  "matrix_counts_note": "Counts read from FEATURE_MATRIX_VERIFIED.md as a dated snapshot (reference date 2026-12-21); no provider proof or full gate pass inferred."
 }

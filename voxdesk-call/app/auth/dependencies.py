@@ -423,7 +423,7 @@ async def get_optional_context(
         return None
     user = await get_current_user(request, credentials, session)
     tenant = await get_current_tenant(user, session)
-    return await get_context(request, user, tenant)
+    return await get_context(request, user, tenant, session)
 
 
 async def get_identity_context(

@@ -15,7 +15,6 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 import io
 import hashlib
-import subprocess
 import json
 import os
 from pathlib import Path
@@ -35,7 +34,7 @@ SOURCE_SKIP_PARTS = {'node_modules', 'target', 'build', 'dist', 'vendor', '__pyc
 
 STATS_PATH = ROOT / 'docs' / 'STATS.json'
 MATRIX_PATH = ROOT / 'docs' / 'SALES' / 'FEATURE_MATRIX_VERIFIED.md'
-MATRIX_ROW = re.compile(r'^\|\s*(\d+):\s+(.+?)\s*\|\s*(LIVE|API_ONLY|PLANNED|NOT_CONFIGURED|LIVE_PROVEN|PARTIAL)\s*\|')
+MATRIX_ROW = re.compile(r'^\|\s*(\d+):\s+(.+?)\s*\|\s*(LIVE \(offline\)|LIVE_PROVEN|LIVE|API_ONLY|PLANNED|NOT_CONFIGURED|PARTIAL)\s*\|')
 
 JUNIT_PATHS: tuple[tuple[str, str], ...] = (
     ('feature_evidence', 'evidence/junit/feature_evidence.xml'),
@@ -136,16 +135,42 @@ def matrix_status_counts(path: Path = MATRIX_PATH) -> dict[str, int]:
     if not path.exists():
         return {}
     counts: Counter[str] = Counter()
+    seen: set[str] = set()
+    candidate = re.compile(r'^\|\s*(\d+):\s+(.+?)\s*\|')
     for line in path.read_text(encoding='utf-8').splitlines():
+        if not candidate.match(line):
+            continue
         match = MATRIX_ROW.match(line)
-        if match:
-            counts[match.group(3)] += 1
+        if match is None:
+            raise ValueError('feature matrix contains an unknown or malformed status')
+        feature_id = match.group(1)
+        if feature_id in seen:
+            raise ValueError(f'duplicate feature matrix id: {feature_id}')
+        seen.add(feature_id)
+        counts[match.group(3)] += 1
     return dict(sorted(counts.items()))
 
 
 def _gate_statuses(root: Path, junit_info: dict[str, object], matrix_counts: dict[str, int]) -> dict[str, str]:
-    """Artifact presence is not evidence that an entire release gate executed."""
-    return {f'G{i}': 'NOT_RUN' for i in range(10)}
+    """Do not infer whole-gate passes from partial or historical artifacts.
+
+    G0 is granted only from a fresh, source-matching complete truth-gate record
+    with rechecked evidence hashes. G1–G9 remain NOT_RUN until their full gate
+    contracts and producers exist. Hashes provide integrity, not attestation.
+    Arguments remain for API compatibility.
+    """
+    del junit_info, matrix_counts
+    statuses = {f'G{number}': 'NOT_RUN' for number in range(10)}
+    try:
+        from scripts.run_gates import current_failed_g0_record, valid_g0_record
+    except ModuleNotFoundError:
+        # The gate producer is not part of this checkout, so nothing can be granted.
+        return statuses
+    if valid_g0_record(root):
+        statuses['G0'] = 'VERIFIED'
+    elif current_failed_g0_record(root):
+        statuses['G0'] = 'FAILED'
+    return statuses
 
 
 def measurement_provenance(root: Path) -> dict[str, object]:
@@ -206,16 +231,26 @@ def build_stats_document(
         'junit_failed_tests': int(junit_info['failed_tests']),
         'junit_skipped_tests': int(junit_info['skipped_tests']),
         'junit_suites': junit_info['suites'],
+        'junit_provenance_note': (
+            'Counts are parsed from existing JUnit artifacts, which may be historical; '
+            'regenerating repository statistics does not rerun or attest those tests.'
+        ),
         'alembic_head': _measure_alembic_head(root),
         'feature_matrix': {
             'total': total_features,
             'LIVE': int(matrix_counts.get('LIVE', 0)),
+            'LIVE (offline)': int(matrix_counts.get('LIVE (offline)', 0)),
+            'LIVE_PROVEN': int(matrix_counts.get('LIVE_PROVEN', 0)),
             'API_ONLY': int(matrix_counts.get('API_ONLY', 0)),
             'NOT_CONFIGURED': int(matrix_counts.get('NOT_CONFIGURED', 0)),
             'PLANNED': int(matrix_counts.get('PLANNED', 0)),
             'PARTIAL': int(matrix_counts.get('PARTIAL', 0)),
         },
         'gates': _gate_statuses(root, junit_info, matrix_counts),
+        'matrix_counts_note': (
+            f'Counts read from FEATURE_MATRIX_VERIFIED.md as a dated snapshot (reference date {existing_date}); '
+            'no provider proof or full gate pass inferred.'
+        ),
     }
 
 
@@ -225,6 +260,53 @@ def write_stats_json(root: Path = ROOT, measured: dict[str, object] | None = Non
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=2) + '\n', encoding='utf-8')
     return doc
+
+
+def refresh_alembic_head_only(root: Path = ROOT) -> dict[str, object]:
+    """Refresh just the measured migration head without inventing new counts.
+
+    Other statistics remain explicitly historical, because route and pytest
+    collection measurements require the full runtime. Reset all gate statuses
+    to NOT_RUN: a head-only scan is not a complete gate execution. Preserve the
+    previous last_truth_run as historical information, not as a current pass.
+    """
+    stats_path = root / 'docs' / 'STATS.json'
+    doc = json.loads(stats_path.read_text(encoding='utf-8'))
+    if not isinstance(doc, dict) or doc.get('schema') != 'voxdesk.repo_stats/v1':
+        raise ValueError('invalid or unsupported STATS.json')
+    doc['alembic_head'] = _measure_alembic_head(root)
+    doc['gates'] = _gate_statuses(root, {}, {})
+    doc['alembic_head_measured_utc'] = datetime.now(timezone.utc).isoformat()
+    doc['partial_refresh_note'] = (
+        'Only the Alembic head was re-measured; source, routes, tests and JUnit '
+        'statistics retain their original generated_date. Gate passes require new complete runs.'
+    )
+    stats_path.write_text(json.dumps(doc, indent=2) + '\n', encoding='utf-8')
+    return doc
+
+
+def refresh_final_status(root: Path = ROOT) -> None:
+    """Render a conservative status from the current measured statistics."""
+    doc = json.loads((root / 'docs' / 'STATS.json').read_text(encoding='utf-8'))
+    gates = doc.get('gates', {})
+    lines = [
+        '# VoxDesk — Current Status', '',
+        'This file is generated from `docs/STATS.json` by `scripts/repo_stats.py`.',
+        'The statistics may be historical after a head-only refresh; consult the',
+        '`generated_date`, `alembic_head_measured_utc`, and `partial_refresh_note`',
+        'fields. No real-provider or sell-gate pass is implied by a count.', '',
+        f"- Measured Alembic head: `{doc.get('alembic_head', 'unknown')}`",
+        f"- Original statistics date: `{doc.get('generated_date', 'unknown')}`",
+        f"- Recorded JUnit passed executions: `{doc.get('junit_passed_tests', 'unknown')}`",
+        f"- Collected pytest nodes: `{doc.get('collected_pytest_nodes', 'unknown')}`",
+        '', '## Gate status', '', '| Gate | Status |', '|---|---|',
+    ]
+    for number in range(10):
+        gate = f'G{number}'
+        lines.append(f"| {gate} | {gates.get(gate, 'NOT_RUN')} |")
+    lines.extend(['', 'See `docs/PART19_SCHEMA_DRIFT.md` for the current migration',
+                  'comparison and `docs/EVIDENCE_STATUS.md` for provider evidence.', ''])
+    (root / 'FINAL_STATUS.md').write_text('\n'.join(lines), encoding='utf-8')
 
 
 def _status_table(counts: dict[str, int]) -> str:
@@ -444,21 +526,31 @@ def _sync_pricing_snapshot(root: Path, doc: dict[str, object]) -> None:
     block = '\n'.join(
         [
             start_marker,
-            '## Verified Repository Snapshot (`docs/STATS.json`)',
+            '## Recorded Repository Snapshot (`docs/STATS.json`)',
+            '',
+            'Source, route, collection and JUnit counts may be historical; see the original `generated_date` and partial-refresh note in `docs/STATS.json`.',
             '',
             f"- **Source files**: `{int(doc['source_files'])}` (`{int(doc['source_physical_lines']):,}` physical lines)",
             f"- **Registered FastAPI routes**: `{int(doc['registered_routes'])}` registered routes",
             f"- **Collected pytest nodes**: `{int(doc['collected_pytest_nodes'])}` collected tests (`{int(doc['junit_passed_tests']):,}` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)",
+            "  JUnit totals are from existing artifacts and may be historical; statistics regeneration does not rerun those tests.",
             f"- **Alembic migration head**: `{doc['alembic_head']}`",
-            f"- **Feature Matrix**: `{int(fm.get('LIVE', 0))}` `LIVE_FAKE` / `{int(fm.get('total', 0))}` total; other statuses: `{ {k: v for k, v in fm.items() if k not in ('total', 'LIVE')} }`",
+            f"- **Recorded matrix statuses**: `{int(fm.get('LIVE', 0))}` `LIVE`, `{int(fm.get('LIVE (offline)', 0))}` `LIVE (offline)`, `{int(fm.get('LIVE_PROVEN', 0))}` `LIVE_PROVEN`, `{int(fm.get('API_ONLY', 0))}` `API_ONLY`, `{int(fm.get('NOT_CONFIGURED', 0))}` `NOT_CONFIGURED`, `{int(fm.get('PLANNED', 0))}` `PLANNED` / `{int(fm.get('total', 0))}` total. Matrix counts describe the recorded snapshot, not live-provider proof.",
             end_marker,
         ]
     )
     before, rest = text.split(start_marker, 1)
     _, after = rest.split(end_marker, 1)
     updated = before + block + after
-    updated = re.sub(r'(?m)^(\| \*\*G(\d):.*\|)\s*`(?:VERIFIED|UNVERIFIED|NOT_RUN|BLOCKED)` \|$',
-                     lambda match: match.group(1) + f" `{doc['gates'].get('G' + match.group(2), 'NOT_RUN')}` |", updated)
+    gates = doc.get('gates', {})
+    if isinstance(gates, dict):
+        for number in range(10):
+            gate = f'G{number}'
+            status = gates.get(gate, 'NOT_RUN')
+            if status not in {'VERIFIED', 'FAILED', 'NOT_RUN'}:
+                status = 'NOT_RUN'
+            pattern = rf'(?m)^(\| \*\*{gate}:.*\| )`(?:VERIFIED|FAILED|NOT_RUN)`( \|)$'
+            updated = re.sub(pattern, lambda match: match.group(1) + f'`{status}`' + match.group(2), updated)
     pricing_path.write_text(updated, encoding='utf-8')
 
 
@@ -466,12 +558,27 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write-readme', action='store_true', help='write README.md and docs/STATS.json')
     parser.add_argument('--write-stats', action='store_true', help='write docs/STATS.json')
+    parser.add_argument('--refresh-alembic-head', action='store_true', help='measure and update only the Alembic head, preserving historical counts')
+    parser.add_argument('--refresh-final-status', action='store_true', help='render FINAL_STATUS.md from existing docs/STATS.json')
     parser.add_argument(
         '--check',
         action='store_true',
         help='exit 1 if README.md is out of date instead of rewriting it',
     )
     args = parser.parse_args(argv)
+    if args.refresh_final_status:
+        if args.refresh_alembic_head or args.write_stats or args.write_readme or args.check:
+            parser.error('--refresh-final-status cannot be combined with other options')
+        refresh_final_status(ROOT)
+        print('refreshed FINAL_STATUS.md from docs/STATS.json', file=sys.stderr)
+        return
+    if args.refresh_alembic_head:
+        if args.write_stats or args.write_readme or args.check:
+            parser.error('--refresh-alembic-head cannot be combined with other write/check options')
+        doc = refresh_alembic_head_only(ROOT)
+        _sync_pricing_snapshot(ROOT, doc)
+        print(f"refreshed Alembic head: {doc['alembic_head']}; other statistics remain historical", file=sys.stderr)
+        return
     stats = measure()
     if args.write_stats or args.write_readme:
         doc = write_stats_json(ROOT, measured=stats)

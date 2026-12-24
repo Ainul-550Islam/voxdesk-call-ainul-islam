@@ -10,4 +10,8 @@ run(process.argv.slice(2), {
   env: process.env,
 }).then((code) => {
   process.exitCode = code;
+}).catch(() => {
+  // Avoid echoing arbitrary error objects that could contain credentials.
+  process.stderr.write("operation failed\n");
+  process.exitCode = 1;
 });

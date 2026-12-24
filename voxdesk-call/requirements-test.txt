@@ -1,7 +1,7 @@
 # Test and lint tooling, pinned. Installs the runtime pins too.
 -r requirements.txt
-pytest==8.3.4
-pytest-asyncio==0.25.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
 pytest-timeout==2.3.1
 pytest-xdist==3.8.0
 pytest-cov==7.1.0
@@ -19,3 +19,5 @@ audioop-lts==0.2.2; python_version >= "3.13"
 # peer-connection test (tests/telephony/test_webrtc_real_negotiation.py). Pinned so CI
 # executes the negotiation instead of skipping it. See docs/WEBRTC_TRANSPORT_DECISION.md.
 aiortc==1.16.0
+# pipecat's SmallWebRTC transport imports cv2; without it the WebRTC offer answers 503.
+opencv-python-headless==4.11.0.86

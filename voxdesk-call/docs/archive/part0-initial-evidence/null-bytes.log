@@ -1,3 +1,0 @@
-$ python scripts/verify_no_null_bytes.py
-exit=0
-[]

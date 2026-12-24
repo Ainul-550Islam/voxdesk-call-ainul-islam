@@ -82,7 +82,7 @@ def test_sources_exclude_dependencies_but_include_tests(tmp_path):
         file = tmp_path / name
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text('export const retained = 1;')
-    assert {str(p.relative_to(tmp_path)) for p in tails.source_files(tmp_path)} == {'page.tsx', '__tests__/check.test.ts'}
+    assert {p.relative_to(tmp_path).as_posix() for p in tails.source_files(tmp_path)} == {'page.tsx', '__tests__/check.test.ts'}
 
 
 def test_new_markers_are_forbidden_without_lowering_ratio_threshold():

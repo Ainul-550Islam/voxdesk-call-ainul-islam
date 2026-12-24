@@ -14,7 +14,7 @@ companion, which resolves every current answer and fails closed.
 """
 from __future__ import annotations
 
-import asyncio
+import socket
 
 import httpx
 import pytest
@@ -92,24 +92,29 @@ async def test_a_hostname_that_resolves_to_a_private_address_is_refused(monkeypa
     this.
     """
 
-    async def fake_getaddrinfo(host, port, **_kwargs):  # noqa: ANN001, ARG001
-        return [
-            (asyncio.AF_INET, None, None, None, ("127.0.0.1", port)),
-        ]
+    real_getaddrinfo = socket.getaddrinfo
+    def fake_getaddrinfo(host, port, *_args, **_kwargs):  # noqa: ANN001, ARG001
+        if host.endswith("example.com"):
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port or 0))]
+        return real_getaddrinfo(host, port, *_args, **_kwargs)
 
-    monkeypatch.setattr("app.core.ssrf.asyncio.getaddrinfo", fake_getaddrinfo, raising=False)
-    monkeypatch.setattr(asyncio, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr("app.core.ssrf.socket.getaddrinfo", fake_getaddrinfo)
 
-    with pytest.raises(OutboundUrlError):
+    # Assert the address check refused it, not a failed DNS lookup.
+    with pytest.raises(OutboundUrlError, match="non-public or reserved"):
         await validate_resolved_outbound_url("https://rebind.example.com/")
 
 
 async def test_a_hostname_that_resolves_to_a_public_address_is_allowed(monkeypatch) -> None:
-    async def fake_getaddrinfo(host, port, **_kwargs):  # noqa: ANN001, ARG001
-        return [(asyncio.AF_INET, None, None, None, ("93.184.216.34", port))]
+    real_getaddrinfo = socket.getaddrinfo
+    def fake_getaddrinfo(host, port, *_args, **_kwargs):  # noqa: ANN001, ARG001
+        if host.endswith("example.com"):
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port or 0))]
+        return real_getaddrinfo(host, port, *_args, **_kwargs)
 
-    monkeypatch.setattr("app.core.ssrf.asyncio.getaddrinfo", fake_getaddrinfo, raising=False)
-    monkeypatch.setattr(asyncio, "getaddrinfo", fake_getaddrinfo)
+    # The guard calls socket.getaddrinfo in an executor; faking that keeps the
+    # test hermetic and makes it exercise the address check, not a DNS failure.
+    monkeypatch.setattr("app.core.ssrf.socket.getaddrinfo", fake_getaddrinfo)
 
     await validate_resolved_outbound_url("https://example.com/")
 

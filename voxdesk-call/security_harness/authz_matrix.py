@@ -157,7 +157,6 @@ PUBLIC_ROUTES: dict[str, str] = {
     "/api/public/web-calls": "anonymous web-call widget, widget token + rate limit",
     "/api/v1/analytics/dashboards/shared/{share_token}": "shareable dashboard link, share token is the credential",
     "/api/v1/agents/lifecycle/health": "agent runtime health, no tenant data",
-    "/api/v1/agents/{agent_id}/health": "agent runtime health, per-agent status only",
     "/api/v1/public/home": "marketing content",
     "/api/v1/public/analytics/summary": "aggregate marketing statistics",
     "/api/v1/public/health": "public status page",

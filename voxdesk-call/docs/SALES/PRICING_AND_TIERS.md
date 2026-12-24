@@ -12,13 +12,16 @@ metrics in [`docs/STATS.json`](../STATS.json), and the verified feature rows in
 > verified `LIVE` rows of `docs/SALES/FEATURE_MATRIX_VERIFIED.md` is included or implied.
 
 <!-- >>> voxdesk:repo-stats >>> -->
-## Verified Repository Snapshot (`docs/STATS.json`)
+## Recorded Repository Snapshot (`docs/STATS.json`)
 
-- **Source files**: `1959` (`449,540` physical lines)
-- **Registered FastAPI routes**: `1662` registered routes
-- **Collected pytest nodes**: `8163` collected tests (`1,413` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
-- **Alembic migration head**: `0091_call_debug_pcap_metadata`
-- **Feature Matrix**: `39` `LIVE_FAKE` / `43` total; other statuses: `{'API_ONLY': 1, 'NOT_CONFIGURED': 1, 'PLANNED': 1, 'PARTIAL': 1}`
+Source, route, collection and JUnit counts may be historical; see the original `generated_date` and partial-refresh note in `docs/STATS.json`.
+
+- **Source files**: `2049` (`455,621` physical lines)
+- **Registered FastAPI routes**: `1665` registered routes
+- **Collected pytest nodes**: `8590` collected tests (`1,413` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
+  JUnit totals are from existing artifacts and may be historical; statistics regeneration does not rerun those tests.
+- **Alembic migration head**: `0096_lead_phone_e164`
+- **Recorded matrix statuses**: `0` `LIVE`, `39` `LIVE (offline)`, `0` `LIVE_PROVEN`, `1` `API_ONLY`, `1` `NOT_CONFIGURED`, `1` `PLANNED` / `43` total. Matrix counts describe the recorded snapshot, not live-provider proof.
 <!-- <<< voxdesk:repo-stats <<< -->
 
 ---
@@ -78,7 +81,7 @@ G0 records the last completed `make verify-truth` run (not a historical JUnit sh
    clean runner to independently verify all test suites, truth guards, migrations,
    SBOMs, and SHA-256 checksums before releasing escrow funds.
 2. **Deliverables at Closing**:
-   - Full git repository (`voxdesk-call`) at migration head `0091_call_debug_pcap_metadata`.
+   - Full git repository (`voxdesk-call`) at migration head `0096_lead_phone_e164`.
    - Checksummed due-diligence bundle (`scripts/make_due_diligence_pack.py` + `evidence/pack/SHA256SUMS`).
    - Static OpenAPI 3.1 reference (`docs/api/`), CycloneDX SBOMs (`sbom/*.cdx.json`),
      and third-party license ledger (`THIRD_PARTY_LICENSES.md`).

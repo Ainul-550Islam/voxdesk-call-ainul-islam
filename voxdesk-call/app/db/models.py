@@ -21,6 +21,7 @@ from typing import Any
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Column,
     DateTime,
     Enum,
     Float,
@@ -378,6 +379,7 @@ class Tenant(Base):
             "lifecycle_status IN ('active', 'suspended', 'read_only', 'deleted')",
             name="ck_tenants_lifecycle_status",
         ),
+        Index("ix_tenants_twilio_number", "twilio_number"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
@@ -400,7 +402,7 @@ class Tenant(Base):
     industry: Mapped[str] = mapped_column(
         String(80), default="general"
     )  # dental, legal, restaurant...
-    twilio_number: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    twilio_number: Mapped[str] = mapped_column(String(32), unique=True)
 
     # Agent personality / knowledge
     agent_name: Mapped[str] = mapped_column(String(80), default="Alex")
@@ -571,12 +573,17 @@ class Environment(Base):
 class Call(Base):
     __tablename__ = "calls"
     __table_args__ = (
+        Index('ix_calls_tenant_started', 'tenant_id', 'started_at'),
+        Index('ix_calls_tenant_status', 'tenant_id', 'status'),
+        Index('ix_calls_tenant_transfer_state', 'tenant_id', 'transfer_state'),
+
         ForeignKeyConstraint(
             ["tenant_id", "environment_id"],
             ["environments.tenant_id", "environments.id"],
             name="fk_calls_tenant_environment",
         ),
         Index("ix_calls_tenant_environment", "tenant_id", "environment_id"),
+        Index("ix_calls_call_sid", "call_sid"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
@@ -587,7 +594,7 @@ class Call(Base):
         nullable=False,
         index=True,
     )
-    call_sid: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    call_sid: Mapped[str] = mapped_column(String(64), unique=True)
     from_number: Mapped[str] = mapped_column(String(32))
     to_number: Mapped[str] = mapped_column(String(32))
     status: Mapped[CallStatus] = mapped_column(Enum(CallStatus), default=CallStatus.RINGING)
@@ -664,9 +671,12 @@ class Turn(Base):
     """One utterance. Storing these gives you transcripts + training data."""
 
     __tablename__ = "turns"
+    __table_args__ = (
+        Index('ix_turns_call_created', 'call_id', 'created_at'),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
-    call_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("calls.id"), index=True)
+    call_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("calls.id", ondelete="CASCADE"), index=True)
     speaker: Mapped[Speaker] = mapped_column(Enum(Speaker))
     text: Mapped[str] = mapped_column(Text)
     latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -751,6 +761,8 @@ class Appointment(Base):
 
     __tablename__ = "appointments"
     __table_args__ = (
+        Index('ix_appointments_starts_at', 'starts_at'),
+
         # The concurrency primitive. Two callers racing for the same slot both
         # compute the same key, so the second INSERT loses at the database
         # rather than in application logic. See `service.book`.
@@ -893,7 +905,7 @@ class Campaign(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=False)
     calls_per_minute: Mapped[int] = mapped_column(Integer, default=2)  # throttle
     batch_call_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), nullable=True, index=True
+        UUID(as_uuid=True), ForeignKey("batch_calls.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -905,6 +917,10 @@ class Lead(Base):
 
     __tablename__ = "leads"
     __table_args__ = (
+        Index('ix_leads_dialer', 'tenant_id', 'status', 'next_attempt_at'),
+        Index('ix_leads_tenant_created', 'tenant_id', 'created_at'),
+        Index('ix_leads_tenant_status', 'tenant_id', 'status'),
+
         ForeignKeyConstraint(
             ["tenant_id", "environment_id"],
             ["environments.tenant_id", "environments.id"],
@@ -927,6 +943,9 @@ class Lead(Base):
 
     name: Mapped[str] = mapped_column(String(200), default="")
     phone: Mapped[str] = mapped_column(String(32), index=True)
+    # Staged nullable index source. Do not switch DNC to indexed-only lookup
+    # until bulk writers, legacy records and cutover checks are complete.
+    phone_e164: Mapped[str | None] = mapped_column(String(32), nullable=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     company: Mapped[str | None] = mapped_column(String(200), nullable=True)
     notes: Mapped[str] = mapped_column(Text, default="")
@@ -943,10 +962,22 @@ class Lead(Base):
     campaign: Mapped["Campaign | None"] = relationship(back_populates="leads")
 
 
+@event.listens_for(Lead, "before_insert")
+@event.listens_for(Lead, "before_update")
+def _populate_lead_phone_e164(_mapper: Any, _connection: Any, target: Lead) -> None:
+    """Maintain canonical phone for ORM flushes; bulk SQL requires separate work."""
+    from app.telephony.lead_phone_index import indexed_phone
+
+    target.phone_e164 = indexed_phone(target.phone)
+
+
 class Reminder(Base):
     """Scheduled outbound reminder for an appointment. Cuts no-shows ~30%."""
 
     __tablename__ = "reminders"
+    __table_args__ = (
+        Index('ix_reminders_due', 'sent', 'send_at'),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"), index=True)
@@ -1167,7 +1198,7 @@ SEARCHABLE_DOCUMENT_STATUSES = frozenset({DocumentStatus.READY})
 class DocumentSourceType(str, enum.Enum):
     UPLOAD = "upload"  # a file the tenant uploaded
     TEXT = "text"  # pasted directly into the dashboard
-    URL = "url"  # fetched from a URL (not implemented yet)
+    URL = "url"  # fetched from a URL by the URL ingestion service
 
 
 class KnowledgeDocument(Base):
@@ -3439,6 +3470,8 @@ class EmailDelivery(Base):
 class VoiceProfile(Base):
     __tablename__ = "voice_profiles"
     __table_args__ = (
+        Index('ix_voice_profiles_tenant', 'tenant_id'),
+
         UniqueConstraint(
             "tenant_id", "provider", "provider_voice_id", name="uq_voice_profile_provider_voice"
         ),
@@ -3475,6 +3508,8 @@ class VoiceProfile(Base):
 class VoiceCloneJob(Base):
     __tablename__ = "voice_clone_jobs"
     __table_args__ = (
+        Index('ix_voice_clone_jobs_tenant', 'tenant_id'),
+
         UniqueConstraint("tenant_id", "request_fingerprint", name="uq_voice_clone_job_idempotency"),
         Index("ix_voice_clone_jobs_tenant_status", "tenant_id", "status"),
         Index("ix_voice_clone_jobs_provider_job", "provider", "provider_job_id"),
@@ -3674,6 +3709,8 @@ class WorkflowIdempotency(Base):
 class Connector(Base):
     __tablename__ = "connectors"
     __table_args__ = (
+        Index('ix_connectors_tenant', 'tenant_id'),
+
         UniqueConstraint(
             "tenant_id", "environment_id", "provider", name="uq_connector_scope_provider"
         ),
@@ -3705,7 +3742,10 @@ class Connector(Base):
 
 class ConnectorOAuth(Base):
     __tablename__ = "connector_oauth"
-    __table_args__ = (UniqueConstraint("connector_id", name="uq_connector_oauth_connector"),)
+    __table_args__ = (
+        Index('ix_connector_oauth_tenant', 'tenant_id'),
+        UniqueConstraint("connector_id", name="uq_connector_oauth_connector"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -3735,6 +3775,8 @@ class ConnectorOAuth(Base):
 class ApiTool(Base):
     __tablename__ = "api_tools"
     __table_args__ = (
+        Index('ix_api_tools_tenant', 'tenant_id'),
+
         UniqueConstraint("tenant_id", "environment_id", "name", name="uq_api_tools_scope_name"),
         Index("ix_api_tools_tenant_enabled", "tenant_id", "enabled"),
     )
@@ -3768,6 +3810,8 @@ class ApiTool(Base):
 class ToolExecution(Base):
     __tablename__ = "tool_executions"
     __table_args__ = (
+        Index('ix_tool_executions_tenant', 'tenant_id'),
+
         UniqueConstraint("tenant_id", "idempotency_key", name="uq_tool_execution_idempotency"),
         Index("ix_tool_executions_tenant_created", "tenant_id", "created_at"),
     )
@@ -3792,6 +3836,8 @@ class ToolExecution(Base):
 class McpServer(Base):
     __tablename__ = "mcp_servers"
     __table_args__ = (
+        Index('ix_mcp_servers_tenant', 'tenant_id'),
+
         UniqueConstraint("tenant_id", "environment_id", "name", name="uq_mcp_server_scope_name"),
     )
 
@@ -3817,7 +3863,10 @@ class McpServer(Base):
 
 class McpTool(Base):
     __tablename__ = "mcp_tools"
-    __table_args__ = (UniqueConstraint("server_id", "name", name="uq_mcp_tool_server_name"),)
+    __table_args__ = (
+        Index('ix_mcp_tools_tenant', 'tenant_id'),
+        UniqueConstraint("server_id", "name", name="uq_mcp_tool_server_name"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -3831,6 +3880,9 @@ class McpTool(Base):
     input_schema: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     annotations: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
     discovered_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
@@ -3839,6 +3891,8 @@ class McpTool(Base):
 class KnowledgeSource(Base):
     __tablename__ = "knowledge_sources"
     __table_args__ = (
+        Index('ix_knowledge_sources_tenant', 'tenant_id'),
+
         UniqueConstraint(
             "tenant_id", "environment_id", "canonical_url", name="uq_knowledge_source_url"
         ),
@@ -3863,7 +3917,10 @@ class KnowledgeSource(Base):
 
 class PrivacyPolicy(Base):
     __tablename__ = "privacy_policies"
-    __table_args__ = (UniqueConstraint("tenant_id", name="uq_privacy_policy_tenant"),)
+    __table_args__ = (
+        Index('ix_privacy_policies_tenant', 'tenant_id'),
+        UniqueConstraint("tenant_id", name="uq_privacy_policy_tenant"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -3878,7 +3935,10 @@ class PrivacyPolicy(Base):
 
 class HumanApproval(Base):
     __tablename__ = "human_approvals"
-    __table_args__ = (Index("ix_human_approvals_tenant_status", "tenant_id", "status"),)
+    __table_args__ = (
+        Index('ix_human_approvals_tenant', 'tenant_id'),
+        Index("ix_human_approvals_tenant_status", "tenant_id", "status"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -3900,7 +3960,10 @@ class HumanApproval(Base):
 
 class PublicWebhookEndpoint(Base):
     __tablename__ = "public_webhook_endpoints"
-    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_public_webhook_tenant_name"),)
+    __table_args__ = (
+        Index('ix_public_webhook_endpoints_tenant', 'tenant_id'),
+        UniqueConstraint("tenant_id", "name", name="uq_public_webhook_tenant_name"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -3917,6 +3980,8 @@ class PublicWebhookEndpoint(Base):
 class PublicWebhookReceipt(Base):
     __tablename__ = "public_webhook_receipts"
     __table_args__ = (
+        Index('ix_public_webhook_receipts_tenant', 'tenant_id'),
+
         UniqueConstraint("endpoint_id", "event_id", name="uq_public_webhook_receipt_event"),
         Index("ix_public_webhook_receipts_received", "received_at"),
     )
@@ -3984,10 +4049,10 @@ class Agent(Base):
     environment_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("environments.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    external_key: Mapped[str] = mapped_column(String(64), nullable=False)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    external_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    agent_type: Mapped[str] = mapped_column(String(32), nullable=False, default="voice")
+    agent_type: Mapped[str] = mapped_column(String(64), nullable=False, default="voice")
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="draft")
     current_draft_config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     # PART 12 (P12-25): the folder this agent sits in; NULL means "unfiled".
@@ -4084,12 +4149,12 @@ class AgentVersion(Base):
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="published")
     config_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     config_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="")
-    changelog: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    changelog: Mapped[str] = mapped_column(Text, nullable=False, default="")
     published_environment_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("environments.id", ondelete="SET NULL"), nullable=True
     )
     published_environment: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="production"
+        String(64), nullable=False, default="production"
     )
     published_Environment = synonym("published_environment")
     source_version_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -4136,6 +4201,47 @@ class AgentVersion(Base):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "meta": self.meta or {},
         }
+
+
+# Revision 0049 deliberately retained these pre-0049 fields for rolling
+# deployments. They are not part of the current Agent API or ORM mapper, but
+# they are real, data-bearing database columns. Include them on Table metadata
+# so autogeneration never proposes dropping them. Server defaults reproduce the
+# existing schema for inserts and for metadata.create_all in test databases;
+# no ORM value or synchronization with the newer draft is implied.
+for _legacy_column in (
+    Column("slug", String(255), nullable=False, server_default="default-agent"),
+    Column("is_default", Boolean, nullable=False, server_default=false()),
+    Column("active_version_id", UUID(as_uuid=True), nullable=True),
+    Column("active_version_number", Integer, nullable=True),
+    Column("latest_version_number", Integer, nullable=False, server_default="0"),
+    Column("published_environment", String(64), nullable=False, server_default="development"),
+    Column("builder_graph", JSON, nullable=False, server_default=text("'{}'")),
+    Column("prompt_config", JSON, nullable=False, server_default=text("'{}'")),
+    Column("voice_config", JSON, nullable=False, server_default=text("'{}'")),
+    Column("runtime_config", JSON, nullable=False, server_default=text("'{}'")),
+    Column("tool_ids", JSON, nullable=False, server_default=text("'[]'")),
+    Column("knowledge_base_ids", JSON, nullable=False, server_default=text("'[]'")),
+    Column("guardrails_config", JSON, nullable=False, server_default=text("'{}'")),
+    Column("escalation_policy", JSON, nullable=False, server_default=text("'{}'")),
+    Column("workflow_ids", JSON, nullable=False, server_default=text("'[]'")),
+    Column("metadata", JSON, nullable=False, server_default=text("'{}'")),
+    Column("last_validated_at", DateTime(timezone=True), nullable=True),
+    Column("created_by", String(255), nullable=False, server_default="system"),
+    Column("updated_by", String(255), nullable=False, server_default="system"),
+    Column("published_at", DateTime(timezone=True), nullable=True),
+):
+    Agent.__table__.append_column(_legacy_column)
+
+for _legacy_column in (
+    Column("builder_snapshot", JSON, nullable=False, server_default=text("'{}'")),
+    Column("release_notes", Text, nullable=False, server_default=""),
+    Column("source_version_number", Integer, nullable=True),
+    Column("published_by", String(255), nullable=False, server_default="system"),
+):
+    AgentVersion.__table__.append_column(_legacy_column)
+
+del _legacy_column
 
 
 from app.auth.identity import models as identity_models  # noqa: E402,F401  (metadata side effect)

@@ -406,6 +406,42 @@ def add_request_id_middleware(app: FastAPI) -> None:
             )
 
 
+def _domain_http_error(exc: BaseException) -> StarletteHTTPException | None:
+    """Map domain errors that a route did not catch to the client error they mean.
+
+    Without this a missing resource inside another tenant (``BoundaryDenied``), an
+    unknown integration provider, or an incomplete CRM configuration surfaced as a
+    generic 500. Imports are lazy so this module stays importable on its own.
+    """
+    from app.integrations.crm.errors import CrmConfigurationError, CrmValidationError
+    from app.integrations_v2.core.errors import IntegrationV2Error
+    from app.tenancy.isolation import HierarchyError, to_http
+
+    if isinstance(exc, HierarchyError):
+        return to_http(exc)
+    if isinstance(exc, IntegrationV2Error):
+        # An upstream provider rejecting our credentials is not the caller's 401: a
+        # 401 here would sign the dashboard user out.
+        status = 424 if exc.http_status == 401 else exc.http_status
+        return StarletteHTTPException(
+            status_code=status,
+            detail={"code": exc.code, "message": exc.safe_message},
+        )
+    if isinstance(exc, (CrmConfigurationError, CrmValidationError)):
+        return StarletteHTTPException(
+            status_code=422,
+            detail={"code": getattr(exc, "code", "invalid_request"), "message": str(exc)},
+        )
+    return None
+
+
+async def _domain_error_handler(request: Request, exc: Exception) -> Response:
+    mapped = _domain_http_error(exc)
+    if mapped is None:
+        return await _unhandled_exception_handler(request, exc)
+    return await _http_exception_handler(request, mapped)
+
+
 def install_error_handling(app: FastAPI) -> None:
     """Register every handler and the request-id middleware on ``app``."""
     app.add_exception_handler(AppError, _app_error_handler)
@@ -413,5 +449,11 @@ def install_error_handling(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation_handler)
     app.add_exception_handler(OSError, _dependency_unavailable_handler)
     app.add_exception_handler(SQLAlchemyError, _dependency_unavailable_handler)
+    from app.integrations.crm.errors import CrmConfigurationError, CrmValidationError
+    from app.integrations_v2.core.errors import IntegrationV2Error
+    from app.tenancy.isolation import HierarchyError
+
+    for domain_error in (HierarchyError, IntegrationV2Error, CrmConfigurationError, CrmValidationError):
+        app.add_exception_handler(domain_error, _domain_error_handler)
     app.add_exception_handler(Exception, _unhandled_exception_handler)
     add_request_id_middleware(app)

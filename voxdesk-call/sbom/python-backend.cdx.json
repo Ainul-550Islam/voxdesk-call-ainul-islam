@@ -4,7 +4,7 @@
   "serialNumber": "urn:uuid:00000000-0000-4000-8000-571a4a9af517",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-18T12:12:48Z",
+    "timestamp": "2026-12-21T09:41:04Z",
     "tools": [
       {
         "vendor": "VoxDesk",
@@ -294,6 +294,32 @@
     },
     {
       "type": "library",
+      "name": "openpyxl",
+      "version": "3.1.5",
+      "purl": "pkg:pypi/openpyxl@3.1.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "et-xmlfile",
+      "version": "2.0.0",
+      "purl": "pkg:pypi/et-xmlfile@2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "lxml",
       "version": "6.1.1",
       "purl": "pkg:pypi/lxml@6.1.1",
@@ -340,6 +366,32 @@
         {
           "license": {
             "name": "PSFL"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "psycopg",
+      "version": "3.3.10",
+      "purl": "pkg:pypi/psycopg@3.3.10",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL-3.0-only"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "regex",
+      "version": "2026.12.19",
+      "purl": "pkg:pypi/regex@2026.12.19",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0 AND CNRI-Python"
           }
         }
       ]
@@ -581,8 +633,8 @@
     {
       "type": "library",
       "name": "pytest",
-      "version": "8.3.4",
-      "purl": "pkg:pypi/pytest@8.3.4",
+      "version": "9.2.0",
+      "purl": "pkg:pypi/pytest@9.2.0",
       "licenses": [
         {
           "license": {
@@ -594,12 +646,12 @@
     {
       "type": "library",
       "name": "pytest-asyncio",
-      "version": "0.25.0",
-      "purl": "pkg:pypi/pytest-asyncio@0.25.0",
+      "version": "1.5.0",
+      "purl": "pkg:pypi/pytest-asyncio@1.5.0",
       "licenses": [
         {
           "license": {
-            "name": "Apache 2.0"
+            "name": "Apache-2.0"
           }
         }
       ]

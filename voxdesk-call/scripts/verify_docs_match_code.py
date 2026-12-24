@@ -212,7 +212,7 @@ def compare_sales_docs(root: Path = ROOT, *, measured: dict[str, MeasuredValue])
     if not sales.is_dir():
         return problems
     for path in sorted(sales.glob("*.md")):
-        relative = str(path.relative_to(root))
+        relative = path.relative_to(root).as_posix()
         for number, line in enumerate(_read(path).splitlines(), 1):
             for kind, pattern in PROSE_CLAIMS:
                 for match in pattern.finditer(line):
@@ -326,7 +326,7 @@ def compare_doc_references(root: Path = ROOT) -> list[Mismatch]:
     }
 
     for doc_path in doc_files:
-        rel = str(doc_path.relative_to(root)).replace("\\", "/")
+        rel = doc_path.relative_to(root).as_posix().replace("\\", "/")
         check_routes = rel not in HISTORICAL_REPORT_DOCS
         check_envs = rel in env_checked_files or any(rel.startswith(d + "/") for d in env_checked_dirs)
 

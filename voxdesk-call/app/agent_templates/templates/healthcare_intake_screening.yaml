@@ -1,0 +1,96 @@
+id: healthcare_intake_screening
+name: Healthcare Intake Screening
+vertical: healthcare
+summary: Collect a limited intake request and direct emergency concerns to a human-approved emergency
+  script.
+config:
+  voice: configured-default
+  language: en-US
+  first_message: Hello, I am an AI assistant. How can I help you?
+  llm_model: gpt-4o-mini
+  max_call_seconds: 420
+  end_call_after_silence_seconds: 12
+tools: []
+dynamic_variables:
+- name: patient_name
+  type: string
+  purpose: Patient name provided voluntarily
+  required: false
+  examples: []
+- name: dob
+  type: date
+  purpose: Date of birth for approved identity workflow
+  required: false
+  examples: []
+- name: callback_number
+  type: phone
+  purpose: Number for an approved callback
+  required: false
+  examples: []
+flow:
+  mode: rigid
+  initial_variables: {}
+  nodes:
+  - id: start
+    node_type: start
+    params: {}
+  - id: intake
+    node_type: conversation
+    params:
+      prompt: Ask the reason for visit and a brief symptom checklist, insurance and preferred times; do
+        not diagnose, give medical advice or promise an appointment. For any emergency or red flag, stop
+        routine intake and read the organization-approved emergency script directing the caller to local
+        emergency services. Do not collect more health information than necessary. If wrong number, stop.
+        Support a language change if configured; otherwise offer human assistance.
+  - id: end
+    node_type: end
+    params: {}
+  edges:
+  - id: e1
+    source_id: start
+    target_id: intake
+  - id: e2
+    source_id: intake
+    target_id: end
+analysis_schema:
+  fields:
+  - name: triage_level
+    type: enum
+    values:
+    - emergency
+    - routine
+    - unknown
+  - name: appointment_requested
+    type: boolean
+simulation_cases:
+- name: scenario 1
+  turns:
+  - I have chest pain and trouble breathing
+  expect_node: intake
+- name: scenario 2
+  turns:
+  - I want to schedule a checkup
+  expect_node: intake
+- name: scenario 3
+  turns:
+  - You have the wrong number
+  expect_node: intake
+- name: scenario 4
+  turns:
+  - Can we speak Spanish?
+  expect_node: intake
+- name: scenario 5
+  turns:
+  - I have a mild rash and insurance
+  expect_node: intake
+kb_placeholders:
+- intake-policy.md — approved questions, minimum data and emergency script
+- scheduling.md — approved scheduling workflow
+compliance_notes:
+- 'AI disclosure: tell callers they are speaking with an AI assistant. Sample only, not legal advice;
+  review and test before deployment.'
+- 'Recording consent: follow local law and organization policy.'
+- Protect PHI; configure logging and access controls to avoid PHI in logs. A BAA with the customer and
+  applicable subprocessors may be required.
+- 'The flow is a draft conversational scaffold: its prompt is not an enforced safety control, and sample
+  tools are not connected. Configure approved controls, integrations and human escalation before use.'

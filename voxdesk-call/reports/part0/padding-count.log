@@ -1,3 +1,0 @@
-$ grep -rEn "Padding .* line [0-9]+" app services | wc -l
-exit=0
-0

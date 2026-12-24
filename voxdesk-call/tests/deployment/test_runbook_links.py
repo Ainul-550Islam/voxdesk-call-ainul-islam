@@ -131,7 +131,7 @@ def test_no_second_runbook_directory_exists() -> None:
     original bug, because the next runbook added by hand lands in the copy that
     the links do not point at.
     """
-    assert not (ROOT / "docs" / "runbooks").exists(), (
+    assert "runbooks" not in [p.name for p in (ROOT / "docs").iterdir()], (
         "docs/runbooks exists again next to docs/RUNBOOKS — two spellings, and the "
         "lower-case one wins on macOS while losing on Linux"
     )

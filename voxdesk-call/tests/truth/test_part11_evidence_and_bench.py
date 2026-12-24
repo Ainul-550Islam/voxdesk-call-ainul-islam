@@ -282,7 +282,7 @@ def test_capacity_real_providers_gate_and_cost_estimator() -> None:
         cwd=ROOT,
         capture_output=True,
         text=True,
-        env={"PATH": "/usr/bin:/bin:/usr/local/bin"},
+        env={"PATH": "/usr/bin:/bin:/usr/local/bin", **{k: v for k, v in __import__("os").environ.items() if k in ("SYSTEMROOT", "PYTHONUTF8")}},
     )
     assert proc.returncode == 2
     assert "DEEPGRAM_API_KEY" in proc.stderr
@@ -324,11 +324,13 @@ def test_live_provider_tier_is_granted_only_from_a_fresh_real_ledger() -> None:
             "deepgram": {
                 "status": "PASS",
                 "provider_fakes": False,
+                "recorded_at_utc": "2026-11-08T12:00:00Z",
                 "test_node": "tests/real/test_stt_tts_llm_stream.py::test_deepgram_streaming_stt_ttfb",
             },
             "openai": {
                 "status": "PASS",
                 "provider_fakes": False,
+                "recorded_at_utc": "2026-11-08T12:00:00Z",
                 "test_node": "tests/real/test_stt_tts_llm_stream.py::test_openai_streaming_llm_ttft",
             },
         },
@@ -371,11 +373,13 @@ def test_provider_pass_from_another_test_node_does_not_upgrade_feature() -> None
             "deepgram": {
                 "status": "PASS",
                 "provider_fakes": False,
+                "recorded_at_utc": "2026-11-08T12:00:00Z",
                 "test_node": "tests/real/test_stt_tts_llm_stream.py::test_deepgram_streaming_stt_ttfb",
             },
             "openai": {
                 "status": "PASS",
                 "provider_fakes": False,
+                "recorded_at_utc": "2026-11-08T12:00:00Z",
                 "test_node": "tests/real/test_s2s_live.py::test_openai_realtime_s2s_audio_roundtrip_and_latency",
             },
         },
@@ -414,6 +418,7 @@ def test_telnyx_call_control_pass_does_not_satisfy_media_audio_evidence() -> Non
             "telnyx": {
                 "status": "PASS",
                 "provider_fakes": False,
+                "recorded_at_utc": "2026-11-08T12:00:00Z",
                 "test_node": "tests/real/test_telnyx_live.py::test_telnyx_call_control_create_lookup_hangup_request",
                 "details": {
                     "evidence_scope": "call_control_create_lookup_hangup_request",
@@ -448,6 +453,7 @@ def test_telnyx_call_control_pass_does_not_satisfy_media_audio_evidence() -> Non
             "telnyx": {
                 "status": "PASS",
                 "provider_fakes": False,
+                "recorded_at_utc": "2026-11-08T12:00:00Z",
                 "test_node": media_test_node,
                 "details": qualifying_details,
             }
@@ -501,6 +507,7 @@ def test_webhook_receiver_evidence_requires_valid_and_invalid_signature_observat
             "webhook_receiver": {
                 "status": "PASS",
                 "provider_fakes": False,
+                "recorded_at_utc": "2026-11-08T12:00:00Z",
                 "test_node": requirement["test"],
                 "details": details,
             }
@@ -610,7 +617,8 @@ def test_a_ledger_of_skipped_providers_is_never_rendered_as_fresh(tmp_path: Path
     assert "`NO RUN`" in doc
 
     passing = {k: v for k, v in skipped.items() if k != "providers"}
-    passing["providers"] = {"deepgram": {"status": "PASS"}, "openai": {"status": "PASS"}}
+    stamped = {"status": "PASS", "provider_fakes": False, "recorded_at_utc": "2026-11-08T12:00:00Z"}
+    passing["providers"] = {"deepgram": dict(stamped), "openai": dict(stamped)}
     doc_ok = render_evidence_status(passing, repo_root=tmp_path, reference_date=date(2026, 11, 9))
     assert "FRESH" in doc_ok and "NO PROVIDER RAN" not in doc_ok
 

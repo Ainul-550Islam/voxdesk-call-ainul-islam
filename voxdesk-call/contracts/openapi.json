@@ -8923,6 +8923,20 @@
         "title": "ChannelUpdate",
         "type": "object"
       },
+      "ChartPreviewBody": {
+        "additionalProperties": false,
+        "properties": {
+          "spec": {
+            "title": "Spec",
+            "type": "object"
+          }
+        },
+        "required": [
+          "spec"
+        ],
+        "title": "ChartPreviewBody",
+        "type": "object"
+      },
       "ChatAgentCreate": {
         "additionalProperties": false,
         "properties": {
@@ -15051,6 +15065,59 @@
         "title": "DraftIn",
         "type": "object"
       },
+      "DraftMergePreviewPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "base_version": {
+            "minimum": 1.0,
+            "title": "Base Version",
+            "type": "integer"
+          },
+          "expected_preview_token": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 64,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Preview Token"
+          },
+          "ours_draft_id": {
+            "format": "uuid",
+            "title": "Ours Draft Id",
+            "type": "string"
+          },
+          "resolutions": {
+            "additionalProperties": {
+              "enum": [
+                "ours",
+                "theirs"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 500,
+            "title": "Resolutions",
+            "type": "object"
+          },
+          "theirs_draft_id": {
+            "format": "uuid",
+            "title": "Theirs Draft Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_version",
+          "ours_draft_id",
+          "theirs_draft_id"
+        ],
+        "title": "DraftMergePreviewPayload",
+        "type": "object"
+      },
       "DryRun": {
         "additionalProperties": false,
         "properties": {
@@ -19168,6 +19235,88 @@
           "call_ids"
         ],
         "title": "InvestigateBody",
+        "type": "object"
+      },
+      "InvestigationFilterBody": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "disconnection_reason": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disconnection Reason"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "environment_id": {
+            "format": "uuid",
+            "title": "Environment Id",
+            "type": "string"
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "environment_id"
+        ],
+        "title": "InvestigationFilterBody",
         "type": "object"
       },
       "InvitationOut": {
@@ -48528,6 +48677,66 @@
         "summary": "Update Agent Draft",
         "tags": [
           "agents"
+        ]
+      }
+    },
+    "/api/agents/{agent_id}/drafts/merge-preview": {
+      "post": {
+        "description": "Preview two stored named drafts; this endpoint never saves or publishes.",
+        "operationId": "preview_named_draft_merge_api_agents__agent_id__drafts_merge_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftMergePreviewPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Preview Named Draft Merge Api Agents  Agent Id  Drafts Merge Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Named Draft Merge",
+        "tags": [
+          "agent-versions"
         ]
       }
     },
@@ -111510,6 +111719,17 @@
     "/api/v1/agents/{agent_id}/health": {
       "get": {
         "operationId": "health_check_api_v1_agents__agent_id__health_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -111521,8 +111741,23 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Health Check",
         "tags": [
           "agent-builder"
@@ -113661,6 +113896,54 @@
         ]
       }
     },
+    "/api/v1/conductor/analytics/preview": {
+      "post": {
+        "description": "Validate a submitted spec only; this does not query or modify dashboards.",
+        "operationId": "analytics_chart_preview_api_v1_conductor_analytics_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Analytics Chart Preview Api V1 Conductor Analytics Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Analytics Chart Preview",
+        "tags": [
+          "conductor"
+        ]
+      }
+    },
     "/api/v1/conductor/build-chart": {
       "post": {
         "description": "Turn a plain request into a chart spec backed by a real aggregate.",
@@ -113828,6 +114111,54 @@
           }
         ],
         "summary": "Investigate Calls",
+        "tags": [
+          "conductor"
+        ]
+      }
+    },
+    "/api/v1/conductor/investigate-filter": {
+      "post": {
+        "description": "Read-only deterministic sample. No model is called by this endpoint.",
+        "operationId": "investigate_filter_preview_api_v1_conductor_investigate_filter_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigationFilterBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Investigate Filter Preview Api V1 Conductor Investigate Filter Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Investigate Filter Preview",
         "tags": [
           "conductor"
         ]
@@ -134050,7 +134381,7 @@
     },
     "/telephony/web/offer": {
       "post": {
-        "description": "Phase-2 SmallWebRTC SDP signaling endpoint (`/telephony/web/offer`).\n\nValidates and consumes the single-use web-call `access_token`, then negotiates\na WebRTC peer connection via `pipecat.transports.smallwebrtc.transport.SmallWebRTCTransport`\nwhen `aiortc` is installed. Fails closed with `501 UNSUPPORTED_CAPABILITY` if `aiortc`\nis not installed in the runtime environment.",
+        "description": "Phase-2 SmallWebRTC SDP signaling endpoint (`/telephony/web/offer`).\n\nValidates and consumes the single-use web-call `access_token`, then negotiates\na WebRTC peer connection via `pipecat.transports.smallwebrtc.transport.SmallWebRTCTransport`\nwhen `aiortc` is installed. Fails closed with `503 UNSUPPORTED_CAPABILITY` if `aiortc`\nis not installed in the runtime environment.",
         "operationId": "web_call_webrtc_offer_endpoint_telephony_web_offer_post",
         "requestBody": {
           "content": {

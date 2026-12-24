@@ -265,7 +265,7 @@ def test_migration_chain_is_linear_with_no_gaps():
     assert ids, "no migrations found"
     # Exactly one head: the revision nobody points down_revision at.
     heads = [r for r in ids if r not in {d for d in ids.values() if d}]
-    assert heads == ["0091_call_debug_pcap_metadata"]
+    assert heads == ["0096_lead_phone_e164"]
     # Exactly one base (down_revision None), and a single linear walk.
     bases = [r for r, d in ids.items() if d is None]
     assert bases == ["0001_baseline"]

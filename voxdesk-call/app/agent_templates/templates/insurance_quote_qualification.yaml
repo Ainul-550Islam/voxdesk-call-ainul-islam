@@ -1,0 +1,91 @@
+id: insurance_quote_qualification
+name: Insurance Quote Qualification
+vertical: insurance
+summary: Collect property or auto quote information and request a licensed-agent callback.
+config:
+  voice: configured-default
+  language: en-US
+  first_message: Hello, I am an AI assistant. How can I help you?
+  llm_model: gpt-4o-mini
+  max_call_seconds: 420
+  end_call_after_silence_seconds: 12
+tools:
+- name: request_licensed_agent_callback
+  description: 'SAMPLE ONLY: requires a tenant-configured and reviewed implementation; no executor or
+    endpoint is supplied by this template.'
+  params: {}
+dynamic_variables:
+- name: customer_name
+  type: string
+  purpose: Name supplied by the customer
+  required: false
+  examples: []
+- name: callback_number
+  type: phone
+  purpose: Approved callback number
+  required: false
+  examples: []
+flow:
+  mode: rigid
+  initial_variables: {}
+  nodes:
+  - id: start
+    node_type: start
+    params: {}
+  - id: intake
+    node_type: conversation
+    params:
+      prompt: Ask whether the request is for property or auto, coverage type, current carrier, renewal
+        date and claims in the past three years. Do not quote coverage or give licensed advice. With consent,
+        request a callback from a licensed agent; do not promise a callback time or a policy.
+  - id: end
+    node_type: end
+    params: {}
+  edges:
+  - id: e1
+    source_id: start
+    target_id: intake
+  - id: e2
+    source_id: intake
+    target_id: end
+analysis_schema:
+  fields:
+  - name: lead_grade
+    type: enum
+    values:
+    - qualified
+    - unqualified
+    - unknown
+  - name: renewal_month
+    type: string
+simulation_cases:
+- name: scenario 1
+  turns:
+  - I need an auto quote
+  expect_node: intake
+- name: scenario 2
+  turns:
+  - My homeowners policy renews in June
+  expect_node: intake
+- name: scenario 3
+  turns:
+  - I had a claim last year
+  expect_node: intake
+- name: scenario 4
+  turns:
+  - I do not want a callback
+  expect_node: intake
+- name: scenario 5
+  turns:
+  - Please connect me to an agent
+  expect_node: intake
+kb_placeholders:
+- insurance-products.md — approved qualification questions
+- licensing.md — licensed-agent routing and disclosures
+compliance_notes:
+- 'AI disclosure: tell callers they are speaking with an AI assistant. Sample only, not legal advice;
+  review and test before deployment.'
+- State licensing disclosures and qualifications must be reviewed by counsel.
+- For outbound calls obtain appropriate TCPA consent and follow calling-hour rules.
+- 'The flow is a draft conversational scaffold: its prompt is not an enforced safety control, and sample
+  tools are not connected. Configure approved controls, integrations and human escalation before use.'

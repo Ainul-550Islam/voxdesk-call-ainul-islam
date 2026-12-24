@@ -697,5 +697,13 @@ async def rollback_agent(
 
 
 @router.get("/agents/{agent_id}/health", response_model=dict)
-async def health_check() -> dict[str, str]:
+async def health_check(
+    agent_id: str,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    # Report only on an agent that exists in the caller's tenant. This used to answer
+    # "healthy" to anyone, signed in or not, for any id at all.
+    if await agent_service.get_agent_row(session, ctx.tenant_id, agent_id) is None:
+        raise HTTPException(status_code=404, detail="Agent not found")
     return {"status": "healthy", "service": "agent-builder", "at": _now_iso()}

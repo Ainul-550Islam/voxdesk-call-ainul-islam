@@ -1,2 +1,0 @@
-$ python -m compileall -q app scripts tests
-exit=0

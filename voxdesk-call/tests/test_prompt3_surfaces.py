@@ -6,6 +6,7 @@ protocol and tenant boundaries without pretending a remote provider succeeded.
 
 from __future__ import annotations
 import os
+import socket
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -70,7 +71,16 @@ async def test_oauth_start_persists_one_time_pkce_state(db, tenant_a, monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_api_tool_executes_real_http_contract_and_masks_result(db, tenant_a):
+async def test_api_tool_executes_real_http_contract_and_masks_result(db, tenant_a, monkeypatch):
+    # Hermetic: the SSRF guard resolves the host, so answer with a public address.
+    real_getaddrinfo = socket.getaddrinfo
+
+    def fake_getaddrinfo(host, port, *args, **kwargs):  # noqa: ANN001
+        if host.endswith("example.com"):
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port or 0))]
+        return real_getaddrinfo(host, port, *args, **kwargs)
+
+    monkeypatch.setattr("app.core.ssrf.socket.getaddrinfo", fake_getaddrinfo)
     tool = ApiTool(
         tenant_id=tenant_a.id,
         name="lookup",

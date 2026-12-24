@@ -91,4 +91,4 @@ p=measuremen...` | 0 | `evidence/PART-1/cmd/continuation-final-input-check.txt` 
 | `git diff --check -- app scripts tests docs services README.md` | 0 | `evidence/PART-1/cmd/continuation-source-diff-check.txt` |
 | `git diff --cached --check -- app scripts tests docs services README.md` | 0 | `evidence/PART-1/cmd/continuation-staged-source-check.txt` |
 
-Disposition and unresolved blockers: `evidence/PART-1/REPORT.md`.
+The PART-1 report was never committed; re-run the commands above for current results.

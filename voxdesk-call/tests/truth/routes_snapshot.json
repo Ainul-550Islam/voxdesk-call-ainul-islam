@@ -1,6 +1,6 @@
 {
   "dashboard_build_present": false,
-  "route_count": 1662,
+  "route_count": 1665,
   "routes": [
     {
       "methods": [
@@ -3328,6 +3328,20 @@
       ],
       "name": "build_chart",
       "path": "/api/v1/conductor/build-chart"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "investigate_filter_preview",
+      "path": "/api/v1/conductor/investigate-filter"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "analytics_chart_preview",
+      "path": "/api/v1/conductor/analytics/preview"
     },
     {
       "methods": [
@@ -8561,6 +8575,13 @@
       ],
       "name": "merge_agent_versions",
       "path": "/api/agents/{agent_id}/versions/merge"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "preview_named_draft_merge",
+      "path": "/api/agents/{agent_id}/drafts/merge-preview"
     },
     {
       "methods": [

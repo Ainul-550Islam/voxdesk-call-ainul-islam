@@ -28,7 +28,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import resource
 import sys
 import time
 from typing import Any
@@ -36,6 +35,9 @@ import uuid
 import wave
 
 import httpx
+
+if sys.platform != "win32":
+    import resource
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -89,11 +91,19 @@ def _current_rss_mb() -> float:
                 return round(kb / 1024.0, 2)
     except Exception:
         pass
+    if sys.platform == "win32":
+        import psutil
+
+        info = psutil.Process().memory_info()
+        return round(getattr(info, "peak_wset", info.rss) / (1024.0 * 1024.0), 2)
     usage = resource.getrusage(resource.RUSAGE_SELF)
     return round(float(usage.ru_maxrss) / 1024.0, 2)
 
 
 def _cpu_times() -> tuple[float, float]:
+    if sys.platform == "win32":
+        times = os.times()
+        return times.user, times.system
     usage = resource.getrusage(resource.RUSAGE_SELF)
     return float(usage.ru_utime), float(usage.ru_stime)
 

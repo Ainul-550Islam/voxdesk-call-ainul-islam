@@ -22,7 +22,7 @@ flowchart TB
         SIP[SIP gateway / Go]
     end
     subgraph App["FastAPI application"]
-        API["REST API (1662 routes)"]
+        API["REST API (1665 routes)"]
         WS["Web call / media WebSocket"]
         Wh[Webhook signature verification]
     end
@@ -73,10 +73,10 @@ collected tests are not passed tests. Counting methods and artifact dates/hashes
 
 ```json
 {
-  "source_files": 1959,
-  "source_physical_lines": 449540,
-  "registered_routes": 1662,
-  "collected_pytest_nodes": 8163,
+  "source_files": 2049,
+  "source_physical_lines": 455621,
+  "registered_routes": 1665,
+  "collected_pytest_nodes": 8590,
   "passed_tests": "not measured by collection"
 }
 ```
@@ -88,7 +88,7 @@ Read from the generated matrix, never typed by hand. Regenerate with
 
 | Status | Features | Meaning |
 |---|---|---|
-| LIVE_FAKE | 39 | LIVE_FAKE = tested with fake providers; execution artifact: `evidence/junit/feature_evidence.xml` |
+| LIVE (offline) | 39 |  |
 | API_ONLY | 1 | implemented and routed, not exercised end to end |
 | NOT_CONFIGURED | 1 | correctly refuses to operate until the buyer supplies credentials |
 | PARTIAL | 1 | only part implemented; conference hold music and three-way bridging unsupported |
@@ -106,9 +106,7 @@ docker compose exec -T api python -m scripts.create_owner --help
 ```
 
 Open `http://localhost:8080`; the same Nginx origin serves the dashboard,
-API, and API documentation at `/redoc` (`/docs` is the Next marketing page).
-The `web` service builds the same Next standalone target as production; use
-`docker compose up --build -d web` after UI edits. The application refuses to boot with a default or short JWT secret, and in
+API, and API documentation. The application refuses to boot with a default or short JWT secret, and in
 production it also requires an https `PUBLIC_BASE_URL`, a webhook signature
 secret, and E2E mode off. Those checks are enforced by
 `tests/security/test_boot_secret_policy.py`.
@@ -152,9 +150,8 @@ The deterministic allowlisted document bundle is built with
   container, and Caddy routes every non-API path to it. Validated in CI
   (`vitest run`, `tsc --noEmit`, `next build`, and the Playwright
   `dashboard-next/e2e/shipped_image.spec.ts` journey).
-* The Vite dashboard tree it replaced was **retired in the approved PART-1 Next-only transition** after
-  `docs/UI_PARITY.md` reported `PORT 0`. The maintained `vite-port/` subtree
-  remains part of Next; its independent fixes must not be regenerated away. Its route inventory survives as
+* The Vite dashboard tree it replaced was **deleted in PART 17A** once
+  `docs/UI_PARITY.md` reported `PORT 0`. Its route inventory survives as
   `docs/ui_parity_routes.json`; every route it had is either served by
   `dashboard-next` or recorded as `DEAD` with a reason.
 

@@ -506,7 +506,7 @@ async def redrive(
         outcome = await redrive_dead_letter(
             session, tenant_id=tenant_id, dead_letter_id=dead_letter_id
         )
-    except KeyError:
+    except LookupError:  # KeyError is a LookupError; the service raises either
         raise not_found("siem_dead_letter") from None
     await audit_action(
         session,

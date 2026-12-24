@@ -1,3 +1,0 @@
-$ ruff check app scripts tests
-exit=0
-All checks passed!

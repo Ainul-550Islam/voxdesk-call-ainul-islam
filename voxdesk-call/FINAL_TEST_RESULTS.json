@@ -1,7 +1,0 @@
-{
-  "population": 6752,
-  "collection_stable": true,
-  "collected_at": "2026-11-01T14:22:58.812693+00:00",
-  "note": "Compact record. The previous 8.5MB per-node dump exceeded the 1MB tracked-artifact limit and was untracked by scripts/repo_cleanup.sh. Re-collect with: python3 -m pytest --collect-only -q",
-  "pytest_exit": 0
-}

@@ -46,11 +46,11 @@ impl Aes256 {
     pub fn encrypt_block(&self, input: &[u8; 16]) -> [u8; 16] {
         let mut state = *input;
         aes128::add_round_key(&mut state, &self.round_keys[0]);
-        for round in 1..14 {
+        for round_key in &self.round_keys[1..14] {
             aes128::sub_bytes(&mut state);
             aes128::shift_rows(&mut state);
             aes128::mix_columns(&mut state);
-            aes128::add_round_key(&mut state, &self.round_keys[round]);
+            aes128::add_round_key(&mut state, round_key);
         }
         aes128::sub_bytes(&mut state);
         aes128::shift_rows(&mut state);

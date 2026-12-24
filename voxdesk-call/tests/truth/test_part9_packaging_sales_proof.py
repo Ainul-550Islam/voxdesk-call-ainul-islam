@@ -96,7 +96,7 @@ def test_sales_and_due_diligence_docs_exist_and_obey_truth_rules() -> None:
     matrix = (ROOT / "docs/SALES/FEATURE_MATRIX_VERIFIED.md").read_text(encoding="utf-8")
     verified_ids = {
         int(value) for value in re.findall(
-            r"^\| (\d+): .*?\| LIVE \| (?:LIVE_FAKE|LIVE_PROVIDER) \|", matrix, re.M
+            r"^\| (\d+): .*?\| LIVE(?: \(offline\))? \| (?:LIVE_FAKE|LIVE_PROVIDER) \|", matrix, re.M
         )
     }
     assert listed_ids == verified_ids
@@ -107,7 +107,7 @@ def test_sales_and_due_diligence_docs_exist_and_obey_truth_rules() -> None:
     lim = (ROOT / "docs" / "DUE_DILIGENCE" / "KNOWN_LIMITATIONS.md").read_text(encoding="utf-8")
     limitation_statuses = {
         int(fid): status for fid, status in re.findall(
-            r"^\| (\d+) \| [^\n]+? \| (API_ONLY|PARTIAL|NOT_CONFIGURED|PLANNED) \|", lim, re.M
+            r"^\| (\d+) \| [^\n]+? \| `?(API_ONLY|PARTIAL|NOT_CONFIGURED|PLANNED)`? \|", lim, re.M
         )
     }
     assert limitation_statuses == {
@@ -130,10 +130,17 @@ def test_sales_and_due_diligence_docs_exist_and_obey_truth_rules() -> None:
 # exceed is a flake generator, not a safety net, so this covers a cold build with room
 # for contention; a genuine hang is still caught.
 @pytest.mark.timeout(900)
-def test_due_diligence_zip_and_sha256sums_verify() -> None:
+def test_due_diligence_zip_and_sha256sums_verify(tmp_path: Path) -> None:
     import shutil
 
-    dist_dir = ROOT / "dist"
+    root = ROOT
+    if not sorted((ROOT / "dist").glob("due-diligence-*.zip")):
+        # The generator rewrites docs, SBOMs and licence files in its own tree, so
+        # build from a copy: running the tests must not modify the repository.
+        root = tmp_path / "repo"
+        shutil.copytree(ROOT, root, symlinks=True, ignore=shutil.ignore_patterns(
+            ".git", "node_modules", ".next", "dist", "__pycache__", ".venv", "target", ".cache", ".pytest_cache"))
+    dist_dir = root / "dist"
     zips = sorted(dist_dir.glob("due-diligence-*.zip"))
     created_on_fly = not zips
     try:
@@ -148,8 +155,8 @@ def test_due_diligence_zip_and_sha256sums_verify() -> None:
             # tests/truth/test_due_diligence_pack_evidence_gate.py, and a refusal
             # here would be testing the wrong thing badly.
             subprocess.run(
-                [sys.executable, str(ROOT / "scripts" / "make_due_diligence_pack.py"), "--allow-missing"],
-                cwd=ROOT,
+                [sys.executable, str(root / "scripts" / "make_due_diligence_pack.py"), "--allow-missing"],
+                cwd=root,
                 check=True,
             )
             zips = sorted(dist_dir.glob("due-diligence-*.zip"))
@@ -162,13 +169,13 @@ def test_due_diligence_zip_and_sha256sums_verify() -> None:
         lines = [ln.strip() for ln in sha_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
         assert len(lines) >= 20
         first_digest, first_name = lines[0].split(None, 1)
-        assert first_name == zip_path.relative_to(ROOT).as_posix()
+        assert first_name == zip_path.relative_to(root).as_posix()
         assert first_digest == _sha256(zip_path)
         import subprocess
 
         subprocess.run(
-            ["sha256sum", "-c", sha_file.relative_to(ROOT).as_posix()],
-            cwd=ROOT,
+            ["sha256sum", "-c", sha_file.relative_to(root).as_posix()],
+            cwd=root,
             check=True,
             capture_output=True,
             text=True,

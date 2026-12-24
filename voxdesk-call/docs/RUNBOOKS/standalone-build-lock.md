@@ -66,7 +66,7 @@ ss -ltnp | grep ':3100' || echo "port free"
 ```
 
 `pkill -f "node server.js"` sometimes misses it because the process renames
-itself to `next-server (v16.4.3)`; match on the port, not the command line.
+itself to `next-server (v16.5.1)`; match on the port, not the command line.
 
 ## Verify a deploy before running suites
 

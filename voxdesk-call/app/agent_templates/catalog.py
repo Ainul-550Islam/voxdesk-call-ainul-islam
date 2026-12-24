@@ -41,8 +41,7 @@ from app.builder.flow_validation import validate_flow
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 
-#: Names of the seven verticals the plan asks for. Kept explicit so the loader
-#: can fail loudly when one disappears rather than silently shipping six.
+#: Required starter template IDs. Keep explicit so missing files fail loudly.
 REQUIRED_TEMPLATE_IDS: tuple[str, ...] = (
     "receptionist",
     "appointment_setter",
@@ -51,6 +50,14 @@ REQUIRED_TEMPLATE_IDS: tuple[str, ...] = (
     "debt_collection",
     "survey_nps",
     "dispatch",
+    "healthcare_intake_screening",
+    "insurance_quote_qualification",
+    "restaurant_ordering_reservations",
+    "travel_hospitality_concierge",
+    "retail_order_status_returns",
+    "real_estate_lead_followup",
+    "after_hours_answering_service",
+    "ivr_replacement_router",
 )
 
 _DECLARED_VARIABLE_TYPES = frozenset(
