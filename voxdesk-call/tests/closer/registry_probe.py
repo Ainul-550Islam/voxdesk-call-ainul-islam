@@ -34,7 +34,7 @@ print("CLOSER_PROBE " + json.dumps({"seen": seen, "registered": sorted(t.registe
 @lru_cache(maxsize=1)
 def clean_registry_report() -> dict:
     out = subprocess.run(
-        [sys.executable, "-c", _PROBE], cwd=REPO_ROOT, capture_output=True, text=True, timeout=600
+        [sys.executable, "-c", _PROBE], cwd=REPO_ROOT, capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace"
     )
     assert out.returncode == 0, out.stderr[-2000:]
     line = next(line for line in out.stdout.splitlines() if line.startswith("CLOSER_PROBE "))

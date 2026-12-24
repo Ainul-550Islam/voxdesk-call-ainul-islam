@@ -39,7 +39,7 @@ def inspect(text):
 
 def plan(paths, writable=None):
     """Parse complete sources; refuse dependencies and edits outside top-level AST nodes."""
-    source = {p: p.read_text() for p in paths}
+    source = {p: p.read_text(encoding="utf-8") for p in paths}
     edits = {}
     writable = set(paths) if writable is None else set(writable)
     for path, text in source.items():
@@ -48,7 +48,7 @@ def plan(paths, writable=None):
         if (not names and not has_verification_flags) or path not in writable:
             continue
         result = subprocess.run(['node', str(ROOT / 'scripts/strip_generated_tails.mjs'), str(path), json.dumps(names)],
-                                text=True, capture_output=True, check=True)
+                                text=True, capture_output=True, check=True, encoding="utf-8", errors="replace")
         ranges = json.loads(result.stdout)
         remaining = text
         for start, end in reversed(ranges):
@@ -87,7 +87,7 @@ def main():
     if args.check:
         findings = []
         for path in selected:
-            finding = inspect(path.read_text())
+            finding = inspect(path.read_text(encoding="utf-8"))
             if finding['symbols'] or finding['verification_flags']:
                 findings.append({'file': str(path.relative_to(ROOT)), **finding})
         print(json.dumps(findings, indent=2))
@@ -117,10 +117,14 @@ def main():
     # All validation completed before changing the first source file.
     for path in selected:
         if path in edits:
-            path.write_text(edits[path])
+            path.write_text(edits[path], encoding="utf-8")
     print(json.dumps(report, indent=2))
     return 0
 
 
 if __name__ == '__main__':
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

@@ -78,7 +78,7 @@ def run_gate(name: str, argv: list[str], needs_db: bool) -> dict:
             "detail": "DATABASE_URL is not set",
         }
     started = time.monotonic()
-    proc = subprocess.run(argv, cwd=REPO_ROOT, env=env, capture_output=True, text=True)
+    proc = subprocess.run(argv, cwd=REPO_ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
     elapsed = round(time.monotonic() - started, 1)
     output = proc.stdout + proc.stderr
     logs = EVIDENCE / "logs"
@@ -108,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = {
         "scope": "python-backend",
         "git_head": subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True
+            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace"
         ).stdout.strip(),
         "gates": results,
         "all_passed": all(r["status"] == "pass" for r in results),
@@ -125,4 +125,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

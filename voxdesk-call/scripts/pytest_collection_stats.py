@@ -180,7 +180,7 @@ def measure_collected_pytest_nodes(
                 text=True,
                 capture_output=True,
                 timeout=timeout,
-                check=False,
+                check=False, encoding="utf-8", errors="replace"
             )
         except subprocess.TimeoutExpired as exc:
             raise TimeoutError(f"pytest collection exceeded {timeout} seconds") from exc

@@ -649,7 +649,7 @@ class TestTenantIsolation:
             "app/api/appointment_routes.py",
             "app/api/calendar_webhook_routes.py",
         ):
-            source = pathlib.Path(path).read_text()
+            source = pathlib.Path(path).read_text(encoding="utf-8")
             assert '== "admin"' not in source, path
             assert ".role ==" not in source, path
 

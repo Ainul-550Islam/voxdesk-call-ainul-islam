@@ -23,4 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.integrations.validation.cli import main  # noqa: E402
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     sys.exit(main())

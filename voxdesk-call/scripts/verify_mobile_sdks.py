@@ -300,4 +300,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

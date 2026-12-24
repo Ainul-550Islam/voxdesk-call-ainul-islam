@@ -81,10 +81,14 @@ async def main():
         await page.screenshot(path=str(evidence / "browser-mobile.png"), full_page=True)
         await browser.close()
     result["status"] = "PASS" if not result["javascript_errors"] else "FAIL"
-    (evidence / "browser-smoke.json").write_text(json.dumps(result, indent=2))
+    (evidence / "browser-smoke.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))
     assert not result["javascript_errors"], result["javascript_errors"]
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     asyncio.run(main())

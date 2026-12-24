@@ -27,7 +27,7 @@ def test_backup_restore_and_dr_scripts_pass_shellcheck() -> None:
         [shellcheck_bin, *(str(p) for p in SCRIPTS)],
         capture_output=True,
         text=True,
-        check=False,
+        check=False, encoding="utf-8", errors="replace"
     )
     assert proc.returncode == 0, f"shellcheck failed:\n{proc.stdout}\n{proc.stderr}"
 
@@ -53,7 +53,7 @@ def test_backup_and_restore_roundtrip_against_postgresql(tmp_path: Path) -> None
         ["psql", f"postgresql://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/postgres", "-Atc", "SELECT 1;"],
         capture_output=True,
         text=True,
-        check=False,
+        check=False, encoding="utf-8", errors="replace"
     )
     if probe.returncode != 0:
         pytest.skip(f"PostgreSQL server not reachable at {pg_host}:{pg_port}: {probe.stderr.strip()}")
@@ -88,7 +88,7 @@ def test_backup_and_restore_roundtrip_against_postgresql(tmp_path: Path) -> None
             env=backup_env,
             capture_output=True,
             text=True,
-            check=False,
+            check=False, encoding="utf-8", errors="replace"
         )
         assert bkp.returncode == 0, f"backup.sh failed:\n{bkp.stdout}\n{bkp.stderr}"
         dumps = list(tmp_path.glob("voxdesk-*.dump"))
@@ -101,7 +101,7 @@ def test_backup_and_restore_roundtrip_against_postgresql(tmp_path: Path) -> None
             env=restore_env,
             capture_output=True,
             text=True,
-            check=False,
+            check=False, encoding="utf-8", errors="replace"
         )
         assert rst.returncode == 0, f"restore.sh failed:\n{rst.stdout}\n{rst.stderr}"
 
@@ -110,7 +110,7 @@ def test_backup_and_restore_roundtrip_against_postgresql(tmp_path: Path) -> None
             ["psql", dst_url, "-Atc", "SELECT string_agg(label, ',' ORDER BY id) FROM dr_probe;"],
             capture_output=True,
             text=True,
-            check=True,
+            check=True, encoding="utf-8", errors="replace"
         )
         assert rows_out.stdout.strip() == "alpha,beta,gamma"
     finally:

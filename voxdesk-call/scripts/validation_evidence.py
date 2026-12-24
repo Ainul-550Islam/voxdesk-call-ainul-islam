@@ -11,7 +11,7 @@ from pathlib import Path
 def _write(kind, **values):
     output = os.environ.get("VALIDATION_EVENTS")
     if output:
-        with Path(output).open("a") as stream:
+        with Path(output).open("a", encoding="utf-8") as stream:
             stream.write(json.dumps({"kind": kind, **values}, default=str) + "\n")
 
 

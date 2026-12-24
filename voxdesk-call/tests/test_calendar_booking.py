@@ -486,7 +486,7 @@ class TestBooking:
 
         root = pathlib.Path("app/integrations/calendar")
         for path in root.rglob("*.py"):
-            source = path.read_text()
+            source = path.read_text(encoding="utf-8")
             for forbidden in ("providers.ghl", "providers.hubspot", "providers.jobber"):
                 assert forbidden not in source, f"{path} reaches into {forbidden}"
 

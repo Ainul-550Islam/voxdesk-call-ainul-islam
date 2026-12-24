@@ -30,7 +30,7 @@ class DeclaredGapScannerTests(unittest.TestCase):
             [sys.executable, str(SCANNER), "--root", str(self.root)],
             text=True,
             capture_output=True,
-            check=False,
+            check=False, encoding="utf-8", errors="replace"
         )
         self.assertEqual(result.stderr, "")
         return result.returncode, json.loads(result.stdout)

@@ -117,7 +117,7 @@ async def test_sipp_answer_scenario_completes_a_real_gateway_call() -> None:
         command,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
+        text=True, encoding="utf-8", errors="replace"
     )
     client = SipGatewayClient(
         base_url=config["gateway_url"],

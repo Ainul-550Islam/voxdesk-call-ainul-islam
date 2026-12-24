@@ -44,7 +44,7 @@ def _added_labels(path: Path) -> list[str]:
     f-string over it. Both are read, and the f-string template itself is
     skipped -- it is not a label.
     """
-    source = path.read_text()
+    source = path.read_text(encoding="utf-8")
     labels = [
         literal
         for literal in re.findall(
@@ -82,7 +82,7 @@ def _added_labels(path: Path) -> list[str]:
 
 def _tuple_literals(path: Path, target: str) -> list[str]:
     """String literals inside ``target = ( ... )`` in a migration."""
-    tree = ast.parse(path.read_text())
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == target:
             return [
@@ -95,7 +95,7 @@ def _tuple_literals(path: Path, target: str) -> list[str]:
 
 def _baseline_labels() -> set[str]:
     """The labels 0003 creates with ``audit_action = sa.Enum(...)``."""
-    source = BASELINE.read_text()
+    source = BASELINE.read_text(encoding="utf-8")
     block = re.search(r"audit_action = sa\.Enum\((.*?)\n\)", source, re.S)
     assert block, "0003 no longer declares the auditaction type"
     labels = set(re.findall(r'"([A-Za-z0-9_]+)"', block.group(1)))
@@ -167,8 +167,8 @@ def test_the_repair_migration_covers_0013_and_adds_the_new_action():
 @pytest.mark.unit
 def test_the_repair_migration_is_idsempotent_by_construction():
     """``ADD VALUE IF NOT EXISTS`` is what lets it run on a fresh database too."""
-    assert "ADD VALUE IF NOT EXISTS" in REPAIR_MIGRATION.read_text()
-    assert "DROP VALUE" not in REPAIR_MIGRATION.read_text()
+    assert "ADD VALUE IF NOT EXISTS" in REPAIR_MIGRATION.read_text(encoding="utf-8")
+    assert "DROP VALUE" not in REPAIR_MIGRATION.read_text(encoding="utf-8")
 
 
 @pytest.mark.unit

@@ -185,7 +185,7 @@ def compile_protos(protoc: str, files: list[Path]) -> tuple[bool, str]:
     with tempfile.TemporaryDirectory() as tmp:
         args += [f"--descriptor_set_out={Path(tmp) / 'contracts.pb'}", "--include_imports"]
         args += [str(f) for f in files]
-        proc = subprocess.run(args, capture_output=True, text=True)
+        proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
         return proc.returncode == 0, proc.stderr
 
 
@@ -337,4 +337,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

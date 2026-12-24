@@ -24,7 +24,7 @@ def gate(monkeypatch, tmp_path):
     spec.loader.exec_module(module)
     baseline = tmp_path / "baseline.json"
     baseline.write_text(
-        json.dumps({"modules": {"app/known_gap.py": {"classification": "orphan", "reason": "x"}}})
+        json.dumps({"modules": {"app/known_gap.py": {"classification": "orphan", "reason": "x"}}}), encoding="utf-8"
     )
     monkeypatch.setattr(module, "BASELINE", baseline)
     return module
@@ -36,7 +36,7 @@ def _report(tmp_path, percent, files):
         for name, (statements, covered) in files.items()
     }
     path = tmp_path / "coverage.json"
-    path.write_text(json.dumps({"totals": {"percent_covered": percent}, "files": body}))
+    path.write_text(json.dumps({"totals": {"percent_covered": percent}, "files": body}), encoding="utf-8")
     return path
 
 
@@ -68,7 +68,7 @@ def test_a_test_file_or_script_is_not_an_app_module(gate, tmp_path):
 
 def test_a_missing_floor_is_a_failure_not_a_default(gate, monkeypatch, tmp_path):
     fake = tmp_path / "pyproject.toml"
-    fake.write_text("[tool.coverage.report]\nexclude_lines = []\n")
+    fake.write_text("[tool.coverage.report]\nexclude_lines = []\n", encoding="utf-8")
     monkeypatch.setattr(gate, "REPO_ROOT", tmp_path)
     with pytest.raises(SystemExit) as exc:
         gate.threshold()

@@ -59,4 +59,8 @@ async def main(number: str) -> None:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "+15550001111"))

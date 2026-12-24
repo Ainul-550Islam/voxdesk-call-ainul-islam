@@ -398,6 +398,6 @@ def test_sip_compose_config_is_valid_when_docker_is_installed() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=30, encoding="utf-8", errors="replace"
     )
     assert result.returncode == 0, result.stderr or result.stdout

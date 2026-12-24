@@ -242,7 +242,7 @@ def test_autogenerate_reports_no_difference():
             capture_output=True,
             text=True,
             timeout=300,
-            env={**os.environ, "DATABASE_URL": url},
+            env={**os.environ, "DATABASE_URL": url}, encoding="utf-8", errors="replace"
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr
         return

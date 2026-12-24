@@ -186,7 +186,7 @@ def test_the_code_comparison_is_constant_time():
     reliably in CI, but "somebody replaced ``compare_digest`` with ``==``" is
     exactly the regression this has to catch.
     """
-    source = pathlib.Path(inspect.getsourcefile(totp)).read_text()
+    source = pathlib.Path(inspect.getsourcefile(totp)).read_text(encoding="utf-8")
     assert "hmac.compare_digest(hotp(" in source
     assert "== candidate" not in source
     assert "candidate ==" not in source

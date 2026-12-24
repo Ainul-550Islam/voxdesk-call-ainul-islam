@@ -38,7 +38,7 @@ def test_production_validation_rejects_default_identity_secrets():
 def test_no_constant_secret_fallback_in_any_production_module():
     findings = []
     for path in Path('app').rglob('*.py'):
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
                 identifiers = [n.attr.lower() for n in ast.walk(node) if isinstance(n, ast.Attribute)] + [n.id.lower() for n in ast.walk(node) if isinstance(n, ast.Name)]

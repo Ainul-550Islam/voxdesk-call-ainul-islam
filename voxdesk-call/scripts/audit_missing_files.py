@@ -50,7 +50,7 @@ def audit_makefile() -> None:
     if not mk.exists():
         note("makefile", "Makefile", "Makefile does not exist")
         return
-    text = mk.read_text()
+    text = mk.read_text(encoding="utf-8")
     for m in re.finditer(r"^\t(?:@?-?)(?:python3?|bash|sh|\./)?\s*([\w./-]+\.(?:py|sh))", text, re.M):
         ref = m.group(1)
         if not exists(ref):
@@ -66,7 +66,7 @@ def audit_makefile() -> None:
 
 def audit_docker() -> None:
     for df in list(_walk("Dockerfile*")) + list(_walk("*.dockerfile")):
-        text = df.read_text()
+        text = df.read_text(encoding="utf-8")
         for m in re.finditer(r"^\s*(?:COPY|ADD)\s+(.+)$", text, re.M | re.I):
             args = m.group(1).split()
             # A source copied from another build stage is an image-internal
@@ -87,7 +87,7 @@ def audit_docker() -> None:
                     note("dockerfile", str(df.relative_to(ROOT)), f"COPY source missing: {src}")
 
     for comp in list(_walk("docker-compose*.yml")):
-        text = comp.read_text()
+        text = comp.read_text(encoding="utf-8")
         for m in re.finditer(r"^\s*-\s+([\w./~-]+\.(?:sh|py|json|yml|yaml|conf|sql|toml))", text, re.M):
             ref = m.group(1)
             if ref.startswith(("./", "~")):
@@ -108,7 +108,7 @@ def audit_workflows() -> None:
         note("ci", ".github/workflows", "no workflows directory")
         return
     for wf in sorted(wf_dir.glob("*.yml")):
-        text = wf.read_text()
+        text = wf.read_text(encoding="utf-8")
         paths: set[str] = set()
         for m in re.finditer(r"^\s{2,}([\w./-]+\.(?:py|sh|json|js|ts|tsx|yml|yaml|toml))(?:\s|$)", text, re.M):
             paths.add(m.group(1))
@@ -166,7 +166,7 @@ def audit_rust() -> None:
     for cargo in _walk("Cargo.toml"):
         if "vendor/" in str(cargo):
             continue
-        text = cargo.read_text()
+        text = cargo.read_text(encoding="utf-8")
         base = cargo.parent
         for key in ("path", "build"):
             for m in re.finditer(rf'^{key}\s*=\s*"([^"]+)"', text, re.M):
@@ -201,7 +201,7 @@ def audit_frontend() -> None:
         if not pkg_json.exists():
             note("frontend", str(pkg_json.relative_to(ROOT)), "package.json missing")
             continue
-        data = json.loads(pkg_json.read_text())
+        data = json.loads(pkg_json.read_text(encoding="utf-8"))
         base = pkg_json.parent
         for name, cmd in (data.get("scripts") or {}).items():
             for m in re.finditer(r"([\w./-]+\.(?:js|ts|mjs|cjs|json|html))", cmd):
@@ -215,7 +215,7 @@ def audit_frontend() -> None:
                 note("frontend", f"{pkg_json.parent.name}/package.json", f"{field} missing: {rel}")
 
     for ts in _walk("tsconfig.json"):
-        text = re.sub(r"//.*", "", ts.read_text())
+        text = re.sub(r"//.*", "", ts.read_text(encoding="utf-8"))
         try:
             data = json.loads(text)
         except json.JSONDecodeError:
@@ -253,4 +253,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     sys.exit(main())

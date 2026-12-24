@@ -8,7 +8,7 @@ import pytest
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows forbids | and newlines in filenames")
 def test_markdown_metacharacters_and_newlines_in_path_are_encoded(tmp_path):
     setup_gap_root(tmp_path)
-    (tmp_path / 'app' / 'a|b`\nname.py').write_text('status_code=501\n')
+    (tmp_path / 'app' / 'a|b`\nname.py').write_text('status_code=501\n', encoding="utf-8")
     report = '\n'.join(_declared_gap_section(tmp_path))
     assert 'a%7Cb%60%0Aname.py' in report
     assert '|b`\nname.py' not in report

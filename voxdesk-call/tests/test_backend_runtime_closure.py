@@ -59,7 +59,7 @@ def test_dependency_health_module_imports_in_a_clean_process():
         capture_output=True,
         text=True,
         timeout=60,
-        check=False,
+        check=False, encoding="utf-8", errors="replace"
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip().endswith("IMPORT_OK")

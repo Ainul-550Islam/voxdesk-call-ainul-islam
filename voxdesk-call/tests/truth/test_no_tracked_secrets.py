@@ -63,7 +63,7 @@ def _require_git() -> None:
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
-        check=False,
+        check=False, encoding="utf-8", errors="replace"
     )
     if probe.returncode != 0:
         pytest.skip("no git working tree: nothing can be tracked, so this gate has no subject")
@@ -75,7 +75,7 @@ def _tracked_files() -> list[str]:
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
-        check=True,
+        check=True, encoding="utf-8", errors="replace"
     )
     return [line for line in out.stdout.splitlines() if line.strip()]
 

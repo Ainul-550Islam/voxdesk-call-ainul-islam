@@ -37,7 +37,7 @@ def inspect_text(text):
 
 def scan(root=ROOT):
     allow = root / 'scripts/filler_allowlist.txt'
-    patterns = [s.strip() for s in allow.read_text().splitlines() if s.strip() and not s.startswith('#')] if allow.exists() else []
+    patterns = [s.strip() for s in allow.read_text(encoding="utf-8").splitlines() if s.strip() and not s.startswith('#')] if allow.exists() else []
     findings = []
     for pattern in patterns:
         if not (pattern.endswith(('_pb2.py', '.pb.go')) or '/locales/' in pattern or '/fixtures/' in pattern):
@@ -48,7 +48,7 @@ def scan(root=ROOT):
         rel = str(path.relative_to(root))
         if any(fnmatch.fnmatchcase(rel, pattern) for pattern in patterns):
             continue
-        findings.extend({'file': rel, **finding} for finding in inspect_text(path.read_text()))
+        findings.extend({'file': rel, **finding} for finding in inspect_text(path.read_text(encoding="utf-8")))
     for name in RETIRED:
         if (root / name).exists():
             findings.append({'file': name, 'reason': 'forbidden filler directory'})
@@ -65,4 +65,8 @@ def main():
 
 
 if __name__ == '__main__':
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

@@ -765,7 +765,7 @@ def _runtime_checks(tools: dict[str, str | None] | None) -> list[dict]:
         try:
             subprocess.run(
                 ["docker", "compose", "version"],
-                capture_output=True, text=True, timeout=10, check=False,
+                capture_output=True, text=True, timeout=10, check=False, encoding="utf-8", errors="replace"
             )
             ok = True
         except (OSError, subprocess.SubprocessError):
@@ -787,7 +787,7 @@ def _repo_checks(
     try:
         out = subprocess.run(
             ["git", "-C", str(repo_root), "status", "--porcelain"],
-            capture_output=True, text=True, timeout=15, check=False,
+            capture_output=True, text=True, timeout=15, check=False, encoding="utf-8", errors="replace"
         )
         clean = out.returncode == 0 and out.stdout.strip() == ""
     except (OSError, subprocess.SubprocessError):
@@ -933,7 +933,7 @@ def _security_checks(repo_root: Path, tracked_files: list[str] | None) -> list[d
         try:
             out = subprocess.run(
                 ["git", "-C", str(repo_root), "ls-files"],
-                capture_output=True, text=True, timeout=15, check=False,
+                capture_output=True, text=True, timeout=15, check=False, encoding="utf-8", errors="replace"
             )
             tracked_files = out.stdout.splitlines() if out.returncode == 0 else None
         except (OSError, subprocess.SubprocessError):
@@ -1043,7 +1043,7 @@ def run_backup_orchestration(
     script = REPO_ROOT / "scripts" / "backup.sh"
     try:
         proc = subprocess.run(
-            [str(script), output_dir], capture_output=True, text=True, timeout=600
+            [str(script), output_dir], capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace"
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return {"status": STATUS_FAIL, "evidence": f"backup.sh failed: {exc}",
@@ -1116,7 +1116,7 @@ def run_restore_orchestration(
         proc = subprocess.run(
             [str(script), dump_path],
             capture_output=True, text=True, timeout=600,
-            env={**os.environ, "RESTORE_TARGET_DB": target_db},
+            env={**os.environ, "RESTORE_TARGET_DB": target_db}, encoding="utf-8", errors="replace"
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return {"status": STATUS_FAIL, "evidence": f"restore.sh failed: {exc}",

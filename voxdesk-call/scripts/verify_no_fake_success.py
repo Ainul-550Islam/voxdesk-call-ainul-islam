@@ -85,7 +85,7 @@ def _git_belongs_to_root(root: Path) -> bool:
             cwd=root,
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=15, encoding="utf-8", errors="replace"
         )
     except (OSError, subprocess.SubprocessError):
         return False
@@ -139,14 +139,14 @@ def scan(root: Path = ROOT, base_ref: str = 'HEAD') -> list[dict[str, object]]:
             ['git', 'rev-parse', '--show-prefix'],
             cwd=root,
             text=True,
-            capture_output=True,
+            capture_output=True, encoding="utf-8", errors="replace"
         )
         prefix = prefix_proc.stdout.strip() if prefix_proc.returncode == 0 else ''
         result = subprocess.run(
             ['git', 'show', f'{base_ref}:{prefix}{ALLOWLIST}'],
             cwd=root,
             text=True,
-            capture_output=True,
+            capture_output=True, encoding="utf-8", errors="replace"
         )
         if result.returncode == 0:
             previous = entries(result.stdout)
@@ -159,7 +159,7 @@ def scan(root: Path = ROOT, base_ref: str = 'HEAD') -> list[dict[str, object]]:
                 ['git', 'log', '-n1', '--format=%H', '--diff-filter=AM', base_ref, '--', ALLOWLIST],
                 cwd=root,
                 text=True,
-                capture_output=True,
+                capture_output=True, encoding="utf-8", errors="replace"
             )
             history = history_proc.stdout.strip() if history_proc.returncode == 0 else ''
             if history:
@@ -167,7 +167,7 @@ def scan(root: Path = ROOT, base_ref: str = 'HEAD') -> list[dict[str, object]]:
                     ['git', 'show', f'{history}:{prefix}{ALLOWLIST}'],
                     cwd=root,
                     text=True,
-                    capture_output=True,
+                    capture_output=True, encoding="utf-8", errors="replace"
                 )
                 if old_proc.returncode == 0:
                     previous = entries(old_proc.stdout)
@@ -185,4 +185,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == '__main__':
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

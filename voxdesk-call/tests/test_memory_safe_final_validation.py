@@ -177,7 +177,7 @@ def run_chunked_validation(
             text=True,
             timeout=timeout_seconds,
             check=False,
-            env=os.environ.copy(),
+            env=os.environ.copy(), encoding="utf-8", errors="replace"
         )
         collection_timed_out = False
         collect_returncode: int | None = collection.returncode
@@ -265,7 +265,7 @@ def run_chunked_validation(
                     text=True,
                     timeout=timeout_seconds,
                     check=False,
-                    env=os.environ.copy(),
+                    env=os.environ.copy(), encoding="utf-8", errors="replace"
                 )
                 returncode: int | None = result.returncode
                 stdout = result.stdout

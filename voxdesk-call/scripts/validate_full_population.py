@@ -46,7 +46,7 @@ def run(label, args, timeout):
     env = dict(ENV, VALIDATION_EVENTS=str(events))
     start = time.monotonic()
     if "--collect-only" in args:
-        with (EVIDENCE / f"{label}.log").open("w") as log:
+        with (EVIDENCE / f"{label}.log").open("w", encoding="utf-8") as log:
             try:
                 result = subprocess.run(
                     COMMAND + args,
@@ -71,7 +71,7 @@ def run(label, args, timeout):
             code = "TIMEOUT"
         else:
             code = process.exitcode
-    rows = [json.loads(line) for line in events.read_text().splitlines()] if events.exists() else []
+    rows = [json.loads(line) for line in events.read_text(encoding="utf-8").splitlines()] if events.exists() else []
     return {"label": label, "exit_code": code, "duration": time.monotonic() - start}, rows
 
 
@@ -79,7 +79,7 @@ def child(label, args, env):
     """A pristine fork runs pytest normally, including setup and teardown."""
     os.environ.update(env)
     os.chdir(ROOT)
-    with (EVIDENCE / f"{label}.log").open("w", buffering=1) as log:
+    with (EVIDENCE / f"{label}.log").open("w", buffering=1, encoding="utf-8") as log:
         os.dup2(log.fileno(), 1)
         os.dup2(log.fileno(), 2)
         import pytest
@@ -208,4 +208,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

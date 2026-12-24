@@ -46,7 +46,7 @@ USERS = "#/components"
 def render(*extra: str) -> list[dict]:
     """`helm template` against the chart, parsed into objects."""
     cmd = ["helm", "template", "voxdesk", str(CHART), *extra]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120, encoding="utf-8", errors="replace")
     assert proc.returncode == 0, f"helm template failed:\n{proc.stderr}"
     return [doc for doc in yaml.safe_load_all(proc.stdout) if doc]
 
@@ -235,7 +235,7 @@ def test_the_media_engine_refuses_to_render_without_an_address() -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=120, encoding="utf-8", errors="replace"
     )
     assert proc.returncode != 0
     assert "publicIp is required" in proc.stderr, proc.stderr
@@ -399,7 +399,7 @@ def test_no_rendered_manifest_contains_a_credential_value() -> None:
     for values in (VALUES_PROD, VALUES_STAGING):
         text = subprocess.run(
             ["helm", "template", "voxdesk", str(CHART), "-f", str(values)],
-            capture_output=True, text=True, timeout=120, check=True,
+            capture_output=True, text=True, timeout=120, check=True, encoding="utf-8", errors="replace"
         ).stdout
         for needle in (
             "password:", "secret:", "token: ", "api_key", "apikey",

@@ -113,7 +113,7 @@ async def test_evidence_run_persists_a_snapshot_and_its_control_rows(
     assert len(snapshot.sha256) == 64
     written = Path(snapshot.file_path)
     assert written.is_file()
-    document = json.loads(written.read_text())
+    document = json.loads(written.read_text(encoding="utf-8"))
     assert document["run_id"] == run.run_id
     assert document["counts"] == run.document["counts"]
 

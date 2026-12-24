@@ -290,7 +290,7 @@ def _render(*extra: str) -> str:
         ["helm", "template", "voxdesk", str(ROOT / "infra" / "helm" / "voxdesk"), *extra],
         capture_output=True,
         text=True,
-        timeout=240,
+        timeout=240, encoding="utf-8", errors="replace"
     )
     assert completed.returncode == 0, completed.stderr[-2000:]
     return completed.stdout

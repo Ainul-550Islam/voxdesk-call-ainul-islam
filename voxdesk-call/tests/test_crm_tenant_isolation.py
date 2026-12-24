@@ -356,7 +356,7 @@ async def test_the_routes_use_the_permission_enum_not_role_strings():
     import pathlib
 
     for path in ("app/api/integration_routes.py", "app/api/crm_webhook_routes.py"):
-        source = pathlib.Path(path).read_text()
+        source = pathlib.Path(path).read_text(encoding="utf-8")
         assert '== "admin"' not in source, path
         assert "== 'admin'" not in source, path
         assert ".role ==" not in source, path

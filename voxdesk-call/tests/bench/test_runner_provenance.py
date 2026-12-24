@@ -28,7 +28,7 @@ def test_single_scenario_live_execution_is_also_rejected():
 
 
 def test_external_endpoint_does_not_establish_live_or_independent_provenance(tmp_path, monkeypatch):
-    (tmp_path / 'one.yaml').write_text('scenarios:\n  - id: one\n    vertical: demo\n')
+    (tmp_path / 'one.yaml').write_text('scenarios:\n  - id: one\n    vertical: demo\n', encoding="utf-8")
     async def fake_result(scenario, **kwargs):
         return {'scenario_id': scenario['id'], 'vertical': scenario['vertical'],
                 'workflow_passed': True, 'judge_passed': True, 'tool_eval': {'passed': True}}

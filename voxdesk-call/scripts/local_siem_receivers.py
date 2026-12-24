@@ -81,6 +81,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     server = ThreadingHTTPServer(("0.0.0.0", 18088), Handler)
     print("siem receivers on :18088", flush=True)
     server.serve_forever()

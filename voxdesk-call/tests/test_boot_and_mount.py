@@ -135,7 +135,7 @@ def test_the_application_imports_in_a_clean_interpreter():
         capture_output=True,
         text=True,
         timeout=1080,
-        env=child_env,
+        env=child_env, encoding="utf-8", errors="replace"
     )
     elapsed = time.monotonic() - started
     assert completed.returncode == 0, (

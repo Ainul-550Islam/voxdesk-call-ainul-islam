@@ -146,7 +146,7 @@ def test_the_cli_offers_a_check_only_mode() -> None:
         ["python3", str(SCRIPT), "--help"],
         cwd=REPO_ROOT,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace"
     )
     assert result.returncode == 0
     assert "--allow-missing" in result.stdout

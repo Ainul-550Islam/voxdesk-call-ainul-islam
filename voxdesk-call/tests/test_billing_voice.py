@@ -693,7 +693,7 @@ class TestInboundIsNeverBlocked:
         # the wording of a comment rather than on the code.
         source = "\n".join(
             line for line in
-            pathlib.Path("app/telephony/twilio_handler.py").read_text().splitlines()
+            pathlib.Path("app/telephony/twilio_handler.py").read_text(encoding="utf-8").splitlines()
             if not line.lstrip().startswith("#")
         )
         assert "minutes_used >= " not in source

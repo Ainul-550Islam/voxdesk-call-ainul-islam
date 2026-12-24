@@ -50,7 +50,7 @@ def _git_candidate_files(root: Path) -> list[str] | None:
             cwd=root,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=30, encoding="utf-8", errors="replace"
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -116,4 +116,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == '__main__':
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

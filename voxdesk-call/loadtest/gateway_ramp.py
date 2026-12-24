@@ -180,8 +180,8 @@ def _proc_stats(pattern: str) -> dict[str, Any] | None:
     totals = {"utime_ticks": 0, "stime_ticks": 0, "rss_kb": 0, "threads": 0, "processes": 0}
     for entry in matches:
         try:
-            stat_fields = (entry / "stat").read_text().split()
-            status = (entry / "status").read_text()
+            stat_fields = (entry / "stat").read_text(encoding="utf-8").split()
+            status = (entry / "status").read_text(encoding="utf-8")
         except OSError:
             continue
         totals["utime_ticks"] += int(stat_fields[13])
@@ -203,7 +203,7 @@ def _docker_stats(container: str) -> dict[str, Any] | None:
             ["docker", "stats", "--no-stream", "--format", "{{json .}}", container],
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=15, encoding="utf-8", errors="replace"
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -964,4 +964,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

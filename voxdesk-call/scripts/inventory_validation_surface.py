@@ -70,8 +70,8 @@ def main():
     for path in sorted(ROOT.iterdir()):
         if path.is_file() and path.suffix in SOURCES:
             inventory.append({"path": path.name, "exists": True, "bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
-    (output / "repository-inventory.json").write_text(json.dumps(inventory, indent=2))
-    with (output / "placeholder-register.csv").open("w", newline="") as stream:
+    (output / "repository-inventory.json").write_text(json.dumps(inventory, indent=2), encoding="utf-8")
+    with (output / "placeholder-register.csv").open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=["path", "line", "classification", "source"])
         writer.writeheader()
         writer.writerows(findings)
@@ -79,4 +79,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     main()

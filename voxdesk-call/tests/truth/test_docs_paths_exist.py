@@ -20,7 +20,7 @@ def test_all_documented_paths_in_readme_sales_and_due_diligence_exist() -> None:
         cwd=ROOT,
         capture_output=True,
         text=True,
-        check=False,
+        check=False, encoding="utf-8", errors="replace"
     )
     assert proc.returncode == 0, (proc.stdout, proc.stderr)
 

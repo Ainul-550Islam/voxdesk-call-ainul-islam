@@ -50,9 +50,9 @@ def test_combined_report_is_the_worst_case(tmp_path, app, sync_client):
     assert combined.status == models.worst([report.status for report in reports.values()])
     assert set(combined.by_status()) == {"ERROR", "FAIL", "REVIEW", "SKIP", "PASS"}
     written = runner.write_report(combined, directory=tmp_path)
-    payload = json.loads((tmp_path / written["file"]).read_text())
+    payload = json.loads((tmp_path / written["file"]).read_text(encoding="utf-8"))
     assert payload["status"] == combined.status
-    index = json.loads((tmp_path / "index.json").read_text())
+    index = json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))
     assert index[-1]["sha256"] == written["sha256"]
     assert len(written["sha256"]) == 64
 
@@ -79,7 +79,7 @@ def test_write_report_appends_to_the_digest_index(tmp_path):
     runner.write_report(first, directory=tmp_path)
     runner.write_report(second, directory=tmp_path)
 
-    index = json.loads((tmp_path / "index.json").read_text())
+    index = json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))
     assert len(index) == 2
     assert [entry["status"] for entry in index] == ["PASS", "REVIEW"]
     # Every indexed digest names a report file whose bytes still hash to it.

@@ -178,7 +178,7 @@ def test_the_cli_is_executable_end_to_end(tmp_path: Path) -> None:
         ["git", "rev-parse", "--is-inside-work-tree"],
         cwd=REPO_ROOT,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace"
     )
     if probe.returncode != 0:
         pytest.skip(
@@ -190,7 +190,7 @@ def test_the_cli_is_executable_end_to_end(tmp_path: Path) -> None:
         ["python3", str(SCRIPT), "--json", str(out)],
         cwd=REPO_ROOT,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace"
     )
     assert result.returncode in (0, 1), (
         f"unexpected exit {result.returncode}: {result.stderr}"
@@ -210,7 +210,7 @@ def test_this_repository_tracks_no_generated_artifacts() -> None:
         ["git", "rev-parse", "--is-inside-work-tree"],
         cwd=REPO_ROOT,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace"
     )
     if probe.returncode != 0:
         pytest.skip(

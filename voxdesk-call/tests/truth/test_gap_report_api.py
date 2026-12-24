@@ -23,6 +23,6 @@ def test_report_does_not_auto_approve_new_501(tmp_path):
 
 def test_bad_inputs_do_not_return_a_complete_report(tmp_path):
     setup_gap_root(tmp_path)
-    (tmp_path / "scripts/declared_gaps_allowlist.json").write_text(json.dumps({"schema": 1, "exceptions": [None]}))
+    (tmp_path / "scripts/declared_gaps_allowlist.json").write_text(json.dumps({"schema": 1, "exceptions": [None]}), encoding="utf-8")
     with pytest.raises(scanner.ScanError):
         report(tmp_path)

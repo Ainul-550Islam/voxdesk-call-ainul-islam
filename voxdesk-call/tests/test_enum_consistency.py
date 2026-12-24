@@ -57,7 +57,7 @@ EXPECTED_SPEAKER = {"USER", "ASSISTANT", "SYSTEM"}
 
 def _string_literals_in_assignment(path: Path, target: str) -> set[str]:
     """Pull the string literals out of `target = ...` in a migration file."""
-    tree = ast.parse(path.read_text())
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if not isinstance(node, ast.Assign):
             continue
@@ -117,7 +117,7 @@ def test_migration_declares_the_same_call_status_values():
 
     # Historical migrations remain immutable. Include additive enum migrations.
     for path in ALEMBIC_DIR.glob("*.py"):
-        declared.update(re.findall(r"ALTER TYPE callstatus ADD VALUE IF NOT EXISTS '([A-Z_]+)'", path.read_text()))
+        declared.update(re.findall(r"ALTER TYPE callstatus ADD VALUE IF NOT EXISTS '([A-Z_]+)'", path.read_text(encoding="utf-8")))
     assert declared == {e.name for e in CallStatus}
 
 
@@ -147,7 +147,7 @@ def test_legacy_speaker_map_only_targets_valid_members():
     mapping = ast.literal_eval(
         next(
             ast.unparse(node.value)
-            for node in ast.walk(ast.parse(ENUM_FIX.read_text()))
+            for node in ast.walk(ast.parse(ENUM_FIX.read_text(encoding="utf-8")))
             if isinstance(node, ast.Assign)
             and any(getattr(t, "id", None) == "SPEAKER_LEGACY_MAP"
                     for t in node.targets)
@@ -158,7 +158,7 @@ def test_legacy_speaker_map_only_targets_valid_members():
 
 
 def test_migration_chain_is_linked_to_the_baseline():
-    tree = ast.parse(ENUM_FIX.read_text())
+    tree = ast.parse(ENUM_FIX.read_text(encoding="utf-8"))
     consts = {
         t.id: node.value.value
         for node in ast.walk(tree) if isinstance(node, ast.Assign)
@@ -347,7 +347,7 @@ def test_transfer_state_migration_matches_the_model():
 
     source = pathlib.Path(
         "alembic/versions/0004_call_transfer_lifecycle.py"
-    ).read_text()
+    ).read_text(encoding="utf-8")
     tree = ast.parse(source)
 
     declared: set[str] = set()
@@ -388,14 +388,14 @@ def test_migration_0004_adds_every_new_call_column():
 
     source = pathlib.Path(
         "alembic/versions/0004_call_transfer_lifecycle.py"
-    ).read_text()
+    ).read_text(encoding="utf-8")
 
     new_columns = [
         c.name for c in Call.__table__.columns
         if c.name.startswith("transfer_") or c.name == "failure_reason"
     ]
     assert new_columns
-    additive_source = pathlib.Path("alembic/versions/0047_call_transfer_context.py").read_text()
+    additive_source = pathlib.Path("alembic/versions/0047_call_transfer_context.py").read_text(encoding="utf-8")
     for column in new_columns:
         migration_source = additive_source if column == "transfer_context" else source
         assert f'"{column}"' in migration_source, f"{column} is missing from its transfer migration"
@@ -439,7 +439,7 @@ def _declared_enum(path: str, type_name: str) -> set[str]:
     import ast
     import pathlib
 
-    tree = ast.parse(pathlib.Path(path).read_text())
+    tree = ast.parse(pathlib.Path(path).read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -504,8 +504,8 @@ def test_migration_0005_creates_every_base_model_column():
 
     from app.db.models import KnowledgeChunk, KnowledgeDocument
 
-    source = pathlib.Path(MIGRATION_0005).read_text()
-    environment_source = pathlib.Path(MIGRATION_0019).read_text()
+    source = pathlib.Path(MIGRATION_0005).read_text(encoding="utf-8")
+    environment_source = pathlib.Path(MIGRATION_0019).read_text(encoding="utf-8")
     for model in (KnowledgeDocument, KnowledgeChunk):
         for column in model.__table__.columns:
             if column.name == "environment_id":
@@ -528,7 +528,7 @@ def test_migration_0005_declares_the_tenant_scoped_constraints():
     """
     import pathlib
 
-    source = pathlib.Path(MIGRATION_0005).read_text()
+    source = pathlib.Path(MIGRATION_0005).read_text(encoding="utf-8")
     assert "uq_knowledge_doc_hash" in source
     assert '"tenant_id", "content_hash"' in source
     assert "uq_knowledge_chunk_slot" in source
@@ -542,7 +542,7 @@ def test_migration_0005_follows_0004():
     import pathlib
     import re
 
-    source = pathlib.Path(MIGRATION_0005).read_text()
+    source = pathlib.Path(MIGRATION_0005).read_text(encoding="utf-8")
     assert re.search(r'^revision = "0005_knowledge_rag"', source, re.M)
     assert re.search(
         r'^down_revision = "0004_call_transfer_lifecycle"', source, re.M
@@ -617,7 +617,7 @@ def test_integration_audit_actions_are_added_by_migration_0006():
 
     from app.db.models import AuditAction
 
-    source = pathlib.Path(MIGRATION_0006).read_text()
+    source = pathlib.Path(MIGRATION_0006).read_text(encoding="utf-8")
     for member in (
         AuditAction.INTEGRATION_CONNECTED, AuditAction.INTEGRATION_UPDATED,
         AuditAction.INTEGRATION_DISCONNECTED, AuditAction.INTEGRATION_TESTED,
@@ -656,7 +656,7 @@ def test_migration_0006_creates_every_model_column():
         CrmContactLink, CrmEvent, CrmIntegration, CrmSync, CrmWebhookReceipt,
     )
 
-    source = pathlib.Path(MIGRATION_0006).read_text()
+    source = pathlib.Path(MIGRATION_0006).read_text(encoding="utf-8")
     for model in (
         CrmIntegration, CrmEvent, CrmSync, CrmContactLink, CrmWebhookReceipt,
     ):
@@ -669,7 +669,7 @@ def test_migration_0006_creates_every_model_column():
 def test_migration_0006_declares_the_constraints_that_carry_the_guarantees():
     import pathlib
 
-    source = pathlib.Path(MIGRATION_0006).read_text()
+    source = pathlib.Path(MIGRATION_0006).read_text(encoding="utf-8")
 
     # Isolation: (tenant_id, provider) is a key, not a filter.
     assert "uq_crm_integration_tenant_provider" in source
@@ -689,7 +689,7 @@ def test_migration_0006_follows_0005():
     import pathlib
     import re
 
-    source = pathlib.Path(MIGRATION_0006).read_text()
+    source = pathlib.Path(MIGRATION_0006).read_text(encoding="utf-8")
     assert re.search(r'^revision = "0006_crm_integrations"', source, re.M)
     assert re.search(r'^down_revision = "0005_knowledge_rag"', source, re.M)
 
@@ -703,7 +703,7 @@ def test_migration_0006_does_not_touch_the_legacy_crm_columns():
     """
     import pathlib
 
-    source = pathlib.Path(MIGRATION_0006).read_text()
+    source = pathlib.Path(MIGRATION_0006).read_text(encoding="utf-8")
     for legacy in ("crm_webhook_url", "crm_api_key", "crm_type"):
         assert f'drop_column("tenants", "{legacy}")' not in source
         assert f"drop_column('tenants', '{legacy}')" not in source
@@ -791,7 +791,7 @@ def test_calendar_audit_actions_are_added_by_migration_0007():
 
     from app.db.models import AuditAction
 
-    source = pathlib.Path(MIGRATION_0007).read_text()
+    source = pathlib.Path(MIGRATION_0007).read_text(encoding="utf-8")
     for member in (
         AuditAction.CALENDAR_CONNECTED, AuditAction.CALENDAR_DISCONNECTED,
         AuditAction.APPOINTMENT_CANCELLED, AuditAction.APPOINTMENT_RESCHEDULED,
@@ -842,8 +842,8 @@ def test_migration_0007_creates_every_new_model_column():
         SchedulingPolicy,
     )
 
-    source = pathlib.Path(MIGRATION_0007).read_text()
-    environment_source = pathlib.Path(MIGRATION_0019).read_text()
+    source = pathlib.Path(MIGRATION_0007).read_text(encoding="utf-8")
+    environment_source = pathlib.Path(MIGRATION_0019).read_text(encoding="utf-8")
 
     # Columns that existed before STEP 6 live in migration 0001.
     pre_existing = {
@@ -872,7 +872,7 @@ def test_migration_0007_creates_every_new_model_column():
 def test_migration_0007_declares_the_constraints_that_carry_the_guarantees():
     import pathlib
 
-    source = pathlib.Path(MIGRATION_0007).read_text()
+    source = pathlib.Path(MIGRATION_0007).read_text(encoding="utf-8")
 
     # The double-booking defence.
     assert "uq_appointment_slot" in source
@@ -898,7 +898,7 @@ def test_migration_0007_backfills_rather_than_leaving_existing_rows_wrong():
     """
     import pathlib
 
-    source = pathlib.Path(MIGRATION_0007).read_text()
+    source = pathlib.Path(MIGRATION_0007).read_text(encoding="utf-8")
     assert "UPDATE appointments SET status = 'CONFIRMED'" in source
     assert "SELECT t.timezone FROM tenants t" in source
     assert "GOOGLE_SERVICE_ACCOUNT" in source
@@ -908,7 +908,7 @@ def test_migration_0007_follows_0006():
     import pathlib
     import re
 
-    source = pathlib.Path(MIGRATION_0007).read_text()
+    source = pathlib.Path(MIGRATION_0007).read_text(encoding="utf-8")
     assert re.search(r'^revision = "0007_calendar_scheduling"', source, re.M)
     assert re.search(r'^down_revision = "0006_crm_integrations"', source, re.M)
 
@@ -921,7 +921,7 @@ def test_migration_0007_does_not_drop_the_legacy_calendar_column():
     """
     import pathlib
 
-    source = pathlib.Path(MIGRATION_0007).read_text()
+    source = pathlib.Path(MIGRATION_0007).read_text(encoding="utf-8")
     assert 'drop_column("tenants", "google_calendar_id")' not in source
     assert "drop_column(\"appointments\", \"google_event_id\")" not in source
 
@@ -1017,7 +1017,7 @@ def test_the_new_billing_audit_actions_are_added_by_the_migration():
 
     from app.db.models import AuditAction
 
-    source = pathlib.Path(MIGRATION_0008).read_text()
+    source = pathlib.Path(MIGRATION_0008).read_text(encoding="utf-8")
     billing_actions = [a for a in AuditAction if a.name.startswith("BILLING_")]
     assert len(billing_actions) == 9
     for member in billing_actions:
@@ -1038,7 +1038,7 @@ def test_the_step9_audit_actions_are_added_by_the_migration():
 
     from app.db.models import AuditAction
 
-    source = pathlib.Path(MIGRATION_0009).read_text()
+    source = pathlib.Path(MIGRATION_0009).read_text(encoding="utf-8")
     for member in (
         AuditAction.GDPR_EXPORT, AuditAction.GDPR_ERASURE,
         AuditAction.LICENSE_ISSUED,
@@ -1051,7 +1051,7 @@ def test_step9_migration_follows_0008():
     import pathlib
     import re
 
-    source = pathlib.Path(MIGRATION_0009).read_text()
+    source = pathlib.Path(MIGRATION_0009).read_text(encoding="utf-8")
     assert re.search(r'^revision = "0009_perf_policy"', source, re.M)
     assert re.search(r'^down_revision = "0008_billing"', source, re.M)
 
@@ -1089,8 +1089,8 @@ def test_migration_0008_creates_every_billing_column():
         UsageEvent, UsageSummary,
     )
 
-    source = pathlib.Path(MIGRATION_0008).read_text()
-    environment_source = pathlib.Path(MIGRATION_0019).read_text()
+    source = pathlib.Path(MIGRATION_0008).read_text(encoding="utf-8")
+    environment_source = pathlib.Path(MIGRATION_0019).read_text(encoding="utf-8")
     for model in (
         BillingPlan, Subscription, UsageEvent, UsageSummary, BillingInvoice,
         BillingWebhookReceipt,
@@ -1109,7 +1109,7 @@ def test_migration_0008_creates_every_billing_column():
 def test_migration_0008_declares_the_constraints_that_carry_the_guarantees():
     import pathlib
 
-    source = pathlib.Path(MIGRATION_0008).read_text()
+    source = pathlib.Path(MIGRATION_0008).read_text(encoding="utf-8")
 
     # The money constraint: no duplicate charge, whatever the interleaving.
     assert "uq_usage_event_idempotency" in source
@@ -1132,7 +1132,7 @@ def test_migration_0008_does_not_touch_the_legacy_tenant_billing_columns():
     """
     import pathlib
 
-    source = pathlib.Path(MIGRATION_0008).read_text()
+    source = pathlib.Path(MIGRATION_0008).read_text(encoding="utf-8")
     for legacy in ("minutes_used", "included_minutes"):
         assert f'drop_column("tenants", "{legacy}")' not in source
     assert 'drop_column("tenants", "plan")' not in source
@@ -1145,7 +1145,7 @@ def test_migration_0008_seeds_no_plan_rows():
     """
     import pathlib
 
-    source = pathlib.Path(MIGRATION_0008).read_text()
+    source = pathlib.Path(MIGRATION_0008).read_text(encoding="utf-8")
     assert "INSERT INTO billing_plans" not in source
     assert "bulk_insert" not in source
 
@@ -1154,7 +1154,7 @@ def test_migration_0008_follows_0007():
     import pathlib
     import re
 
-    source = pathlib.Path(MIGRATION_0008).read_text()
+    source = pathlib.Path(MIGRATION_0008).read_text(encoding="utf-8")
     assert re.search(r'^revision = "0008_billing"', source, re.M)
     assert re.search(r'^down_revision = "0007_calendar_scheduling"', source, re.M)
 

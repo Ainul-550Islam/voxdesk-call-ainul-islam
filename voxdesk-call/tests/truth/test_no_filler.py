@@ -36,7 +36,7 @@ def test_null_bytes_and_accidental_empty_source_fail():
 def test_broad_filler_exemption_is_rejected(tmp_path):
     directory = tmp_path / 'scripts'
     directory.mkdir()
-    (directory / 'filler_allowlist.txt').write_text('app/*\n')
+    (directory / 'filler_allowlist.txt').write_text('app/*\n', encoding="utf-8")
     assert scan(tmp_path)[0]['reason'] == 'exception is not a generated-code category'
 
 

@@ -135,7 +135,7 @@ def run_logged(
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 text=True,
-                timeout=timeout,
+                timeout=timeout, encoding="utf-8", errors="replace"
             )
             code: int | None = proc.returncode
             error = ""
@@ -234,7 +234,7 @@ def _compose_ready() -> tuple[bool, str]:
     try:
         proc = subprocess.run(
             ["docker", "compose", "version"],
-            capture_output=True, text=True, timeout=20, check=False,
+            capture_output=True, text=True, timeout=20, check=False, encoding="utf-8", errors="replace"
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return False, f"docker compose unavailable: {exc}"
@@ -269,7 +269,7 @@ def _compose(args_list: list[str], timeout: int = 1800) -> tuple[int, str, str]:
     """Run ``docker compose -f <staging file> ...``. Returns (rc, stdout, stderr)."""
     proc = subprocess.run(
         ["docker", "compose", "-f", STAGING_COMPOSE_FILE, *args_list],
-        capture_output=True, text=True, timeout=timeout, check=False,
+        capture_output=True, text=True, timeout=timeout, check=False, encoding="utf-8", errors="replace"
     )
     return proc.returncode, proc.stdout, proc.stderr
 
@@ -527,7 +527,7 @@ def _run_staging_sequence(args: argparse.Namespace) -> dict:
             proc = subprocess.run(
                 [sys.executable, str(smoke_script)],
                 capture_output=True, text=True, timeout=120,
-                env={**os.environ, "SMOKE_BASE_URL": args.base_url},
+                env={**os.environ, "SMOKE_BASE_URL": args.base_url}, encoding="utf-8", errors="replace"
             )
             add(_step("smoke test", ops.STATUS_PASS if proc.returncode == 0 else ops.STATUS_FAIL,
                       (proc.stdout or proc.stderr).strip().splitlines()[-1] if (proc.stdout or proc.stderr) else ""))
@@ -856,7 +856,7 @@ def _run_http_certify(args: argparse.Namespace) -> dict:
     proc = subprocess.run(
         [sys.executable, str(smoke_script), "--base", base],
         capture_output=True, text=True, timeout=120,
-        env={**os.environ, "SMOKE_BASE_URL": base},
+        env={**os.environ, "SMOKE_BASE_URL": base}, encoding="utf-8", errors="replace"
     )
     smoke_summary = (proc.stdout or proc.stderr).strip().splitlines()[-1] if (proc.stdout or proc.stderr) else ""
     steps.append(_step("smoke test (smoke_test.py)", ops.STATUS_PASS if proc.returncode == 0 else ops.STATUS_FAIL, smoke_summary))
@@ -1325,4 +1325,8 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     sys.exit(main())

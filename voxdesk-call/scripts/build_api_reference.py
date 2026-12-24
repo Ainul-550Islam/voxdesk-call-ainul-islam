@@ -371,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         audit_path = Path(args.json)
         audit_path.parent.mkdir(parents=True, exist_ok=True)
-        audit_path.write_text(json.dumps(report, indent=2) + "\n")
+        audit_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"audit written to {audit_path}")
 
     if not report["ok"]:
@@ -387,10 +387,14 @@ def main(argv: list[str] | None = None) -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     files = render_reference(spec, report)
     for name, content in files.items():
-        (output_dir / name).write_text(content)
+        (output_dir / name).write_text(content, encoding="utf-8")
     print(f"wrote {len(files)} reference files to {output_dir}")
     return 0
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

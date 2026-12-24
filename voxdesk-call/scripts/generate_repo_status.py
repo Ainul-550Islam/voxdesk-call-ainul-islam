@@ -7,11 +7,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    stats = json.loads((ROOT / 'docs/STATS.json').read_text())
+    stats = json.loads((ROOT / 'docs/STATS.json').read_text(encoding="utf-8"))
     commands = ROOT / 'evidence/PART-1/commands.jsonl'
-    runs = [json.loads(line) for line in commands.read_text().splitlines()] if commands.exists() else []
+    runs = [json.loads(line) for line in commands.read_text(encoding="utf-8").splitlines()] if commands.exists() else []
     proof_path = ROOT / 'evidence/PART-1/empty-postgres-proof.json'
-    proof = json.loads(proof_path.read_text()) if proof_path.is_file() else {}
+    proof = json.loads(proof_path.read_text(encoding="utf-8")) if proof_path.is_file() else {}
     migrations_ok = proof.get('status') == 'PASS' and proof.get('revision') == stats['alembic_head']
     migration_status = ('passed on disposable PostgreSQL; artifact `evidence/PART-1/empty-postgres-proof.json`'
                         if migrations_ok else 'NOT_RUN; see `evidence/BLOCKED/RI-01.md`')
@@ -45,8 +45,12 @@ def main():
         cmd = cmd.replace('|', '\\|')
         lines.append(f"| `{cmd}` | {row['exit_code']} | `{row['evidence']}` |")
     lines += ['', 'Disposition and unresolved blockers: `evidence/PART-1/REPORT.md`.', '']
-    (ROOT / 'docs/REPO_STATUS.md').write_text('\n'.join(lines))
+    (ROOT / 'docs/REPO_STATUS.md').write_text('\n'.join(lines), encoding="utf-8")
 
 
 if __name__ == '__main__':
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     main()

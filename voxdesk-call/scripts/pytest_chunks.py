@@ -143,7 +143,7 @@ def collect_nodes(
             env=env,
             capture_output=True,
             text=True,
-            timeout=timeout,
+            timeout=timeout, encoding="utf-8", errors="replace"
         )
         nodes: list[str] = []
         for line in (proc.stdout or "").splitlines():
@@ -354,7 +354,7 @@ def bisect_chunk(
                 env=env,
                 capture_output=True,
                 text=True,
-                timeout=per_file_timeout,
+                timeout=per_file_timeout, encoding="utf-8", errors="replace"
             )
             elapsed = round(time.perf_counter() - t0, 2)
             if proc.returncode < 0 or (proc.returncode not in (0, 1, 5) and not sub_xml.is_file()):
@@ -517,7 +517,7 @@ def run_chunks(
                 env=env,
                 capture_output=True,
                 text=True,
-                timeout=per_chunk_timeout,
+                timeout=per_chunk_timeout, encoding="utf-8", errors="replace"
             )
             elapsed = round(time.perf_counter() - t0, 2)
             deselected = _parse_deselected(proc.stdout or "")
@@ -860,7 +860,7 @@ def _run_node_chunks(
                     )
                     p_proc = subprocess.run(
                         p_cmd, cwd=ROOT, env=slot_env, capture_output=True, text=True,
-                        timeout=per_chunk_timeout,
+                        timeout=per_chunk_timeout, encoding="utf-8", errors="replace"
                     )
                     if p_proc.returncode < 0 and len(p_nodes) > 1:
                         mid = len(p_nodes) // 2
@@ -913,7 +913,7 @@ def _run_node_chunks(
             try:
                 proc = subprocess.run(
                     cmd, cwd=ROOT, env=slot_env, capture_output=True, text=True,
-                    timeout=per_chunk_timeout,
+                    timeout=per_chunk_timeout, encoding="utf-8", errors="replace"
                 )
                 elapsed = round(time.perf_counter() - t0, 2)
                 if proc.returncode < 0 or (
@@ -946,7 +946,7 @@ def _run_node_chunks(
                         st0 = time.perf_counter()
                         sproc = subprocess.run(
                             sub_cmd, cwd=ROOT, env=slot_env, capture_output=True, text=True,
-                            timeout=per_chunk_timeout,
+                            timeout=per_chunk_timeout, encoding="utf-8", errors="replace"
                         )
                         selapsed = round(time.perf_counter() - st0, 2)
                         if (
@@ -1400,4 +1400,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

@@ -45,7 +45,7 @@ def _database(tmp_path: Path) -> str:
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=300, encoding="utf-8", errors="replace"
     )
     assert completed.returncode == 0, completed.stderr
     return url
@@ -69,7 +69,7 @@ def _run(tmp_path: Path, database_url: str, *args: str) -> subprocess.CompletedP
         capture_output=True,
         text=True,
         timeout=600,
-        env=env,
+        env=env, encoding="utf-8", errors="replace"
     )
 
 
@@ -148,7 +148,7 @@ def test_the_json_file_matches_stdout(database, tmp_path):
     completed = _run(tmp_path, database, "--json", str(target))
 
     assert target.exists()
-    assert json.loads(target.read_text()) == json.loads(completed.stdout)
+    assert json.loads(target.read_text(encoding="utf-8")) == json.loads(completed.stdout)
 
 
 def test_a_bad_argument_does_not_produce_a_green_run(database, tmp_path):

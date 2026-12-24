@@ -89,7 +89,7 @@ def test_renderer_selection():
 
 def test_sentry_init_is_guarded_by_dsn():
     """Structural guarantee: Sentry only initialises when SENTRY_DSN is set."""
-    source = pathlib.Path("app/main.py").read_text()
+    source = pathlib.Path("app/main.py").read_text(encoding="utf-8")
     assert "if settings.sentry_dsn:" in source
     assert "sentry_sdk.init(" in source
 
@@ -98,7 +98,7 @@ def test_sentry_init_is_guarded_by_dsn():
 
 def test_dashboard_mount_is_gated_on_dist_presence():
     """A fresh checkout (no dist) stays API-only; the image (with dist) serves."""
-    source = pathlib.Path("app/main.py").read_text()
+    source = pathlib.Path("app/main.py").read_text(encoding="utf-8")
     assert "_mount_dashboard_if_built" in source
     assert "_mount_dashboard_if_built(app)" in source
 
@@ -128,9 +128,9 @@ async def test_exported_site_is_served_when_present(tmp_path):
 
     dist = tmp_path / "out"
     (dist / "_next" / "static").mkdir(parents=True)
-    (dist / "index.html").write_text("<html>voxdesk-next-home</html>")
-    (dist / "about.html").write_text("<html>voxdesk-next-about</html>")
-    (dist / "_next" / "static" / "app.js").write_text("// app")
+    (dist / "index.html").write_text("<html>voxdesk-next-home</html>", encoding="utf-8")
+    (dist / "about.html").write_text("<html>voxdesk-next-about</html>", encoding="utf-8")
+    (dist / "_next" / "static" / "app.js").write_text("// app", encoding="utf-8")
 
     probe = FastAPI()
     _mount_dashboard_if_built(probe, dist_dir=str(dist))

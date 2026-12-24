@@ -19,6 +19,6 @@ def test_unknown_fields_bad_skill_and_empty_criteria_fail(tmp_path):
         'schema: voxdesk.judge_rubric/v1\nskill: unknown\nversion: v1\ninstructions: ok\ncriteria: [x]\n',
         'schema: voxdesk.judge_rubric/v1\nskill: grounding\nversion: v1\ninstructions: ok\ncriteria: []\n',
     ):
-        file.write_text(text)
+        file.write_text(text, encoding="utf-8")
         with pytest.raises(ValueError):
             load_rubric(file)

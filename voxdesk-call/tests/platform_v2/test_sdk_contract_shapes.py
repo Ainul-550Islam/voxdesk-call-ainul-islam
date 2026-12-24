@@ -44,7 +44,7 @@ def calls_for(name: str) -> set[tuple[str, str]]:
     for path in sorted(root.rglob("*")):
         if path.suffix not in {".ts", ".kt", ".swift"}:
             continue
-        for verb, raw in verify.extract_calls(path.read_text(), language):
+        for verb, raw in verify.extract_calls(path.read_text(encoding="utf-8"), language):
             if raw.startswith("/api/"):
                 found.add((verb, verify.normalise_path(raw)))
     return found
@@ -84,7 +84,7 @@ def test_every_sdk_registers_devices_through_the_api(name: str):
 def test_the_quiet_hours_ceiling_agrees_between_client_and_server():
     """The SDK's local ceiling is a courtesy; the server's setting is the truth."""
     server_default = get_plat2_settings().push_quiet_hours_max_span
-    source = (REPO_ROOT / "sdk/react-native/src/devices.ts").read_text()
+    source = (REPO_ROOT / "sdk/react-native/src/devices.ts").read_text(encoding="utf-8")
     match = re.search(r"maxSpanHours\s*=\s*(\d+)", source)
     assert match, "the React Native SDK must default its quiet-hours ceiling explicitly"
     assert int(match.group(1)) == server_default, (
@@ -121,7 +121,7 @@ def test_no_shipped_sdk_source_contains_a_placeholder(name: str):
     for path in sorted(root.rglob("*")):
         if path.suffix not in {".ts", ".kt", ".swift"}:
             continue
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         if verify.FORBIDDEN_MARKERS.search(text):
             offenders.append(str(path.relative_to(REPO_ROOT)))
     assert not offenders, offenders

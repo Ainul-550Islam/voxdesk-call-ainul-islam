@@ -74,7 +74,7 @@ def _run_json_script(cmd: list[str]) -> Any:
         capture_output=True,
         text=True,
         timeout=60,
-        check=False,
+        check=False, encoding="utf-8", errors="replace"
     )
     out = (proc.stdout or "").strip()
     if not out:
@@ -208,7 +208,7 @@ def _alembic_heads() -> list[str]:
         capture_output=True,
         text=True,
         timeout=30,
-        check=False,
+        check=False, encoding="utf-8", errors="replace"
     )
     heads: list[str] = []
     for line in (proc.stdout or "").splitlines():
@@ -346,4 +346,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

@@ -127,7 +127,7 @@ def test_the_cli_prints_an_empty_list_on_the_real_tree() -> None:
         cwd=ROOT,
         capture_output=True,
         text=True,
-        check=False,
+        check=False, encoding="utf-8", errors="replace"
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert json.loads(proc.stdout) == []

@@ -57,7 +57,7 @@ OPTIONAL_FILES = ("docs/CAPACITY_MODEL.md", "docs/DR_RUNBOOK.md")
 def _git(args: list[str], fallback: str = "unknown") -> str:
     try:
         result = subprocess.run(
-            ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
+            ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True, encoding="utf-8", errors="replace"
         )
     except (OSError, subprocess.CalledProcessError):
         return fallback
@@ -262,4 +262,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

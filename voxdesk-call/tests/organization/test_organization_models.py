@@ -195,6 +195,6 @@ def test_new_audit_actions_are_member_names():
         "ENVIRONMENT_DEFAULT_CHANGED",
     }
     assert expected <= {action.name for action in AuditAction}
-    source = _MIGRATION.read_text()
+    source = _MIGRATION.read_text(encoding="utf-8")
     for name in expected:
         assert name in source

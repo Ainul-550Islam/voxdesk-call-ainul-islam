@@ -23,7 +23,7 @@ def test_numbered_definitions_and_threshold():
 def parser_seam(monkeypatch):
     """Return spans for trivial fixture declarations, not a substitute parser test."""
     def parse_fixture(command, **kwargs):
-        text = __import__('pathlib').Path(command[2]).read_text()
+        text = __import__('pathlib').Path(command[2]).read_text(encoding="utf-8")
         names = json.loads(command[3])
         spans = []
         if not names:
@@ -41,11 +41,11 @@ def parser_seam(monkeypatch):
 def test_apply_plan_preserves_real_code_and_is_idempotent(tmp_path, parser_seam):
     file = tmp_path / 'page.ts'
     head = 'export const meaningful = "বাংলা 🎧";\n'
-    file.write_text(head + 'export const PAGE_CONST_0 = 0;\n')
+    file.write_text(head + 'export const PAGE_CONST_0 = 0;\n', encoding="utf-8")
     original, edits = tails.plan([file])
-    assert file.read_text() == original[file], 'Planning must not mutate source'
+    assert file.read_text(encoding="utf-8") == original[file], 'Planning must not mutate source'
     assert edits[file] == head
-    file.write_text(edits[file])
+    file.write_text(edits[file], encoding="utf-8")
     assert tails.plan([file])[1] == {}
 
 
@@ -60,8 +60,8 @@ def test_apply_plan_preserves_real_code_and_is_idempotent(tmp_path, parser_seam)
 def test_plan_refuses_consumed_symbols(tmp_path, parser_seam, consumer):
     file = tmp_path / 'page.ts'
     other = tmp_path / 'consumer.ts'
-    file.write_text('export const PAGE_CONST_0 = 0;\n')
-    other.write_text(consumer)
+    file.write_text('export const PAGE_CONST_0 = 0;\n', encoding="utf-8")
+    other.write_text(consumer, encoding="utf-8")
     before = file.read_bytes()
     with pytest.raises(ValueError):
         tails.plan([file, other])
@@ -71,8 +71,8 @@ def test_plan_refuses_consumed_symbols(tmp_path, parser_seam, consumer):
 def test_declarations_outside_selected_scope_are_not_treated_as_removed(tmp_path, parser_seam):
     file = tmp_path / 'page.ts'
     other = tmp_path / 'other.ts'
-    file.write_text('export const PAGE_CONST_0 = 0;\n')
-    other.write_text('export const PAGE_CONST_0 = 0;\n')
+    file.write_text('export const PAGE_CONST_0 = 0;\n', encoding="utf-8")
+    other.write_text('export const PAGE_CONST_0 = 0;\n', encoding="utf-8")
     with pytest.raises(ValueError):
         tails.plan([file, other], writable=[file])
 
@@ -81,7 +81,7 @@ def test_sources_exclude_dependencies_but_include_tests(tmp_path):
     for name in ['page.tsx', '__tests__/check.test.ts', 'node_modules/library.ts', 'dist/compiled.js']:
         file = tmp_path / name
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text('export const retained = 1;')
+        file.write_text('export const retained = 1;', encoding="utf-8")
     assert {p.relative_to(tmp_path).as_posix() for p in tails.source_files(tmp_path)} == {'page.tsx', '__tests__/check.test.ts'}
 
 
@@ -94,7 +94,7 @@ def test_new_markers_are_forbidden_without_lowering_ratio_threshold():
 
 def test_apply_plan_removes_only_unsupported_verification_properties(tmp_path, parser_seam):
     file = tmp_path / 'claims.ts'
-    file.write_text('export const evidence = { id: 4, verified: true, real: true, title: "Example" };\n')
+    file.write_text('export const evidence = { id: 4, verified: true, real: true, title: "Example" };\n', encoding="utf-8")
     _, edits = tails.plan([file])
     assert edits[file] == 'export const evidence = { id: 4,  title: "Example" };\n'
 

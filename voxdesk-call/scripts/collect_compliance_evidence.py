@@ -42,7 +42,7 @@ def _git_head_sha() -> str:
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
-            check=True,
+            check=True, encoding="utf-8", errors="replace"
         )
         return res.stdout.strip()
     except Exception:
@@ -214,4 +214,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

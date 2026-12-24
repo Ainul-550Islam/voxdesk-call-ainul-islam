@@ -9,7 +9,7 @@ SCANNER = Path(__file__).resolve().parents[2] / 'scripts/scan_declared_gaps.py'
 
 
 def run(root, *args):
-    result = subprocess.run([sys.executable, str(SCANNER), '--root', str(root), *args], capture_output=True, text=True, check=False)
+    result = subprocess.run([sys.executable, str(SCANNER), '--root', str(root), *args], capture_output=True, text=True, check=False, encoding="utf-8", errors="replace")
     return result.returncode, result.stdout
 
 

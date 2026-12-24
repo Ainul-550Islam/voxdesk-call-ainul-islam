@@ -348,7 +348,7 @@ class TestBillingPermissions:
     async def test_the_routes_use_the_permission_enum_not_role_strings(self):
         import pathlib
 
-        source = pathlib.Path("app/api/billing_routes.py").read_text()
+        source = pathlib.Path("app/api/billing_routes.py").read_text(encoding="utf-8")
         assert '== "admin"' not in source
         assert '== "owner"' not in source
         assert ".role ==" not in source
@@ -692,7 +692,7 @@ class TestWebhookRoute:
         """
         import pathlib
 
-        source = pathlib.Path("app/api/billing_routes.py").read_text()
+        source = pathlib.Path("app/api/billing_routes.py").read_text(encoding="utf-8")
         assert "await request.body()" in source
         assert "await request.json()" not in source
 

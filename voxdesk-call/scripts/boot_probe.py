@@ -65,7 +65,7 @@ def run_probe(timeout_s: float) -> dict[str, Any]:
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
+        text=True, encoding="utf-8", errors="replace"
     )
 
     try:
@@ -189,4 +189,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

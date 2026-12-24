@@ -204,7 +204,7 @@ def test_the_widget_protocol_behaves_as_documented() -> None:
         capture_output=True,
         text=True,
         timeout=120,
-        env={"WIDGET_PATH": str(WIDGET), "PATH": "/usr/local/bin:/usr/bin:/bin"},
+        env={"WIDGET_PATH": str(WIDGET), "PATH": "/usr/local/bin:/usr/bin:/bin"}, encoding="utf-8", errors="replace"
     )
     assert completed.returncode == 0, completed.stderr[-2000:]
     results = json.loads(completed.stdout)

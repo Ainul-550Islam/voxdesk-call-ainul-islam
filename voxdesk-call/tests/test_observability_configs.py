@@ -57,7 +57,7 @@ def _expr_metric_tokens(expr: str) -> set[str]:
 # ------------------------------------------------------------ alerts.yml ---
 
 def test_alerts_every_rule_has_severity_and_runbook():
-    alerts = yaml.safe_load((REPO / "observability" / "alerts.yml").read_text())
+    alerts = yaml.safe_load((REPO / "observability" / "alerts.yml").read_text(encoding="utf-8"))
     rules = alerts["groups"][0]["rules"]
     assert rules, "alert rules must not be empty"
     for rule in rules:
@@ -67,7 +67,7 @@ def test_alerts_every_rule_has_severity_and_runbook():
 
 
 def test_alerts_reference_only_real_metrics():
-    alerts = yaml.safe_load((REPO / "observability" / "alerts.yml").read_text())
+    alerts = yaml.safe_load((REPO / "observability" / "alerts.yml").read_text(encoding="utf-8"))
     bad: list[tuple[str, str]] = []
     for rule in alerts["groups"][0]["rules"]:
         for token in _expr_metric_tokens(rule["expr"]):
@@ -79,7 +79,7 @@ def test_alerts_reference_only_real_metrics():
 # ------------------------------------------------------------- slos.yml ---
 
 def test_slo_recording_rules_exist_and_are_well_formed():
-    slos = yaml.safe_load((REPO / "observability" / "slos.yml").read_text())
+    slos = yaml.safe_load((REPO / "observability" / "slos.yml").read_text(encoding="utf-8"))
     rules = slos["groups"][0]["rules"]
     assert rules
     records = {r["record"] for r in rules}
@@ -91,7 +91,7 @@ def test_slo_recording_rules_exist_and_are_well_formed():
 
 
 def test_slo_expressions_reference_only_real_metrics():
-    slos = yaml.safe_load((REPO / "observability" / "slos.yml").read_text())
+    slos = yaml.safe_load((REPO / "observability" / "slos.yml").read_text(encoding="utf-8"))
     bad: list[str] = []
     for rule in slos["groups"][0]["rules"]:
         for token in _expr_metric_tokens(rule["expr"]):
@@ -103,7 +103,7 @@ def test_slo_expressions_reference_only_real_metrics():
 # ---------------------------------------------------------- prometheus.yml ---
 
 def test_prometheus_scrapes_both_processes_and_loads_rules():
-    cfg = yaml.safe_load((REPO / "observability" / "prometheus.yml").read_text())
+    cfg = yaml.safe_load((REPO / "observability" / "prometheus.yml").read_text(encoding="utf-8"))
     rule_files = cfg["rule_files"]
     assert "/etc/prometheus/alerts.yml" in rule_files
     assert "/etc/prometheus/slos.yml" in rule_files
@@ -116,7 +116,7 @@ def test_prometheus_scrapes_both_processes_and_loads_rules():
 
 def test_dashboard_is_valid_and_references_real_metrics():
     dash = json.loads(
-        (REPO / "observability" / "grafana" / "dashboards" / "voxdesk.json").read_text()
+        (REPO / "observability" / "grafana" / "dashboards" / "voxdesk.json").read_text(encoding="utf-8")
     )
     assert dash["uid"] == "voxdesk-overview"
     bad: list[str] = []

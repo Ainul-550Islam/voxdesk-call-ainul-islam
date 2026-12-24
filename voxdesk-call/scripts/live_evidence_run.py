@@ -92,7 +92,7 @@ def commit_sha() -> str:
     try:
         proc = subprocess.run(
             ["git", "rev-parse", "HEAD"],
-            cwd=ROOT, capture_output=True, text=True, timeout=30,
+            cwd=ROOT, capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace"
         )
     except (OSError, subprocess.SubprocessError):
         return "unknown"
@@ -626,4 +626,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     sys.exit(main())

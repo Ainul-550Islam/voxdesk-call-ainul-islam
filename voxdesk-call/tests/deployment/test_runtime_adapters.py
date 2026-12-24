@@ -62,7 +62,7 @@ def _airgap_payload(req, root):
 def _write_signed_manifest(path, payload, key):
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     manifest = payload | {"signature": base64.b64encode(key.sign(canonical)).decode()}
-    path.write_text(json.dumps(manifest))
+    path.write_text(json.dumps(manifest), encoding="utf-8")
 
 
 def test_adapter_protocol_and_observation_contract():

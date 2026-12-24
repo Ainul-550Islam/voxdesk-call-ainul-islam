@@ -81,7 +81,7 @@ def test_sales_and_due_diligence_docs_exist_and_obey_truth_rules() -> None:
     assert "No vendor-parity claim." in comp
     for source in ("S1", "S2", "S3", "S4"):
         assert f"{source}: https://" in comp
-    manifest = yaml.safe_load((ROOT / "tests/truth/feature_manifest.yaml").read_text())
+    manifest = yaml.safe_load((ROOT / "tests/truth/feature_manifest.yaml").read_text(encoding="utf-8"))
     known_ids = {int(feature["id"]) for feature in manifest["features"]}
     cited_ids = {int(value) for value in re.findall(r"#(\d+)", comp)}
     assert cited_ids <= known_ids
@@ -178,7 +178,7 @@ def test_due_diligence_zip_and_sha256sums_verify(tmp_path: Path) -> None:
             cwd=root,
             check=True,
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace"
         )
 
         with zipfile.ZipFile(zip_path, "r") as zf:

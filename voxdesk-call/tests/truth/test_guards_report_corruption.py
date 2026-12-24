@@ -16,7 +16,7 @@ def _run_guard(
     cmd = [sys.executable, str(ROOT / script_rel), "--root", str(target_root)]
     if extra_args:
         cmd.extend(extra_args)
-    return subprocess.run(cmd, cwd=target_root, capture_output=True, text=True, check=False)
+    return subprocess.run(cmd, cwd=target_root, capture_output=True, text=True, check=False, encoding="utf-8", errors="replace")
 
 
 def test_guards_report_nul_byte_corruption_without_git_or_traceback(tmp_path: Path) -> None:

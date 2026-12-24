@@ -48,7 +48,7 @@ def scan(root=ROOT):
     files.update((root / 'docs/SALES').glob('*.md'))
     findings = []
     for path in sorted(files):
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         relative = str(path.relative_to(root))
         declarations = declaration_lines(relative, text) if path.suffix == '.py' else set()
         for number, line in enumerate(text.splitlines(), 1):
@@ -58,6 +58,10 @@ def scan(root=ROOT):
 
 
 if __name__ == '__main__':
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     findings = scan()
     print(json.dumps(findings, indent=2))
     raise SystemExit(bool(findings))

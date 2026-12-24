@@ -429,7 +429,7 @@ def _git_diff(path: str) -> str:
         ["git", "diff", "--", path],
         cwd=str(ROOT),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace"
     )
     if result.returncode == 0 and result.stdout.strip():
         return result.stdout
@@ -437,10 +437,14 @@ def _git_diff(path: str) -> str:
         ["git", "diff", "--no-index", "--", "/dev/null", path],
         cwd=str(ROOT),
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace"
     )
     return result.stdout
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     main()

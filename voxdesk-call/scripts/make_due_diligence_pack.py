@@ -1027,7 +1027,7 @@ def generate_test_report(root: Path) -> dict[str, int | str]:
             cwd=root,
             capture_output=True,
             text=True,
-            check=True,
+            check=True, encoding="utf-8", errors="replace"
         ).stdout
         repo_stats = json.loads(stats_out)
     collected_pytest_nodes = int(repo_stats.get("collected_pytest_nodes", 0))
@@ -1316,4 +1316,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

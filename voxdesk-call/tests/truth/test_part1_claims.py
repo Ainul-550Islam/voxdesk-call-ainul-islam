@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_conference_manifest_is_partial():
-    features = yaml.safe_load((ROOT / 'tests/truth/feature_manifest.yaml').read_text())['features']
+    features = yaml.safe_load((ROOT / 'tests/truth/feature_manifest.yaml').read_text(encoding="utf-8"))['features']
     assert next(f for f in features if f['id'] == 13)['status'] == 'PARTIAL'
     for identity in (42, 43):
         f = next(f for f in features if f['id'] == identity)
@@ -30,7 +30,7 @@ def test_listing_never_advertises_partial_or_unproven_rows(tmp_path):
             'provider_evidence': 'API_ONLY', 'category': 'Tools',
             'last_green_run': '2026-12-02', 'notes': 'Three-way bridging unsupported.'}
     generate_listing_copy(tmp_path, [base], {})
-    text = (tmp_path / 'docs/SALES/LISTING_COPY.md').read_text()
+    text = (tmp_path / 'docs/SALES/LISTING_COPY.md').read_text(encoding="utf-8")
     assert 'Included artifact-backed capabilities: 0 / 1' in text
     assert 'Transfer (PARTIAL)' in text
     assert 'LIVE_FAKE = tested with fake providers' in text

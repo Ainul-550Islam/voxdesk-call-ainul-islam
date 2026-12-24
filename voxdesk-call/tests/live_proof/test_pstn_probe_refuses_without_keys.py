@@ -207,7 +207,7 @@ async def test_the_module_is_runnable_as_a_script():
         [sys.executable, "-m", "app.telephony.live_proof.pstn_probe", "--help"],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=120, encoding="utf-8", errors="replace"
     )
 
     assert completed.returncode == 0

@@ -155,4 +155,8 @@ def _emit(payload: dict[str, Any], json_path: str | None) -> None:
 
 
 if __name__ == "__main__":  # pragma: no cover - CLI entry point
+    import sys as _console
+
+    _console.stdout.reconfigure(encoding="utf-8")
+    _console.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

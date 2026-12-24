@@ -167,7 +167,7 @@ class TestFormulas:
         import pathlib
 
         assert ELIGIBLE_CALL_SECONDS == 10
-        source = pathlib.Path("app/telephony/twilio_handler.py").read_text()
+        source = pathlib.Path("app/telephony/twilio_handler.py").read_text(encoding="utf-8")
         assert "duration_seconds or 0) > 10" in source
 
 
@@ -675,7 +675,7 @@ class TestUsageAnalytics:
         """
         import pathlib
 
-        source = pathlib.Path("app/api/analytics_routes.py").read_text()
+        source = pathlib.Path("app/api/analytics_routes.py").read_text(encoding="utf-8")
         assert "from app.billing import metering" in source
         assert "metering.period_usage" in source
         # ...and it does not re-sum the event table itself.

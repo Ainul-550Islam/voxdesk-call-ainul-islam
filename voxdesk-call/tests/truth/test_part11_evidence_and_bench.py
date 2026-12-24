@@ -83,7 +83,7 @@ def test_generate_feature_matrix_check_and_seven_day_freshness_rule(
         writer = real_fixtures.RealEvidenceWriter(directory=offline)
         writer.record(provider="deepgram", status="SKIPPED_NO_CREDENTIALS",
                       test_node="tests/real/example.py::test_example", reason="no opt-in")
-        assert json.loads(writer.json_path.read_text())["run_status"] == "NO_PROVIDER_RAN"
+        assert json.loads(writer.json_path.read_text(encoding="utf-8"))["run_status"] == "NO_PROVIDER_RAN"
         assert not (tmp_path / "evidence").exists()
         for enabled in ("1", "true", "yes", " TRUE "):
             patch.setenv("VOXDESK_REAL_INTEGRATION", enabled)
@@ -153,7 +153,7 @@ def test_evidence_status_and_real_integrations_ledger_exist() -> None:
 
     # Structured PART 11 evidence must be committable (not gitignored) while binary
     # .wav demo recordings stay ignored.
-    probe = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=ROOT, capture_output=True, text=True)
+    probe = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if probe.returncode == 0:
         for required_rel in (
             str(ledgers[-1].relative_to(ROOT)),
@@ -282,7 +282,7 @@ def test_capacity_real_providers_gate_and_cost_estimator() -> None:
         cwd=ROOT,
         capture_output=True,
         text=True,
-        env={"PATH": "/usr/bin:/bin:/usr/local/bin", **{k: v for k, v in __import__("os").environ.items() if k in ("SYSTEMROOT", "PYTHONUTF8")}},
+        env={"PATH": "/usr/bin:/bin:/usr/local/bin", **{k: v for k, v in __import__("os").environ.items() if k in ("SYSTEMROOT", "PYTHONUTF8")}}, encoding="utf-8", errors="replace"
     )
     assert proc.returncode == 2
     assert "DEEPGRAM_API_KEY" in proc.stderr
