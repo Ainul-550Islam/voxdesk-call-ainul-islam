@@ -160,6 +160,7 @@ def test_a_missing_engine_says_so_plainly() -> None:
     assert "no QuickJS engine" in result.error
 
 
+@pytest.mark.skipif(os.name == "nt", reason="bwrap sandbox is Linux only")
 def test_qjs_runner_injects_json_and_enforces_sandbox_budgets(monkeypatch) -> None:
     from app.builder import code_node_runtime
 

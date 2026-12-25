@@ -1,9 +1,9 @@
 {
   "schema": "voxdesk.repo_stats/v1",
-  "generated_date": "2026-12-24",
+  "generated_date": "2026-12-25",
   "provenance": {
-    "source_inputs_sha256": "5970de8084ed5431278d04bae474143814d42ed17632d71252c83890830f2b09",
-    "source_input_files": 3144,
+    "source_inputs_sha256": "32b181c8dec1e08527f04f976ef019f0b6d37f08a3579b8f48b7dab32d5b77a1",
+    "source_input_files": 3147,
     "methods": {
       "source_files": "File count under app, services, dashboard-next, sdk; SOURCE_SUFFIXES only; generated/vendor/build directories pruned.",
       "source_physical_lines": "splitlines() count over the exact same source-file set, not logical LOC.",
@@ -45,10 +45,10 @@
       }
     }
   },
-  "source_files": 2049,
-  "source_physical_lines": 455630,
+  "source_files": 2050,
+  "source_physical_lines": 455663,
   "registered_routes": 1665,
-  "collected_pytest_nodes": 8590,
+  "collected_pytest_nodes": 8596,
   "junit_passed_tests": 1413,
   "junit_failed_tests": 0,
   "junit_skipped_tests": 18,
@@ -106,5 +106,5 @@
     "G8": "NOT_RUN",
     "G9": "NOT_RUN"
   },
-  "matrix_counts_note": "Counts read from FEATURE_MATRIX_VERIFIED.md as a dated snapshot (reference date 2026-12-24); no provider proof or full gate pass inferred."
+  "matrix_counts_note": "Counts read from FEATURE_MATRIX_VERIFIED.md as a dated snapshot (reference date 2026-12-25); no provider proof or full gate pass inferred."
 }

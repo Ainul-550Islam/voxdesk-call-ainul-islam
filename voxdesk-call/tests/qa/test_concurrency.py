@@ -1,6 +1,7 @@
 """Assignment, finalization, sampling, coaching and auto-review do not double-apply."""
 
 from __future__ import annotations
+import tempfile
 
 import asyncio
 import uuid
@@ -63,7 +64,7 @@ async def _calculated(db, tenant, actor):
 
 @pytest.mark.asyncio
 async def test_two_sessions_cannot_both_finalize_or_both_assign():
-    path = Path("/tmp/qa-cas.sqlite")
+    path = Path(tempfile.gettempdir(), "qa-cas.sqlite")
     if path.exists():
         path.unlink()
     engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
@@ -199,7 +200,7 @@ async def test_sampling_and_auto_review_inserts_are_unique(db, tenant_a, owner_a
 
 @pytest.mark.asyncio
 async def test_concurrent_coaching_acknowledgement_and_finalize():
-    path = Path("/tmp/qa-race.sqlite")
+    path = Path(tempfile.gettempdir(), "qa-race.sqlite")
     if path.exists():
         path.unlink()
     engine = create_async_engine(f"sqlite+aiosqlite:///{path}")

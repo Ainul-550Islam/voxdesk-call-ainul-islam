@@ -12,6 +12,7 @@ import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -40,6 +41,8 @@ def _claim_worker(url, tenant_id, ready, release, output):
 
 async def test_postgres_worker_crash_lease_reclaim_and_duplicate_prevention():
     url = os.environ.get("DATABASE_URL", "")
+    if not url and not os.environ.get("CI"):
+        pytest.skip("needs a disposable PostgreSQL; set DATABASE_URL to run it")
     assert url.startswith("postgresql+asyncpg://"), (
         "DATABASE_URL must target a disposable PostgreSQL database migrated to head"
     )

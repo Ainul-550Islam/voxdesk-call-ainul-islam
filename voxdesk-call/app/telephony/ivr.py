@@ -12,6 +12,7 @@ you own.
 """
 
 from __future__ import annotations
+from app.core.timefmt import portable_strftime
 
 from typing import Any
 
@@ -123,7 +124,7 @@ def interpolate(text: str, tenant) -> str:
         "agent": tenant.agent_name,
         "escalation_number": tenant.escalation_number or "",
         "hours_line": (
-            f"We're open {tenant.business_open:%-I:%M %p} " f"to {tenant.business_close:%-I:%M %p}."
+            f"We're open {portable_strftime(tenant.business_open, '%-I:%M %p')} " f"to {portable_strftime(tenant.business_close, '%-I:%M %p')}."
         ),
     }
     for key, value in values.items():

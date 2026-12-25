@@ -1,6 +1,7 @@
 """Two assignments cannot both win the same item or the same capacity-1 agent."""
 
 from __future__ import annotations
+import tempfile
 
 import asyncio
 import uuid
@@ -71,7 +72,7 @@ async def test_capacity_one_rejects_a_second_item(db, tenant_a, agent_a):
 
 @pytest.mark.asyncio
 async def test_concurrent_sessions_award_one_owner():
-    path = Path("/tmp/acd-race.sqlite")
+    path = Path(tempfile.gettempdir(), "acd-race.sqlite")
     if path.exists():
         path.unlink()
     engine = create_async_engine(f"sqlite+aiosqlite:///{path}")

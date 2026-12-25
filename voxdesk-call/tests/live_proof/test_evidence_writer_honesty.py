@@ -193,8 +193,8 @@ def test_evidence_lands_in_a_date_partitioned_directory(tmp_path):
         clock=datetime(2026, 10, 24, 23, 59, tzinfo=timezone.utc),
     )
 
-    assert bundle.json_path.endswith("2026-10-24/run-4.json")
-    assert bundle.csv_path.endswith("2026-10-24/run-4.csv")
+    assert bundle.json_path.replace("\\", "/").endswith("2026-10-24/run-4.json")
+    assert bundle.csv_path.replace("\\", "/").endswith("2026-10-24/run-4.csv")
 
 
 def test_percentile_is_interpolated_and_none_for_no_data():

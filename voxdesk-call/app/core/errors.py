@@ -28,6 +28,7 @@ import uuid
 from typing import Any
 
 import structlog
+from asyncpg import exceptions as pg_errors
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -253,6 +254,17 @@ async def _validation_handler(request: Request, exc: RequestValidationError) -> 
     )
 
 
+#: Raised by asyncpg while *connecting*, before SQLAlchemy has a statement to
+#: wrap them in: wrong password, missing database, server starting or full.
+_DATABASE_UNAVAILABLE_ERRORS = (
+    pg_errors.InvalidAuthorizationSpecificationError,
+    pg_errors.InvalidCatalogNameError,
+    pg_errors.CannotConnectNowError,
+    pg_errors.TooManyConnectionsError,
+    pg_errors.PostgresConnectionError,
+)
+
+
 async def _dependency_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
     """Turn infrastructure outages into a retryable structured response."""
     rid = request_id_from(request)
@@ -326,6 +338,7 @@ _TRANSLATABLE_ERRORS = (
     RequestValidationError,
     OSError,
     SQLAlchemyError,
+    *_DATABASE_UNAVAILABLE_ERRORS,
     ValueError,
     TypeError,
     OverflowError,
@@ -354,7 +367,7 @@ async def _translate_exception(request: Request, exc: Exception) -> Response:
         return await _http_exception_handler(request, exc)
     if isinstance(exc, RequestValidationError):
         return await _validation_handler(request, exc)
-    if isinstance(exc, (OSError, SQLAlchemyError)):
+    if isinstance(exc, (OSError, SQLAlchemyError, *_DATABASE_UNAVAILABLE_ERRORS)):
         return await _dependency_unavailable_handler(request, exc)
     if isinstance(exc, (ValueError, TypeError, OverflowError, ArithmeticError)):
         return await _invalid_request_value_handler(request, exc)
@@ -449,6 +462,8 @@ def install_error_handling(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation_handler)
     app.add_exception_handler(OSError, _dependency_unavailable_handler)
     app.add_exception_handler(SQLAlchemyError, _dependency_unavailable_handler)
+    for database_error in _DATABASE_UNAVAILABLE_ERRORS:
+        app.add_exception_handler(database_error, _dependency_unavailable_handler)
     from app.integrations.crm.errors import CrmConfigurationError, CrmValidationError
     from app.integrations_v2.core.errors import IntegrationV2Error
     from app.tenancy.isolation import HierarchyError

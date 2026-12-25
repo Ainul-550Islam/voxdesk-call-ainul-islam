@@ -9,6 +9,7 @@ rekey job reports what it touched.
 """
 
 from __future__ import annotations
+import os
 
 
 import pytest
@@ -25,6 +26,7 @@ def test_local_dev_refuses_production_construction(tmp_path):
     assert "production" in str(excinfo.value)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="NTFS has no POSIX mode bits")
 def test_master_key_file_is_created_with_owner_only_permissions(tmp_path):
     path = tmp_path / "master.key"
     LocalDevKms(path, environment="development")

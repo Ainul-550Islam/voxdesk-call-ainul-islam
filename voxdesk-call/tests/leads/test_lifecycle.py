@@ -281,5 +281,5 @@ def test_only_the_lifecycle_mirrors_status_onto_the_model():
     hits = []
     for path in sorted(APP_ROOT.rglob("*.py")):
         if mirror.search(path.read_text(encoding="utf-8")):
-            hits.append(str(path.relative_to(APP_ROOT.parent)))
+            hits.append(path.relative_to(APP_ROOT.parent).as_posix())
     assert hits == ["app/leads/lifecycle.py"]

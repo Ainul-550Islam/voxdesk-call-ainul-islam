@@ -39,6 +39,9 @@ def test_unrelated_database_and_symlink_are_not_opened(tmp_path):
     with sqlite3.connect(path) as conn:
         assert conn.execute('SELECT value FROM important_data').fetchone()[0] == 'keep'
     alias = tmp_path / 'alias.sqlite'
-    alias.symlink_to(path)
+    try:
+        alias.symlink_to(path)
+    except OSError:
+        pytest.skip('symlinks need admin or Developer Mode')
     with pytest.raises(MatrixStateError, match='symlink'):
         MatrixStore(alias)

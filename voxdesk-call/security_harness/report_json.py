@@ -85,7 +85,7 @@ def write(
     written_at = generated_at or stamp()
     body = serialise(report, generated_at=written_at)
     path = _free_path(target_dir, written_at)
-    path.write_text(body, encoding="utf-8")
+    path.write_bytes(body.encode("utf-8"))
     digest = sha256(body)
 
     entry = {

@@ -389,7 +389,7 @@ def test_sip_compose_config_is_valid_when_docker_is_installed() -> None:
     import subprocess
     from pathlib import Path
 
-    docker = shutil.which("docker")
+    docker = shutil.which("docker.exe" if __import__("os").name == "nt" else "docker")
     if docker is None:
         pytest.skip("Docker Compose is not installed; SIP stack validation is opt-in")
     compose = Path(__file__).resolve().parents[2] / "docker-compose.sip.yml"

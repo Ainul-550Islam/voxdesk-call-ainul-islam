@@ -16,9 +16,9 @@ metrics in [`docs/STATS.json`](../STATS.json), and the verified feature rows in
 
 Source, route, collection and JUnit counts may be historical; see the original `generated_date` and partial-refresh note in `docs/STATS.json`.
 
-- **Source files**: `2049` (`455,630` physical lines)
+- **Source files**: `2050` (`455,663` physical lines)
 - **Registered FastAPI routes**: `1665` registered routes
-- **Collected pytest nodes**: `8590` collected tests (`1,413` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
+- **Collected pytest nodes**: `8596` collected tests (`1,413` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
   JUnit totals are from existing artifacts and may be historical; statistics regeneration does not rerun those tests.
 - **Alembic migration head**: `0096_lead_phone_e164`
 - **Recorded matrix statuses**: `0` `LIVE`, `39` `LIVE (offline)`, `0` `LIVE_PROVEN`, `1` `API_ONLY`, `1` `NOT_CONFIGURED`, `1` `PLANNED` / `43` total. Matrix counts describe the recorded snapshot, not live-provider proof.

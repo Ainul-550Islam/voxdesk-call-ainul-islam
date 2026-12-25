@@ -25,6 +25,7 @@ silence is already a problem, so the tool returns a safe fallback rather than
 waiting for a provider that has stopped answering.
 """
 from __future__ import annotations
+from app.core.timefmt import portable_strftime
 
 import asyncio
 from datetime import date, datetime, timedelta
@@ -150,7 +151,7 @@ class SchedulingTools:
         except NonexistentTimeError as exc:
             question = (
                 f"The clocks go forward that morning — we jump from "
-                f"{exc.gap_start:%-I:%M %p} straight to {exc.gap_end:%-I:%M %p}. "
+                f"{portable_strftime(exc.gap_start, '%-I:%M %p')} straight to {portable_strftime(exc.gap_end, '%-I:%M %p')}. "
                 f"Shall I look at another time?"
             )
             return None, None, parsed.part_of_day, BookingResult(

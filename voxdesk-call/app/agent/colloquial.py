@@ -244,7 +244,7 @@ def rewrite(
     add_opener: bool = False,
     opener_probability: float = 0.25,
     rng: random.Random | None = None,
-    clock: Callable[[], float] = time.monotonic,
+    clock: Callable[[], float] = time.perf_counter,
 ) -> RewriteResult:
     """Rewrite one utterance into colloquial speech inside ``budget_ms``.
 
@@ -256,7 +256,8 @@ def rewrite(
         return RewriteResult(text=text, original=text, latency_ms=0.0)
 
     def _expired() -> bool:
-        return (clock() - started) * 1000.0 > budget_ms
+        # A zero budget is spent already, even if the clock has not ticked yet.
+        return budget_ms <= 0 or (clock() - started) * 1000.0 > budget_ms
 
     staged = text
     dropped: list[str] = []
@@ -317,7 +318,7 @@ class ColloquialRewriter(FrameProcessor):
         add_opener: bool = False,
         opener_probability: float = 0.25,
         rng: random.Random | None = None,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         super().__init__()
         self.enabled = enabled

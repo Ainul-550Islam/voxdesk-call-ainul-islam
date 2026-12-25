@@ -166,6 +166,8 @@ def _jitter(values: list[float]) -> float | None:
 def _proc_stats(pattern: str) -> dict[str, Any] | None:
     """CPU jiffies and RSS for the first process whose cmdline matches."""
     matches: list[Path] = []
+    if not Path("/proc").is_dir():
+        return None
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit():
             continue
@@ -297,8 +299,12 @@ def service_stats(service: str) -> dict[str, Any]:
         "source": "none",
         "pattern": pattern,
         "reason": (
-            "no local process matched the service name and no container was named; "
-            "set VOXDESK_LOADTEST_<SERVICE>_CONTAINER or run the service on this host"
+            (
+                "no local process matched the service name and no container was named; "
+                if Path("/proc").is_dir()
+                else "this host has no /proc to read process stats from and no container was named; "
+            )
+            + "set VOXDESK_LOADTEST_<SERVICE>_CONTAINER or run the service on this host"
         ),
     }
 

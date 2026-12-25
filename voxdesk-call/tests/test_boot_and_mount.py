@@ -128,6 +128,7 @@ def test_the_application_imports_in_a_clean_interpreter():
     )
     child_env = {name: os.environ[name] for name in _INHERITED_ENV_ALLOWLIST if name in os.environ}
     child_env["PYTHONPATH"] = str(ROOT)
+    child_env.update({k: os.environ[k] for k in ("APPDATA", "LOCALAPPDATA", "USERPROFILE") if k in os.environ})
     started = time.monotonic()
     completed = subprocess.run(
         [sys.executable, "-c", probe],

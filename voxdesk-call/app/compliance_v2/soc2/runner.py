@@ -265,7 +265,7 @@ def persist_evidence(
     stamp = run.finished_at.replace(":", "").replace("-", "")
     document_path = directory / f"evidence-{stamp}-{run.run_id[:8]}.json"
     body = json.dumps(run.document, indent=2, sort_keys=True, default=str)
-    document_path.write_text(body, encoding="utf-8")
+    document_path.write_bytes(body.encode("utf-8"))
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
 
     index_path = directory / "index.json"

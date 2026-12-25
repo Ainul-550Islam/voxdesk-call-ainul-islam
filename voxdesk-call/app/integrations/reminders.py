@@ -27,6 +27,7 @@ best achievable under Twilio's at-least-once contract; it is a bounded,
 documented window, not an unbounded retry.
 """
 from __future__ import annotations
+from app.core.timefmt import portable_strftime
 
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -48,7 +49,7 @@ def reminder_text(business: str, when: datetime, customer_name: str = "") -> str
     who = f"Hi {customer_name}, " if customer_name else "Hi, "
     return (
         f"{who}this is a reminder of your appointment with {business} on "
-        f"{when:%A %B %-d} at {when:%-I:%M %p}. "
+        f"{portable_strftime(when, '%A %B %-d')} at {portable_strftime(when, '%-I:%M %p')}. "
         f"Reply C to confirm or R to reschedule."
     )
 
@@ -57,7 +58,7 @@ def reminder_call_script(business: str, when: datetime, customer_name: str = "")
     who = customer_name or "there"
     return (
         f"Hi {who}, this is a quick reminder from {business}. "
-        f"You have an appointment on {when:%A} at {when:%-I:%M %p}. "
+        f"You have an appointment on {when:%A} at {portable_strftime(when, '%-I:%M %p')}. "
         f"Are you still able to make it?"
     )
 

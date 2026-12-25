@@ -110,7 +110,9 @@ async def test_error_rate_sampling(db, tenant_a):
     for status in (CallStatus.COMPLETED, CallStatus.COMPLETED, CallStatus.FAILED):
         await make_call(db, tenant_a, status=status, started_at=_now())
     value = await evaluator.sample_metric(
-        db, tenant_id=tenant_a.id, metric="error_rate", window_minutes=60
+        db, tenant_id=tenant_a.id, metric="error_rate", window_minutes=60,
+        # The window is [start, now): pass a later "now" so a coarse clock cannot drop a call.
+        now=_now() + timedelta(seconds=1),
     )
     assert value is not None
     assert round(value, 2) == pytest.approx(33.33, abs=0.5)

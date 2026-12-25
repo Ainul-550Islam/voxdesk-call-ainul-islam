@@ -4,6 +4,7 @@ This is the guardrail that stops hallucination: the LLM cannot state availabilit
 or confirm a booking by itself -- it must call these functions, which hit real data.
 """
 from __future__ import annotations
+from app.core.timefmt import portable_strftime
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -384,7 +385,7 @@ class FunctionHandlers:
             cursor = end
 
         # Offer at most 3 -- reading 12 options aloud kills the call.
-        spoken = [s.strftime("%-I:%M %p").lower() for s in slots[:3]]
+        spoken = [portable_strftime(s, "%-I:%M %p").lower() for s in slots[:3]]
         return {
             "ok": True,
             "date": date,
@@ -442,14 +443,14 @@ class FunctionHandlers:
         if self.tenant.notify_sms_number:
             await send_sms(
                 self.tenant.notify_sms_number,
-                f"New booking: {customer_name} on {start:%a %b %d %-I:%M %p} "
+                f"New booking: {customer_name} on {portable_strftime(start, '%a %b %d %-I:%M %p')} "
                 f"({customer_phone}). Reason: {reason or 'n/a'}",
             )
 
         log.info("appointment.booked", tenant=self.tenant.name, at=start.isoformat())
         return {
             "ok": True,
-            "message": f"Booked for {start.strftime('%A %B %-d at %-I:%M %p')}.",
+            "message": f"Booked for {portable_strftime(start, '%A %B %-d at %-I:%M %p')}.",
         }
 
     # -- message -----------------------------------------------------------
@@ -531,8 +532,8 @@ class FunctionHandlers:
             return {
                 "ok": True,
                 "answer": (
-                    f"We're open {self.tenant.business_open:%-I:%M %p} to "
-                    f"{self.tenant.business_close:%-I:%M %p}."
+                    f"We're open {portable_strftime(self.tenant.business_open, '%-I:%M %p')} to "
+                    f"{portable_strftime(self.tenant.business_close, '%-I:%M %p')}."
                 ),
             }
 

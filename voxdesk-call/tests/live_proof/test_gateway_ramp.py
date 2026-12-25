@@ -8,6 +8,7 @@ harness against it, which is what ``loadtest/README_RUN.md`` documents.
 """
 
 from __future__ import annotations
+import os
 
 import asyncio
 import base64
@@ -294,6 +295,7 @@ def test_service_stats_never_invents_a_number_for_an_unknown_service():
     assert stats["reason"]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="needs Linux /proc")
 def test_service_stats_reads_a_real_process():
     stats = service_stats("pytest")
 
