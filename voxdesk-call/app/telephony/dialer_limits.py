@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -11,8 +12,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.billing.cost import cost_line
 from app.db.enterprise_models import BatchCall, CallPolicy
-from app.db.models import Call, CallStatus, Campaign
+from app.db.models import Call, CallStatus, Campaign, UsageEvent, UsageMetric
 from app.db.telephony_models import TelephonyCallSession, TelephonyUsageLedger
 from app.telephony.concurrency_policy import CpsGate, load_limit
 
@@ -303,6 +305,67 @@ async def _agent_call_count(
 _PROVIDER_CPS = CpsGate()
 
 
+async def _spent_cents_today(
+    db: AsyncSession, tenant_id: uuid.UUID, now_naive: datetime
+) -> float | None:
+    """Voice spend since 00:00 UTC in cents, or ``None`` when no price is configured.
+
+    A call can be recorded as a billing ``UsageEvent``, in the session ledger, or
+    both, so the two are merged per call. Each call rounds up to a whole minute.
+    Only finished calls are counted.
+    """
+    day_start = now_naive.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    seconds: dict[Any, int] = {}
+    by_sid: dict[str, Any] = {}
+    events = await db.execute(
+        select(
+            UsageEvent.id,
+            UsageEvent.source_entity_id,
+            UsageEvent.source_reference,
+            UsageEvent.quantity,
+            UsageEvent.unit,
+        ).where(
+            UsageEvent.tenant_id == tenant_id,
+            UsageEvent.metric == UsageMetric.VOICE_MINUTE,
+            UsageEvent.created_at >= day_start.replace(tzinfo=timezone.utc),
+        )
+    )
+    for event_id, call_id, sid, quantity, unit in events.all():
+        key = call_id or event_id
+        factor = 60 if (unit or "").lower().startswith("minute") else 1
+        seconds[key] = seconds.get(key, 0) + int(quantity) * factor
+        if sid:
+            by_sid[sid] = key
+
+    ledger = await db.execute(
+        select(
+            TelephonyCallSession.id,
+            TelephonyCallSession.legacy_call_id,
+            TelephonyCallSession.provider_call_id,
+            TelephonyUsageLedger.billable_seconds,
+        )
+        .join(TelephonyCallSession, TelephonyCallSession.id == TelephonyUsageLedger.call_session_id)
+        .where(
+            TelephonyUsageLedger.tenant_id == tenant_id,
+            TelephonyUsageLedger.is_simulation.is_(False),
+            TelephonyUsageLedger.recorded_at >= day_start,
+        )
+    )
+    for session_id, call_id, sid, billable in ledger.all():
+        if call_id in seconds:
+            key = call_id
+        elif session_id in seconds:
+            key = session_id
+        else:
+            key = by_sid.get(sid, call_id or session_id)
+        seconds[key] = max(seconds.get(key, 0), int(billable or 0))
+
+    minutes = sum(math.ceil(value / 60) for value in seconds.values() if value > 0)
+    cost = cost_line("voice_minute", minutes).cost_usd
+    return None if cost is None else cost * 100.0
+
+
 async def check_concurrency_and_rate(
     db: AsyncSession,
     tenant_id: uuid.UUID,
@@ -426,22 +489,18 @@ async def check_concurrency_and_rate(
             )
 
     if budget_cents is not None:
-        day_start = now_naive.replace(hour=0, minute=0, second=0, microsecond=0)
-        spent = int(
-            (
-                await db.scalar(
-                    select(func.coalesce(func.sum(TelephonyUsageLedger.BillableUnits), 0)).where(
-                        TelephonyUsageLedger.tenant_id == tenant_id,
-                        TelephonyUsageLedger.created_at >= day_start,
-                    )
-                )
-            )
-            or 0
-        ) if hasattr(TelephonyUsageLedger, "BillableUnits") else 0
-        if spent > int(budget_cents):
+        spent = await _spent_cents_today(db, tenant_id, now_naive)
+        # An unknown price is not a price of zero: a cap that cannot be measured blocks.
+        if spent is None:
+            reason = "budget_price_unknown (set voice_minute in COST_UNIT_PRICES_JSON)"
+        elif spent >= int(budget_cents):
+            reason = f"budget_cents_per_day_exceeded ({spent:g}/{budget_cents})"
+        else:
+            reason = None
+        if reason:
             return ConcurrencyVerdict(
                 allowed=False,
-                reason=f"budget_cents_per_day_exceeded ({spent}/{budget_cents})",
+                reason=reason,
                 active_calls=active_calls,
                 max_concurrent_calls=max_concurrent,
                 calls_last_minute=calls_last_min,
