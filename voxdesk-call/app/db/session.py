@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.config import settings
+from app.db import pg_timestamps
 
 _engine_lock = threading.Lock()
 _loop_engines: dict[int, tuple[asyncio.AbstractEventLoop, AsyncEngine]] = {}
@@ -40,13 +41,14 @@ def _build_engine() -> AsyncEngine:
             settings.database_url,
             echo=False,
         )
-    return create_async_engine(
+    engine = create_async_engine(
         settings.database_url,
         pool_pre_ping=True,     # drop dead connections instead of erroring mid-call
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         echo=False,
     )
+    return pg_timestamps.register(engine)
 
 
 def _dispose_stale(engine: AsyncEngine) -> None:
