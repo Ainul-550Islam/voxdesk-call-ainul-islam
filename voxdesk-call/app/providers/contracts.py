@@ -66,11 +66,19 @@ CAPABILITIES: dict[str, dict[str, bool]] = {
         "supports_streaming": True,
         "supports_interruptions": True,
     },
+    # Customer-hosted model over WebSocket (PART-1 / P0). It streams text
+    # frames and can ask us to run tools, so both are declared; barge-in is
+    # ours (the pipeline stops TTS), not the provider's.
+    "custom_ws": {
+        "supports_tool_calling": True,
+        "supports_streaming": True,
+        "supports_interruptions": True,
+    },
 }
 
 #: Providers this system can actually construct a service for (mirrors
 #: ``llm_factory.SUPPORTED_PROVIDERS`` for the LLM family).
-LLM_PROVIDERS = frozenset({"openai", "anthropic", "google"})
+LLM_PROVIDERS = frozenset({"openai", "anthropic", "google", "custom_ws"})
 
 VOICE_PROVIDERS = frozenset({"deepgram", "elevenlabs"})
 

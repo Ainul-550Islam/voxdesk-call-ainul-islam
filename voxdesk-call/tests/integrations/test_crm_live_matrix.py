@@ -13,6 +13,15 @@ from app.integrations.crm.registry import PROVIDERS, build
 
 def test_crm_provider_capability_matrix_complete():
     expected = {
+        CrmProviderType.ACTIVE_CAMPAIGN: {
+            Capability.UPSERT_CONTACT,
+            Capability.CREATE_CONTACT,
+            Capability.UPDATE_CONTACT,
+            Capability.GET_CONTACT,
+            Capability.CREATE_NOTE,
+            Capability.ADD_TAG,
+            Capability.HEALTH_CHECK,
+        },
         CrmProviderType.GOHIGHLEVEL: {
             Capability.UPSERT_CONTACT,
             Capability.CREATE_CONTACT,

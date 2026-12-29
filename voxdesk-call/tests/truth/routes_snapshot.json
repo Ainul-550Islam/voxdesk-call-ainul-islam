@@ -1,6 +1,6 @@
 {
   "dashboard_build_present": false,
-  "route_count": 1665,
+  "route_count": 1699,
   "routes": [
     {
       "methods": [
@@ -3207,6 +3207,20 @@
     },
     {
       "methods": [
+        "POST"
+      ],
+      "name": "run_audio_simulation_endpoint",
+      "path": "/api/v1/testing/audio-simulations/run"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "run_asr_transcription_check_endpoint",
+      "path": "/api/v1/testing/audio-simulations/transcription-check"
+    },
+    {
+      "methods": [
         "GET",
         "HEAD"
       ],
@@ -3261,6 +3275,64 @@
       ],
       "name": "serve_widget_embed_script",
       "path": "/widget/embed.js"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "create_call_link_endpoint",
+      "path": "/api/call-links"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "list_call_links_endpoint",
+      "path": "/api/call-links"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "get_whatsapp_calling",
+      "path": "/api/whatsapp-calling"
+    },
+    {
+      "methods": [
+        "PUT"
+      ],
+      "name": "save_whatsapp_sender",
+      "path": "/api/whatsapp-calling/sender"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "set_voice_application",
+      "path": "/api/whatsapp-calling/voice-application"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "run_setup_check",
+      "path": "/api/whatsapp-calling/setup-check"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "send_call_button",
+      "path": "/api/whatsapp-calling/call-button"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "send_call_permission",
+      "path": "/api/whatsapp-calling/call-permission"
     },
     {
       "methods": [
@@ -3328,20 +3400,6 @@
       ],
       "name": "build_chart",
       "path": "/api/v1/conductor/build-chart"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "investigate_filter_preview",
-      "path": "/api/v1/conductor/investigate-filter"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "analytics_chart_preview",
-      "path": "/api/v1/conductor/analytics/preview"
     },
     {
       "methods": [
@@ -4941,6 +4999,82 @@
       ],
       "name": "list_runs",
       "path": "/api/batch-tests/runs"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "list_promises",
+      "path": "/api/trust/promises"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "run_breach_scan",
+      "path": "/api/trust/promises/breach-scan"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "list_receipts",
+      "path": "/api/trust/receipts"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "list_disputes",
+      "path": "/api/trust/disputes"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "preview_claim_check",
+      "path": "/api/trust/claim-checks/preview"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "list_claim_checks",
+      "path": "/api/trust/claim-checks"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "publish_check",
+      "path": "/api/trust/publish-check"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "list_payments",
+      "path": "/api/trust/payments"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "bkash_callback_get",
+      "path": "/api/webhooks/bkash"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "bkash_callback_post",
+      "path": "/api/webhooks/bkash"
     },
     {
       "methods": [
@@ -8580,13 +8714,6 @@
       "methods": [
         "POST"
       ],
-      "name": "preview_named_draft_merge",
-      "path": "/api/agents/{agent_id}/drafts/merge-preview"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
       "name": "create_tool",
       "path": "/api/agents/{agent_id}/tools"
     },
@@ -9152,6 +9279,14 @@
         "GET",
         "HEAD"
       ],
+      "name": "get_audio_simulation_endpoint",
+      "path": "/api/v1/testing/audio-simulations/{run_id}"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
       "name": "get_call_test_run",
       "path": "/api/v1/testing/calls/runs/{run_id}"
     },
@@ -9184,6 +9319,58 @@
       ],
       "name": "end_web_call_endpoint",
       "path": "/api/web-calls/{call_id}/end"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "get_call_link_endpoint",
+      "path": "/api/call-links/{link_id}"
+    },
+    {
+      "methods": [
+        "PATCH"
+      ],
+      "name": "update_call_link_endpoint",
+      "path": "/api/call-links/{link_id}"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "rotate_call_link_endpoint",
+      "path": "/api/call-links/{link_id}/rotate"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "disable_call_link_endpoint",
+      "path": "/api/call-links/{link_id}/disable"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "call_link_qr_endpoint",
+      "path": "/api/call-links/{link_id}/qr.png"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "public_call_link_config_endpoint",
+      "path": "/api/public/call-links/{slug}"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "start_public_call_endpoint",
+      "path": "/api/public/call-links/{slug}/calls"
     },
     {
       "methods": [
@@ -11108,6 +11295,70 @@
       ],
       "name": "cancel_run",
       "path": "/api/batch-tests/runs/{run_id}/cancel"
+    },
+    {
+      "methods": [
+        "PATCH"
+      ],
+      "name": "update_promise",
+      "path": "/api/trust/promises/{promise_id}"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "extract_promises",
+      "path": "/api/trust/calls/{call_id}/promises/extract"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "draft_receipt",
+      "path": "/api/trust/calls/{call_id}/receipt"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "publish_receipt",
+      "path": "/api/trust/receipts/{receipt_id}/publish"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "revoke_receipt",
+      "path": "/api/trust/receipts/{receipt_id}/revoke"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "resolve_dispute",
+      "path": "/api/trust/disputes/{correction_id}/resolve"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "read_receipt",
+      "path": "/r/{token}"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "create_correction",
+      "path": "/r/{token}/corrections"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "confirm_receipt",
+      "path": "/r/{token}/confirm"
     },
     {
       "methods": [

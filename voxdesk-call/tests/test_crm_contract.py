@@ -45,6 +45,7 @@ _CONFIG = {
     CrmProviderType.HUBSPOT: {"base_url": "https://hubspot.test"},
     CrmProviderType.JOBBER: {"base_url": "https://jobber.test/graphql"},
     CrmProviderType.SALESFORCE: {"instance_url": "https://acme.my.salesforce.com"},
+    CrmProviderType.ACTIVE_CAMPAIGN: {"base_url": "https://acme.api-us1.com/api/3"},
     CrmProviderType.WEBHOOK: {"url": "https://hooks.test/in"},
 }
 _CREDENTIALS = {
@@ -52,6 +53,7 @@ _CREDENTIALS = {
     CrmProviderType.HUBSPOT: {"access_token": "pat-na1-secret-token-value"},
     CrmProviderType.JOBBER: {"access_token": "jobber-secret-token-value"},
     CrmProviderType.SALESFORCE: {"access_token": "sf-secret-token-value-123"},
+    CrmProviderType.ACTIVE_CAMPAIGN: {"api_token": "ac-secret-api-token-value-123"},
     CrmProviderType.WEBHOOK: {"signing_secret": "webhook-secret-value-0123456789"},
 }
 
@@ -408,6 +410,7 @@ async def test_a_successful_write_always_returns_an_external_id(
             }}
         },
         CrmProviderType.SALESFORCE: {"id": "003xx000004TmiQAAS", "success": True},
+        CrmProviderType.ACTIVE_CAMPAIGN: {"contact": {"id": "ac-1"}},
         CrmProviderType.WEBHOOK: {"id": "wh-1"},
     }
     FakeTransport((200, success_bodies[provider])).install(monkeypatch)

@@ -1,0 +1,1617 @@
+# VoxDesk P32 safety copy.  A regional entry may explicitly inherit a base
+# language; it never inherits English implicitly.  The loader validates every
+# required field after inheritance.
+schema_version: 1
+default_language: en-US
+languages:
+  en:
+    label: English
+    ai_disclosure: "You are speaking with an AI assistant."
+    disclosure_patterns:
+      - "ai assistant"
+      - "artificial intelligence"
+      - "virtual ai assistant"
+      - "automated assistant"
+      - "virtual assistant"
+      - "automated agent"
+      - "digital assistant"
+      - "ai agent"
+    opt_out_words: [stop, stopall, unsubscribe, cancel, end, quit, revoke, optout]
+    opt_in_words: [start, unstop, subscribe, optin]
+    help_words: [help, info]
+    human_request: ["i want a person", "speak to a human", "speak to an agent"]
+    complaint: [complaint, complain, "i want to complain"]
+    opt_out_confirmation: "You have been unsubscribed from {business}. Reply START to opt back in."
+    opt_out_failed: "We could not update your subscription. Reply STOP again or contact us for help."
+    opt_in_confirmation: "You are subscribed to {business} again."
+    help_reply: "{business}: reply with your question. Reply STOP to unsubscribe."
+    sample_sentence: "This is a test of the AI assistant."
+
+  en-US:
+    base: en
+    label: English (US)
+  en-GB:
+    base: en
+    label: English (UK)
+  en-AU:
+    base: en
+    label: English (Australia)
+
+  es:
+    label: Español
+    ai_disclosure: "Estás hablando con un asistente de IA."
+    disclosure_patterns: ["asistente de ia", "inteligencia artificial", "asistente virtual"]
+    opt_out_words: [stop, parar, cancel, cancelar, unsubscribe, desuscribirse, finalizar]
+    opt_in_words: [start, reanudar, suscribirse, optin]
+    help_words: [ayuda, help, info]
+    human_request: ["quiero hablar con una persona", "hablar con un humano", "hablar con un agente"]
+    complaint: [queja, reclamación, "quiero presentar una queja"]
+    opt_out_confirmation: "Te has dado de baja de {business}. Responde START para volver a suscribirte."
+    opt_out_failed: "No pudimos actualizar tu suscripción. Responde STOP de nuevo o contacta con nosotros para obtener ayuda."
+    opt_in_confirmation: "Has vuelto a suscribirte a {business}."
+    help_reply: "{business}: envía tu pregunta. Responde STOP para darte de baja."
+    sample_sentence: "Esta es una prueba del asistente de inteligencia artificial."
+  es-US:
+    base: es
+    label: Spanish (US)
+  es-MX:
+    base: es
+    label: Spanish (Mexico)
+
+  fr:
+    label: Français
+    ai_disclosure: "Vous parlez avec un assistant d’IA."
+    disclosure_patterns: ["assistant d ia", "intelligence artificielle", "assistant virtuel"]
+    opt_out_words: [stop, arret, arrêter, annuler, unsubscribe, désinscrire]
+    opt_in_words: [start, reprendre, s’abonner, optin]
+    help_words: [aide, help, info]
+    human_request: ["je veux parler à une personne", "parler à un humain", "parler à un agent"]
+    complaint: [plainte, réclamation, "je veux faire une réclamation"]
+    opt_out_confirmation: "Vous êtes désinscrit de {business}. Répondez START pour vous réinscrire."
+    opt_out_failed: "Nous n’avons pas pu mettre à jour votre abonnement. Répondez STOP à nouveau ou contactez-nous pour obtenir de l’aide."
+    opt_in_confirmation: "Vous êtes de nouveau inscrit à {business}."
+    help_reply: "{business} : envoyez votre question. Répondez STOP pour vous désinscrire."
+    sample_sentence: "Ceci est un test de l’assistant d’intelligence artificielle."
+  fr-FR:
+    base: fr
+    label: French
+
+  de:
+    label: Deutsch
+    ai_disclosure: "Sie sprechen mit einem KI-Assistenten."
+    disclosure_patterns: ["ki assistent", "künstliche intelligenz", "virtueller assistent"]
+    opt_out_words: [stop, stopp, abbrechen, unsubscribe, abbestellen, beenden]
+    opt_in_words: [start, fortsetzen, abonnieren, optin]
+    help_words: [hilfe, help, info]
+    human_request: ["ich möchte mit einer person sprechen", "mit einem menschen sprechen", "mit einem agent sprechen"]
+    complaint: [beschwerde, reklamation, "ich möchte eine beschwerde einreichen"]
+    opt_out_confirmation: "Sie wurden von {business} abgemeldet. Antworten Sie START, um sich wieder anzumelden."
+    opt_out_failed: "Wir konnten Ihr Abonnement nicht aktualisieren. Antworten Sie erneut mit STOP oder kontaktieren Sie uns für Hilfe."
+    opt_in_confirmation: "Sie sind wieder bei {business} angemeldet."
+    help_reply: "{business}: senden Sie Ihre Frage. Antworten Sie STOP, um sich abzumelden."
+    sample_sentence: "Dies ist ein Test des KI-Assistenten."
+  de-DE:
+    base: de
+    label: German
+
+  pt:
+    label: Português
+    ai_disclosure: "Você está falando com um assistente de IA."
+    disclosure_patterns: ["assistente de ia", "inteligência artificial", "assistente virtual"]
+    opt_out_words: [stop, parar, cancelar, unsubscribe, descancelar, encerrar]
+    opt_in_words: [start, recomeçar, assinar, optin]
+    help_words: [ajuda, help, info]
+    human_request: ["quero falar com uma pessoa", "falar com um humano", "falar com um atendente"]
+    complaint: [reclamação, queixa, "quero fazer uma reclamação"]
+    opt_out_confirmation: "Você foi descancelado de {business}. Responda START para reassinar."
+    opt_out_failed: "Não foi possível atualizar sua assinatura. Responda STOP novamente ou entre em contato para obter ajuda."
+    opt_in_confirmation: "Você reassinou {business}."
+    help_reply: "{business}: envie sua pergunta. Responda STOP para cancelar."
+    sample_sentence: "Este é um teste do assistente de inteligência artificial."
+  pt-BR:
+    base: pt
+    label: Portuguese (Brazil)
+
+  it:
+    label: Italiano
+    ai_disclosure: "Stai parlando con un assistente AI."
+    disclosure_patterns: ["assistente ai", "intelligenza artificiale", "assistente virtuale"]
+    opt_out_words: [stop, fermati, annulla, unsubscribe, disiscriviti, termina]
+    opt_in_words: [start, riparti, iscriviti, optin]
+    help_words: [aiuto, help, info]
+    human_request: ["voglio parlare con una persona", "parlare con un umano", "parlare con un agente"]
+    complaint: [reclamo, lamentela, "voglio fare un reclamo"]
+    opt_out_confirmation: "Sei stato disiscritto da {business}. Rispondi START per iscriverti di nuovo."
+    opt_out_failed: "Non siamo riusciti ad aggiornare il tuo abbonamento. Rispondi di nuovo STOP o contattaci per aiuto."
+    opt_in_confirmation: "Ti sei iscritto di nuovo a {business}."
+    help_reply: "{business}: invia la tua domanda. Rispondi STOP per disiscriverti."
+    sample_sentence: "Questo è un test dell’assistente di intelligenza artificiale."
+  it-IT:
+    base: it
+    label: Italian
+
+  nl:
+    label: Nederlands
+    ai_disclosure: "U spricht met een AI-assistent."
+    disclosure_patterns: ["ai assistent", "kunstmatige intelligentie", "virtuele assistent"]
+    opt_out_words: [stop, stoppen, annuleren, unsubscribe, afmelden, beeindigen]
+    opt_in_words: [start, hervatten, abonneren, optin]
+    help_words: [hulp, help, info]
+    human_request: ["ik wil met een persoon spreken", "met een mens spreken", "met een agent spreken"]
+    complaint: [klacht, bezwaar, "ik wil een klacht indienen"]
+    opt_out_confirmation: "U bent afgemeld voor {business}. Antwoord START om u weer aan te melden."
+    opt_out_failed: "We konden uw abonnement niet bijwerken. Antwoord opnieuw STOP of neem contact met ons op voor hulp."
+    opt_in_confirmation: "U bent opnieuw aangemeld voor {business}."
+    help_reply: "{business}: stel uw vraag. Antwoord STOP om u af te melden."
+    sample_sentence: "Dit is een test van de AI-assistent."
+  nl-NL:
+    base: nl
+    label: Dutch
+
+  hi:
+    label: हिन्दी
+    ai_disclosure: "आप एक एआई सहायक से बात कर रहे हैं।"
+    disclosure_patterns: ["एआई सहायक", "कृत्रिम बुद्धिमत्ता", "वर्चुअल सहायक"]
+    opt_out_words: [stop, रुकें, बंद, रद्द, unsubscribe, सदस्यता_समाप्त]
+    opt_in_words: [start, फिर_शुरू, सदस्यता_लें, optin]
+    help_words: [मदद, help, info]
+    human_request: ["मुझे किसी व्यक्ति से बात करनी है", "इंसान से बात करें", "एजेंट से बात करें"]
+    complaint: [शिकायत, शिकायत_करें, "मैं शिकायत करना चाहता हूँ"]
+    opt_out_confirmation: "आपने {business} की सदस्यता समाप्त कर दी है। फिर से सदस्यता लेने के लिए START लिखें।"
+    opt_out_failed: "हम आपकी सदस्यता अपडेट नहीं कर सके। फिर से STOP लिखें या मदद के लिए हमसे संपर्क करें।"
+    opt_in_confirmation: "आपने {business} की सदस्यता फिर से ले ली है।"
+    help_reply: "{business}: अपना प्रश्न भेजें। सदस्यता समाप्त करने के लिए STOP लिखें।"
+    sample_sentence: "यह एआई सहायक की एक परीक्षण बातचीत है।"
+  hi-IN:
+    base: hi
+    label: Hindi
+
+  ar:
+    label: العربية
+    ai_disclosure: "أنت تتحدث مع مساعد ذكاء اصطناعي."
+    disclosure_patterns: ["مساعد ذكاء اصطناعي", "الذكاء الاصطناعي", "المساعد الافتراضي"]
+    opt_out_words: [stop, توقف, إلغاء, unsubscribe, إلغاء_الاشتراك, إنهاء]
+    opt_in_words: [start, استئناف, اشترك, optin]
+    help_words: [مساعدة, help, info]
+    human_request: ["أريد التحدث مع شخص", "التحدث مع إنسان", "التحدث مع وكيل"]
+    complaint: [شكوى, تقديم_شكوى, "أريد تقديم شكوى"]
+    opt_out_confirmation: "تم إلغاء اشتراكك من {business}. أرسل START لإعادة الاشتراك."
+    opt_out_failed: "تعذر تحديث اشتراكك. أرسل STOP مرة أخرى أو اتصل بنا للحصول على مساعدة."
+    opt_in_confirmation: "تمت إعادة اشتراكك في {business}."
+    help_reply: "{business}: أرسل سؤالك. أرسل STOP لإلغاء الاشتراك."
+    sample_sentence: "هذا اختبار للمساعد بالذكاء الاصطناعي."
+  ar-AE:
+    base: ar
+    label: Arabic
+
+  bn:
+    label: বাংলা
+    ai_disclosure: "আপনি একটি এআই সহায়কের সঙ্গে কথা বলছেন।"
+    disclosure_patterns: ["এআই সহায়ক", "কৃত্রিম বুদ্ধিমত্তা", "ভার্চুয়াল সহায়ক"]
+    opt_out_words: [stop, স্টপ, বন্ধ, বাতিল, unsubscribe, আনসাবস্ক্রাইব, শেষ]
+    opt_in_words: [start, পুনরায়_শুরু, সাবস্ক্রাইব, optin]
+    help_words: [সাহায্য, help, info]
+    human_request: ["আমি একজন ব্যক্তির সঙ্গে কথা বলতে চাই", "মানুষের সঙ্গে কথা বলুন", "এজেন্টের সঙ্গে কথা বলুন"]
+    complaint: [অভিযোগ, অভিযোগ_করুন, "আমি অভিযোগ করতে চাই"]
+    opt_out_confirmation: "আপনি {business} থেকে আনসাবস্ক্রাইব করেছেন। আবার সাবস্ক্রাইব করতে START লিখুন।"
+    opt_out_failed: "আমরা আপনার সাবস্ক্রিপশন আপডেট করতে পারিনি। আবার STOP লিখুন বা সাহায্য পেতে আমাদের সঙ্গে যোগাযোগ করুন।"
+    opt_in_confirmation: "আপনি {business} আবার সাবস্ক্রাইব করেছেন।"
+    help_reply: "{business}: আপনার প্রশ্ন পাঠান। আনসাবস্ক্রাইব করতে STOP লিখুন।"
+    sample_sentence: "এটি এআই সহায়কের একটি পরীক্ষা।"
+  bn-BD:
+    base: bn
+    label: Bengali
+
+  af:
+    label: Afrikaans
+    ai_disclosure: "Jy praat met 'n KI-assistent."
+    disclosure_patterns: ["ki-assistent", "kunsmatige intelligensie", "virtuele assistent"]
+    opt_out_words: [stop, kanselleer, beeindig, afmeld]
+    opt_in_words: [start, hervat, inteken]
+    help_words: [hulp, help, info]
+    human_request: ["ek wil met 'n mens praat", "ek wil met 'n persoon praat", "praat met 'n agent"]
+    complaint: [klagte, "ek wil 'n klagte indien"]
+    opt_out_confirmation: "Jy is van {business} afgemeld. Tik START om weer in te teken."
+    opt_out_failed: "Ons kon jou intekening nie opdateer nie. Tik weer STOP of kontak ons vir hulp."
+    opt_in_confirmation: "Jy is weer by {business} ingeskryf."
+    help_reply: "{business}: stuur jou vraag. Tik STOP om af te meld."
+    sample_sentence: "Dit is 'n toets van die KI-assistent."
+
+  bg:
+    label: Български
+    ai_disclosure: "Вие говорите с асистент с изкуствен интелект."
+    disclosure_patterns: ["асистент с изкуствен интелект", "изкуствен интелект", "виртуален асистент"]
+    opt_out_words: [stop, спри, отмени, прекрати]
+    opt_in_words: [start, продължи, абонирай]
+    help_words: [помощ, help, info]
+    human_request: ["искам да говоря с човек", "да говоря с жив агент", "да говоря с оператор"]
+    complaint: [оплакване, жалба, "искам да подам оплакване"]
+    opt_out_confirmation: "Вие сте отписани от {business}. Изпратете START, за да се абонирате отново."
+    opt_out_failed: "Не успяхме да обновим абонамента ви. Изпратете STOP отново или се свържете с нас за помощ."
+    opt_in_confirmation: "Отново сте абонирани за {business}."
+    help_reply: "{business}: изпратете въпроса си. Изпратете STOP, за да се отпишете."
+    sample_sentence: "Това е тест на асистента с изкуствен интелект."
+
+  ca:
+    label: Català
+    ai_disclosure: "Estàs parlant amb un assistent d'IA."
+    disclosure_patterns: ["assistent d ia", "intel·ligència artificial", "assistent virtual"]
+    opt_out_words: [stop, atura, cancel·la, finalitza, baixa]
+    opt_in_words: [start, reprendre, subscriu]
+    help_words: [ajuda, help, info]
+    human_request: ["vull parlar amb una persona", "parlar amb un humà", "parlar amb un agent"]
+    complaint: [queixa, reclamació, "vull presentar una queixa"]
+    opt_out_confirmation: "T'has donat de baixa de {business}. Respon START per tornar a subscriure't."
+    opt_out_failed: "No hem pogut actualitzar la subscripció. Respon STOP de nou o contacta amb nosaltres per obtenir ajuda."
+    opt_in_confirmation: "T'has subscrit de nou a {business}."
+    help_reply: "{business}: envia la teva pregunta. Respon STOP per donar-te de baixa."
+    sample_sentence: "Aquesta és una prova de l'assistent d'intel·ligència artificial."
+
+  cs:
+    label: Čeština
+    ai_disclosure: "Mluvíte s asistentem umělé inteligence."
+    disclosure_patterns: ["asistent umělé inteligence", "asistentem umělé inteligence", "asistenta umělé inteligence", "umělá inteligence", "umělé inteligence", "virtuální asistent"]
+    opt_out_words: [stop, zastavit, zrušit, ukončit, odhlásit]
+    opt_in_words: [start, pokračovat, přihlásit]
+    help_words: [nápověda, help, info]
+    human_request: ["chci mluvit s člověkem", "mluvit s živým operátorem", "mluvit s agentem"]
+    complaint: [stížnost, reklamace, "chci podat stížnost"]
+    opt_out_confirmation: "Byli jste odhlášeni z {business}. Odpovězte START pro opětovné přihlášení."
+    opt_out_failed: "Nepodařilo se aktualizovat vaše předplatné. Odpovězte znovu STOP nebo nás kontaktujte pro pomoc."
+    opt_in_confirmation: "Jste znovu přihlášeni k {business}."
+    help_reply: "{business}: pošlete svůj dotaz. Odpovězte STOP pro odhlášení."
+    sample_sentence: "Toto je zkouška asistenta umělé inteligence."
+
+  da:
+    label: Dansk
+    ai_disclosure: "Du taler med en AI-assistent."
+    disclosure_patterns: ["ai-assistent", "kunstig intelligens", "virtuel assistent"]
+    opt_out_words: [stop, stoppe, afbryd, annuller, afmeld]
+    opt_in_words: [start, fortsæt, tilmeld]
+    help_words: [hjælp, help, info]
+    human_request: ["jeg vil tale med et menneske", "jeg vil tale med en person", "tale med en agent"]
+    complaint: [klage, reklamation, "jeg vil indgive en klage"]
+    opt_out_confirmation: "Du er afmeldt fra {business}. Svar START for at tilmelde dig igen."
+    opt_out_failed: "Vi kunne ikke opdatere dit abonnement. Svar STOP igen eller kontakt os for at få hjælp."
+    opt_in_confirmation: "Du er tilmeldt {business} igen."
+    help_reply: "{business}: send dit spørgsmål. Svar STOP for at afmelde."
+    sample_sentence: "Dette er en test af AI-assistenten."
+
+  el:
+    label: Ελληνικά
+    ai_disclosure: "Μιλάτε με έναν βοηθό τεχνητής νοημοσύνης."
+    disclosure_patterns: ["βοηθό τεχνητής νοημοσύνης", "βοηθού τεχνητής νοημοσύνης", "τεχνητή νοημοσύνη", "τεχνητής νοημοσύνης", "εικονικός βοηθός"]
+    opt_out_words: [stop, σταμάτα, ακύρωσε, τερμάτισε, αποεγγραφή]
+    opt_in_words: [start, συνέχισε, εγγραφή]
+    help_words: [βοήθεια, help, info]
+    human_request: ["θέλω να μιλήσω με άνθρωπο", "θέλω να μιλήσω με άτομο", "μιλήστε με έναν πράκτορα"]
+    complaint: [παράπονο, καταγγελία, "θέλω να κάνω παράπονο"]
+    opt_out_confirmation: "Έχετε διαγραφεί από το {business}. Απαντήστε START για να εγγραφείτε ξανά."
+    opt_out_failed: "Δεν μπορέσαμε να ενημερώσουμε τη συνδρομή σας. Απαντήστε ξανά STOP ή επικοινωνήστε μαζί μας για βοήθεια."
+    opt_in_confirmation: "Έχετε εγγραφεί ξανά στο {business}."
+    help_reply: "{business}: στείλτε την ερώτησή σας. Απαντήστε STOP για διαγραφή."
+    sample_sentence: "Αυτή είναι μια δοκιμή του βοηθού τεχνητής νοημοσύνης."
+
+  fi:
+    label: Suomi
+    ai_disclosure: "Puhut tekoälyavustajan kanssa."
+    disclosure_patterns: ["tekoälyavustajan", "tekoäly", "virtuaalinen avustaja"]
+    opt_out_words: [stop, lopeta, peruuta, keskeytä]
+    opt_in_words: [start, jatka, tilaa]
+    help_words: [apu, help, info]
+    human_request: ["haluan puhua ihmisen kanssa", "haluan puhua henkilön kanssa", "puhu asiakaspalvelijan kanssa"]
+    complaint: [valitus, reklamaatio, "haluan tehdä valituksen"]
+    opt_out_confirmation: "Olet peruuttanut tilauksen palvelusta {business}. Vastaa START tilataksesi uudelleen."
+    opt_out_failed: "Emme voineet päivittää tilaustasi. Vastaa uudelleen STOP tai ota yhteyttä saadaksesi apua."
+    opt_in_confirmation: "Olet tilannut palvelun {business} uudelleen."
+    help_reply: "{business}: lähetä kysymyksesi. Vastaa STOP peruuttaaksesi tilauksen."
+    sample_sentence: "Tämä on tekoälyavustajan testi."
+
+  id:
+    label: Bahasa Indonesia
+    ai_disclosure: "Anda berbicara dengan asisten AI."
+    disclosure_patterns: ["asisten ai", "kecerdasan buatan", "asisten virtual"]
+    opt_out_words: [stop, berhenti, batal, akhiri]
+    opt_in_words: [start, lanjutkan, langganan]
+    help_words: [bantuan, help, info]
+    human_request: ["saya ingin berbicara dengan manusia", "saya ingin berbicara dengan orang", "bicara dengan agen"]
+    complaint: [komplain, keluhan, "saya ingin mengajukan komplain"]
+    opt_out_confirmation: "Anda telah berhenti berlangganan {business}. Balas START untuk berlangganan kembali."
+    opt_out_failed: "Kami tidak dapat memperbarui langganan Anda. Balas STOP lagi atau hubungi kami untuk bantuan."
+    opt_in_confirmation: "Anda telah berlangganan {business} kembali."
+    help_reply: "{business}: kirim pertanyaan Anda. Balas STOP untuk berhenti berlangganan."
+    sample_sentence: "Ini adalah uji coba asisten AI."
+
+  pl:
+    label: Polski
+    ai_disclosure: "Rozmawiasz z asystentem sztucznej inteligencji."
+    disclosure_patterns: ["asystent sztucznej inteligencji", "asystentem sztucznej inteligencji", "asystenta sztucznej inteligencji", "sztuczna inteligencja", "sztucznej inteligencji", "wirtualny asystent"]
+    opt_out_words: [stop, zatrzymaj, anuluj, zakończ, wypisz]
+    opt_in_words: [start, kontynuuj, zapisz]
+    help_words: [pomoc, help, info]
+    human_request: ["chcę porozmawiać z człowiekiem", "chcę porozmawiać z osobą", "porozmawiaj z agentem"]
+    complaint: [skarga, reklamacja, "chcę złożyć skargę"]
+    opt_out_confirmation: "Zostałeś wypisany z {business}. Odpowiedz START, aby zapisać się ponownie."
+    opt_out_failed: "Nie udało się zaktualizować subskrypcji. Odpowiedz ponownie STOP lub skontaktuj się z nami po pomoc."
+    opt_in_confirmation: "Zostałeś zapisany do {business} ponownie."
+    help_reply: "{business}: wyślij pytanie. Odpowiedz STOP, aby się wypisać."
+    sample_sentence: "To jest test asystenta sztucznej inteligencji."
+
+  ro:
+    label: Română
+    ai_disclosure: "Vorbești cu un asistent de inteligență artificială."
+    disclosure_patterns: ["asistent de inteligență artificială", "inteligență artificială", "asistent virtual"]
+    opt_out_words: [stop, oprește, anulează, încheie, dezabonează]
+    opt_in_words: [start, continuă, abonează]
+    help_words: [ajutor, help, info]
+    human_request: ["vreau să vorbesc cu o persoană", "vreau să vorbesc cu un om", "vorbește cu un agent"]
+    complaint: [reclamație, plângere, "vreau să depun o reclamație"]
+    opt_out_confirmation: "Te-ai dezabonat de la {business}. Răspunde START pentru a te abona din nou."
+    opt_out_failed: "Nu am putut actualiza abonamentul. Răspunde din nou STOP sau contactează-ne pentru ajutor."
+    opt_in_confirmation: "Te-ai abonat din nou la {business}."
+    help_reply: "{business}: trimite întrebarea ta. Răspunde STOP pentru a te dezabona."
+    sample_sentence: "Acesta este un test al asistentului de inteligență artificială."
+
+  et:
+    label: Eesti
+    ai_disclosure: "Räägite tehisintellekti assistendiga."
+    disclosure_patterns: ["tehisintellekti assistendiga", "tehisintellekti assistendi", "tehisintellekt", "virtuaalne assistent"]
+    opt_out_words: [stop, peata, tühista, lõpeta, loobu]
+    opt_in_words: [start, jätka, telli]
+    help_words: [abi, help, info]
+    human_request: ["tahan rääkida inimesega", "tahan rääkida isikuga", "räägi agendiga"]
+    complaint: [kaebus, reklamatsioon, "tahan esitada kaebuse"]
+    opt_out_confirmation: "Olete {business} tellimusest loobunud. Vastake START, et uuesti tellida."
+    opt_out_failed: "Me ei saanud teie tellimust uuendada. Vastake uuesti STOP või võtke meiega ühendust abi saamiseks."
+    opt_in_confirmation: "Olete {business} uuesti tellinud."
+    help_reply: "{business}: saatke oma küsimus. Vastake STOP, et tellimusest loobuda."
+    sample_sentence: "See on tehisintellekti assistendi test."
+
+  fa:
+    label: فارسی
+    ai_disclosure: "شما با دستیار هوش مصنوعی صحبت می‌کنید."
+    disclosure_patterns: ["دستیار هوش مصنوعی", "هوش مصنوعی", "دستیار مجازی"]
+    opt_out_words: [stop, توقف, لغو, پایان]
+    opt_in_words: [start, ادامه, اشتراک]
+    help_words: [کمک, help, info]
+    human_request: ["می‌خواهم با یک انسان صحبت کنم", "می‌خواهم با یک شخص صحبت کنم", "با یک عامل صحبت کنید"]
+    complaint: [شکایت, اعتراض, "می‌خواهم شکایت کنم"]
+    opt_out_confirmation: "اشتراک شما از {business} لغو شد. برای اشتراک مجدد START ارسال کنید."
+    opt_out_failed: "نتوانستیم اشتراک شما را به‌روزرسانی کنیم. دوباره STOP ارسال کنید یا برای کمک با ما تماس بگیرید."
+    opt_in_confirmation: "اشتراک شما در {business} دوباره فعال شد."
+    help_reply: "{business}: سؤال خود را ارسال کنید. برای لغو اشتراک STOP ارسال کنید."
+    sample_sentence: "این آزمایشی از دستیار هوش مصنوعی است."
+
+  he:
+    label: עברית
+    ai_disclosure: "אתם מדברים עם עוזר בינה מלאכותית."
+    disclosure_patterns: ["עוזר בינה מלאכותית", "עוזר הבינה המלאכותית", "בינה מלאכותית", "בינה המלאכותית", "עוזר וירטואלי"]
+    opt_out_words: [stop, עצור, בטל, סיים]
+    opt_in_words: [start, המשך, מנוי]
+    help_words: [עזרה, help, info]
+    human_request: ["אני רוצה לדבר עם בן אדם", "אני רוצה לדבר עם אדם", "לדבר עם נציג"]
+    complaint: [תלונה, ערעור, "אני רוצה להגיש תלונה"]
+    opt_out_confirmation: "בוטל המנוי שלך מ-{business}. שלח START כדי להירשם שוב."
+    opt_out_failed: "לא הצלחנו לעדכן את המנוי. שלח שוב STOP או צור קשר לקבלת עזרה."
+    opt_in_confirmation: "נרשמת שוב ל-{business}."
+    help_reply: "{business}: שלח את שאלתך. שלח STOP כדי לבטל את המנוי."
+    sample_sentence: "זהו מבחן של עוזר הבינה המלאכותית."
+
+  ja:
+    label: 日本語
+    ai_disclosure: "あなたはAIアシスタントと話しています。"
+    disclosure_patterns: ["AIアシスタント", "人工知能", "仮想アシスタント"]
+    opt_out_words: [stop, 停止, キャンセル, 終了, 解約]
+    opt_in_words: [start, 再開, 購読]
+    help_words: [ヘルプ, help, info]
+    human_request: ["人間と話したいです", "担当者と話したいです", "エージェントと話したいです"]
+    complaint: [苦情, 不満, "苦情を提出したいです"]
+    opt_out_confirmation: "{business}の購読を解除しました。再購読するにはSTARTと返信してください。"
+    opt_out_failed: "購読を更新できませんでした。再度STOPと返信するか、ヘルプが必要な場合はお問い合わせください。"
+    opt_in_confirmation: "{business}の購読を再開しました。"
+    help_reply: "{business}: 質問を送信してください。購読を解除するにはSTOPと返信してください。"
+    sample_sentence: "これはAIアシスタントのテストです。"
+
+  ko:
+    label: 한국어
+    ai_disclosure: "당신은 AI 어시스턴트와 대화하고 있습니다."
+    disclosure_patterns: ["ai 어시스턴트", "인공지능", "가상 어시스턴트"]
+    opt_out_words: [stop, 중지, 취소, 종료, 구독해지]
+    opt_in_words: [start, 계속, 구독]
+    help_words: [도움, help, info]
+    human_request: ["사람과 통화하고 싶습니다", "담당자와 통화하고 싶습니다", "에이전트와 통화하세요"]
+    complaint: [불만, 항의, "불만을 제기하고 싶습니다"]
+    opt_out_confirmation: "{business} 구독을 해지했습니다. 다시 구독하려면 START를 답장하세요."
+    opt_out_failed: "구독을 업데이트할 수 없습니다. 다시 STOP을 답장하거나 도움받기 위해 문의하세요."
+    opt_in_confirmation: "{business}을 다시 구독했습니다."
+    help_reply: "{business}: 질문을 보내주세요. 구독을 해지하려면 STOP을 답장하세요."
+    sample_sentence: "이것은 AI 어시스턴트 테스트입니다."
+
+  ms:
+    label: Bahasa Melayu
+    ai_disclosure: "Anda sedang bercakap dengan pembantu AI."
+    disclosure_patterns: ["pembantu ai", "kecerdasan buatan", "pembantu virtual"]
+    opt_out_words: [stop, berhenti, batal, tamat]
+    opt_in_words: [start, sambung, langgan]
+    help_words: [bantuan, help, info]
+    human_request: ["saya mahu bercakap dengan manusia", "saya mahu bercakap dengan orang", "bercakap dengan ejen"]
+    complaint: [aduan, komplain, "saya mahu membuat aduan"]
+    opt_out_confirmation: "Anda telah berhenti melanggan {business}. Balas START untuk melanggan semula."
+    opt_out_failed: "Kami tidak dapat mengemas kini langganan anda. Balas STOP sekali lagi atau hubungi kami untuk bantuan."
+    opt_in_confirmation: "Anda telah melanggan {business} semula."
+    help_reply: "{business}: hantar soalan anda. Balas STOP untuk berhenti melanggan."
+    sample_sentence: "Ini adalah ujian pembantu AI."
+
+  ru:
+    label: Русский
+    ai_disclosure: "Вы разговариваете с помощником искусственного интеллекта."
+    disclosure_patterns: ["помощник искусственного интеллекта", "помощником искусственного интеллекта", "помощника искусственного интеллекта", "искусственный интеллект", "искусственного интеллекта", "виртуальный помощник"]
+    opt_out_words: [stop, остановить, отменить, завершить, отписаться]
+    opt_in_words: [start, продолжить, подписаться]
+    help_words: [помощь, help, info]
+    human_request: ["хочу поговорить с человеком", "хочу поговорить с живым оператором", "поговорить с агентом"]
+    complaint: [жалоба, претензия, "хочу подать жалобу"]
+    opt_out_confirmation: "Вы отписались от {business}. Ответьте START, чтобы подписаться снова."
+    opt_out_failed: "Не удалось обновить подписку. Ответьте STOP снова или свяжитесь с нами для получения помощи."
+    opt_in_confirmation: "Вы снова подписаны на {business}."
+    help_reply: "{business}: отправьте свой вопрос. Ответьте STOP, чтобы отписаться."
+    sample_sentence: "Это тест помощника искусственного интеллекта."
+
+  sv:
+    label: Svenska
+    ai_disclosure: "Du pratar med en AI-assistent."
+    disclosure_patterns: ["ai-assistent", "artificiell intelligens", "virtuell assistent"]
+    opt_out_words: [stop, stoppa, avbryt, avsluta]
+    opt_in_words: [start, fortsätt, prenumerera]
+    help_words: [hjälp, help, info]
+    human_request: ["jag vill prata med en människa", "jag vill prata med en person", "prata med en agent"]
+    complaint: [klagomål, reklamation, "jag vill lämna ett klagomål"]
+    opt_out_confirmation: "Du har avslutat prenumerationen på {business}. Svara START för att prenumerera igen."
+    opt_out_failed: "Vi kunde inte uppdatera din prenumeration. Svara STOP igen eller kontakta oss för hjälp."
+    opt_in_confirmation: "Du har prenumererat på {business} igen."
+    help_reply: "{business}: skicka din fråga. Svara STOP för att avsluta prenumerationen."
+    sample_sentence: "Detta är ett test av AI-assistenten."
+
+  tr:
+    label: Türkçe
+    ai_disclosure: "Yapay zeka asistanıyla konuşuyorsunuz."
+    disclosure_patterns: ["yapay zeka asistanı", "yapay zeka asistanıyla", "yapay zeka asistanının", "yapay zeka", "sanal asistan"]
+    opt_out_words: [stop, durdur, iptal, bitir]
+    opt_in_words: [start, devam, abone]
+    help_words: [yardım, help, info]
+    human_request: ["bir insanla konuşmak istiyorum", "bir kişiyle konuşmak istiyorum", "bir temsilciyle konuşun"]
+    complaint: [şikayet, itiraz, "şikayet etmek istiyorum"]
+    opt_out_confirmation: "{business} aboneliğinizi iptal ettik. Yeniden abone olmak için START yazın."
+    opt_out_failed: "Aboneliğinizi güncelleyemedik. Tekrar STOP yazın veya yardım için bizimle iletişime geçin."
+    opt_in_confirmation: "{business} aboneliğinizi yeniden başlattık."
+    help_reply: "{business}: sorunuzu gönderin. Aboneliği iptal etmek için STOP yazın."
+    sample_sentence: "Bu yapay zeka asistanının bir testidir."
+
+  uk:
+    label: Українська
+    ai_disclosure: "Ви розмовляєте з помічником штучного інтелекту."
+    disclosure_patterns: ["помічник штучного інтелекту", "помічником штучного інтелекту", "помічника штучного інтелекту", "штучний інтелект", "штучного інтелекту", "віртуальний помічник"]
+    opt_out_words: [stop, зупинити, скасувати, завершити, відписатися]
+    opt_in_words: [start, продовжити, підписатися]
+    help_words: [допомога, help, info]
+    human_request: ["хочу поговорити з людиною", "хочу поговорити з живим оператором", "поговорити з агентом"]
+    complaint: [скарга, претензія, "хочу подати скаргу"]
+    opt_out_confirmation: "Ви відписалися від {business}. Відповідь START, щоб підписатися знову."
+    opt_out_failed: "Не вдалося оновити підписку. Відповідь знову STOP або зв’яжіться з нами для отримання допомоги."
+    opt_in_confirmation: "Ви знову підписані на {business}."
+    help_reply: "{business}: надішліть запитання. Відповідь STOP, щоб відписатися."
+    sample_sentence: "Це тест помічника штучного інтелекту."
+
+  vi:
+    label: Tiếng Việt
+    ai_disclosure: "Bạn đang nói chuyện với trợ lý AI."
+    disclosure_patterns: ["trợ lý ai", "trí tuệ nhân tạo", "trợ lý ảo"]
+    opt_out_words: [stop, dừng, hủy, kết_thúc]
+    opt_in_words: [start, tiếp_tục, đăng_ký]
+    help_words: [giúp, help, info]
+    human_request: ["tôi muốn nói chuyện với người", "tôi muốn nói chuyện với con người", "nói chuyện với đại lý"]
+    complaint: [khiếu_nại, phàn_nàn, "tôi muốn khiếu nại"]
+    opt_out_confirmation: "Bạn đã hủy đăng ký {business}. Trả lời START để đăng ký lại."
+    opt_out_failed: "Chúng tôi không thể cập nhật đăng ký của bạn. Trả lời STOP lần nữa hoặc liên hệ chúng tôi để được trợ giúp."
+    opt_in_confirmation: "Bạn đã đăng ký {business} lại."
+    help_reply: "{business}: gửi câu hỏi của bạn. Trả lời STOP để hủy đăng ký."
+    sample_sentence: "Đây là bài kiểm tra trợ lý AI."
+
+  zh:
+    label: 中文
+    ai_disclosure: "您正在与人工智能助手对话。"
+    disclosure_patterns: ["人工智能助手", "人工智能", "虚拟助手"]
+    opt_out_words: [stop, 停止, 取消, 结束, 退订]
+    opt_in_words: [start, 继续, 订阅]
+    help_words: [帮助, help, info]
+    human_request: ["我想与真人通话", "我想与人工客服通话", "与座席通话"]
+    complaint: [投诉, 异议, "我想投诉"]
+    opt_out_confirmation: "您已退订 {business}。回复 START 可重新订阅。"
+    opt_out_failed: "我们无法更新您的订阅。请再次回复 STOP，或联系我们获取帮助。"
+    opt_in_confirmation: "您已重新订阅 {business}。"
+    help_reply: "{business}：请发送您的疑问。回复 STOP 可退订。"
+    sample_sentence: "这是人工智能助手的测试。"
+
+  az:
+    label: Azərbaycan
+    ai_disclosure: "Siz süni intellekt köməkçisi ilə danışırsınız."
+    disclosure_patterns: ["süni intellekt köməkçisi", "süni intellekt köməkçisi ilə", "süni intellekt", "sanal köməkçi"]
+    opt_out_words: [stop, dayandır, ləğv, bitir]
+    opt_in_words: [start, davam, abunə]
+    help_words: [kömək, help, info]
+    human_request: ["bir insanla danışmaq istəyirəm", "bir şəxslə danışmaq istəyirəm", "nümayəndə ilə danışın"]
+    complaint: [şikayət, etiraz, "şikayət etmək istəyirəm"]
+    opt_out_confirmation: "{business} abunəliyinizi ləğv etdik. Yenidən abunə olmaq üçün START yazın."
+    opt_out_failed: "Abunəliyinizi yeniləyə bilmədik. Yenidən STOP yazın və ya kömək üçün bizimlə əlaqə saxlayın."
+    opt_in_confirmation: "{business} abunəliyinizi yenidən başlattıq."
+    help_reply: "{business}: sualınızı göndərin. Abunəliyi ləğv etmək üçün STOP yazın."
+    sample_sentence: "Bu süni intellekt köməkçisinin testidir."
+
+  bs:
+    label: Bosanski
+    ai_disclosure: "Razgovarate s asistentom umjetne inteligencije."
+    disclosure_patterns: ["asistent umjetne inteligencije", "asistentom umjetne inteligencije", "asistenta umjetne inteligencije", "umjetna inteligencija", "umjetne inteligencije", "virtualni asistent"]
+    opt_out_words: [stop, zaustavi, otkaži, prekini, odjavi]
+    opt_in_words: [start, nastavi, pretplati]
+    help_words: [pomoć, help, info]
+    human_request: ["želim razgovarati s čovjekom", "želim razgovarati s osobom", "razgovaraj s agentom"]
+    complaint: [žalba, prigovor, "želim podnijeti žalbu"]
+    opt_out_confirmation: "Odjavljeni ste s {business}. Odgovorite START za ponovnu pretplatu."
+    opt_out_failed: "Nismo uspjeli ažurirati vašu pretplatu. Odgovorite ponovno STOP ili nas kontaktirajte za pomoć."
+    opt_in_confirmation: "Ponovno ste pretplaćeni na {business}."
+    help_reply: "{business}: pošaljite svoje pitanje. Odgovorite STOP za odjavu."
+    sample_sentence: "Ovo je test asistenta umjetne inteligencije."
+
+  hr:
+    label: Hrvatski
+    ai_disclosure: "Razgovarate s asistentom umjetne inteligencije."
+    disclosure_patterns: ["asistent umjetne inteligencije", "asistentom umjetne inteligencije", "asistenta umjetne inteligencije", "umjetna inteligencija", "umjetne inteligencije", "virtualni asistent"]
+    opt_out_words: [stop, zaustavi, otkaži, prekini, odjavi]
+    opt_in_words: [start, nastavi, pretplati]
+    help_words: [pomoć, help, info]
+    human_request: ["želim razgovarati s čovjekom", "želim razgovarati s osobom", "razgovaraj s agentom"]
+    complaint: [žalba, prigovor, "želim podnijeti žalbu"]
+    opt_out_confirmation: "Odjavljeni ste s {business}. Odgovorite START za ponovnu pretplatu."
+    opt_out_failed: "Nismo uspjeli ažurirati vašu pretplatu. Odgovorite ponovno STOP ili nas kontaktirajte za pomoć."
+    opt_in_confirmation: "Ponovno ste pretplaćeni na {business}."
+    help_reply: "{business}: pošaljite svoje pitanje. Odgovorite STOP za odjavu."
+    sample_sentence: "Ovo je test asistenta umjetne inteligencije."
+
+  hu:
+    label: Magyar
+    ai_disclosure: "Mesterséges intelligencia asszisztenssel beszél."
+    disclosure_patterns: ["mesterséges intelligencia asszisztens", "mesterséges intelligencia asszisztenssel", "mesterséges intelligencia", "virtuális asszisztens"]
+    opt_out_words: [stop, állítsd, megszüntet, befejezés]
+    opt_in_words: [start, folytatás, feliratkozás]
+    help_words: [segítség, help, info]
+    human_request: ["szeretnék emberrel beszélni", "szeretnék személlyel beszélni", "beszélj ügynökkel"]
+    complaint: [panasz, reklamáció, "szeretnék panaszt tenni"]
+    opt_out_confirmation: "Leiratkozott a {business} szolgáltatásról. Válaszoljon START-ra az újra feliratkozáshoz."
+    opt_out_failed: "Nem tudtuk frissíteni az előfizetését. Válaszoljon újra STOP-ra, vagy lépjen kapcsolatba velünk segítségért."
+    opt_in_confirmation: "Újra feliratkozott a {business} szolgáltatásra."
+    help_reply: "{business}: küldje el kérdését. Válaszoljon STOP-ra a leiratkozáshoz."
+    sample_sentence: "Ez egy mesterséges intelligencia asszisztens tesztje."
+
+  is:
+    label: Íslenska
+    ai_disclosure: "Þú talar við gervigreindaraðstoðarmann."
+    disclosure_patterns: ["gervigreindaraðstoðarmann", "gervigreindaraðstoðarmanni", "gervigreind", "sýnilegur aðstoðarmaður"]
+    opt_out_words: [stop, stöðva, afpanta, enda]
+    opt_in_words: [start, haltu, áskrift]
+    help_words: [aðstoð, help, info]
+    human_request: ["ég vil tala við mann", "ég vil tala við einstakling", "tala við fulltrúa"]
+    complaint: [kvörtun, ábending, "ég vil leggja fram kvörtun"]
+    opt_out_confirmation: "Þú hefur sagt upp áskriftinni hjá {business}. Svaraðu START til að áskrifta þér aftur."
+    opt_out_failed: "Við gátum ekki uppfært áskriftina. Svaraðu aftur STOP eða hafðu samband við okkur til að fá aðstoð."
+    opt_in_confirmation: "Þú ert núna áskrifandi að {business}."
+    help_reply: "{business}: sendu spurningu. Svaraðu STOP til að segja upp áskrift."
+    sample_sentence: "Þetta er prófun á gervigreindaraðstoðarmanni."
+
+  lt:
+    label: Lietuvių
+    ai_disclosure: "Jūs kalbatės su dirbtinio intelekto asistentu."
+    disclosure_patterns: ["dirbtinio intelekto asistentu", "dirbtinio intelekto asistento", "dirbtinis intelektas", "virtualus asistentas"]
+    opt_out_words: [stop, sustabdyti, atšaukti, baigti, atsisakyti]
+    opt_in_words: [start, tęsti, prenumeruoti]
+    help_words: [pagalba, help, info]
+    human_request: ["noriu kalbėtis su žmogumi", "noriu kalbėtis su asmeniu", "kalbėkitės su agentu"]
+    complaint: [skundas, pretenzija, "noriu pateikti skundą"]
+    opt_out_confirmation: "Jūs atsisakėte {business} prenumeratos. Atsakykite START, kad prenumeruotumėte iš naujo."
+    opt_out_failed: "Nepavyko atnaujinti jūsų prenumeratos. Atsakykite dar kartą STOP arba susisiekite su mumis dėl pagalbos."
+    opt_in_confirmation: "Jūs vėl prenumeruojate {business}."
+    help_reply: "{business}: išsiųskite savo klausimą. Atsakykite STOP, kad atsisakytumėte."
+    sample_sentence: "Tai dirbtinio intelekto asistento testas."
+
+  lv:
+    label: Latviešu
+    ai_disclosure: "Jūs runājat ar mākslīgā intelekta asistentu."
+    disclosure_patterns: ["mākslīgā intelekta asistentu", "mākslīgā intelekta asistenta", "mākslīgais intelekts", "virtuāls asistents"]
+    opt_out_words: [stop, apturēt, atcelt, beigt, atrakstīties]
+    opt_in_words: [start, turpināt, abonēt]
+    help_words: [palīdzība, help, info]
+    human_request: ["es vēlos runāt ar cilvēku", "es vēlos runāt ar personu", "runājiet ar aģentu"]
+    complaint: [sūdzība, iebildums, "es vēlos iesniegt sūdzību"]
+    opt_out_confirmation: "Jūs esat atrakstījies no {business}. Atbildiet START, lai abonētu vēlreiz."
+    opt_out_failed: "Mēs nevarējām atjaunot jūsu abonementu. Atbildiet vēlreiz STOP vai sazinieties ar mums, lai saņemtu palīdzību."
+    opt_in_confirmation: "Jūs esat abonējis {business} vēlreiz."
+    help_reply: "{business}: nosūtiet savu jautājumu. Atbildiet STOP, lai atrakstītos."
+    sample_sentence: "Šis ir mākslīgā intelekta asistenta tests."
+
+  mk:
+    label: Македонски
+    ai_disclosure: "Вие разговарате со асистент со вештачка интелигенција."
+    disclosure_patterns: ["асистент со вештачка интелигенција", "асистентот со вештачка интелигенција", "вештачка интелигенција", "виртуелен асистент"]
+    opt_out_words: [stop, запре, откажи, прекини, одјави]
+    opt_in_words: [start, продолжи, претплати]
+    help_words: [помош, help, info]
+    human_request: ["сакам да разговарам со човек", "сакам да разговарам со личност", "разговарај со агент"]
+    complaint: [жалба, приговор, "сакам да поднесам жалба"]
+    opt_out_confirmation: "Одјавени сте од {business}. Одговорете START за повторно претплата."
+    opt_out_failed: "Не успеавме да ја ажурираме вашата претплата. Одговорете повторно STOP или контактирајте нè за помош."
+    opt_in_confirmation: "Повторно сте претплатени на {business}."
+    help_reply: "{business}: испратете го вашето прашање. Одговорете STOP за одјава."
+    sample_sentence: "Ова е тест на асистентот со вештачка интелигенција."
+
+  ne:
+    label: नेपाली
+    ai_disclosure: "तपाईं कृत्रिम बौद्धिकता सहायकसँग कुरा गरिरहनुभएको छ।"
+    disclosure_patterns: ["कृत्रिम बौद्धिकता सहायक", "कृत्रिम बौद्धिकता", "भर्चुअल सहायक"]
+    opt_out_words: [stop, रोक्नुहोस्, रद्द, समाप्त]
+    opt_in_words: [start, निरन्तर, सदस्यता]
+    help_words: [मद्दत, help, info]
+    human_request: ["म एक व्यक्तिसँग कुरा गर्न चाहन्छु", "म एक मानिससँग कुरा गर्न चाहन्छु", "एजेन्टसँग कुरा गर्नुहोस्"]
+    complaint: [शिकायत, गुनासो, "म गुनासो गर्न चाहन्छु"]
+    opt_out_confirmation: "तपाईंले {business} को सदस्यता रद्द गर्नुभएको छ। फेरि सदस्यता लिन START लेख्नुहोस्।"
+    opt_out_failed: "हामीले तपाईंको सदस्यता अपडेट गर्न सकेनौं। फेरि STOP लेख्नुहोस् वा मद्दतका लागि हामीलाई सम्पर्क गर्नुहोस्।"
+    opt_in_confirmation: "तपाईंले {business} को सदस्यता फेरि लिनुभएको छ।"
+    help_reply: "{business}: आफ्नो प्रश्न पठाउनुहोस्। सदस्यता रद्द गर्न STOP लेख्नुहोस्।"
+    sample_sentence: "यो कृत्रिम बौद्धिकता सहायकको परीक्षण हो।"
+
+  "no":
+    label: Norsk
+    ai_disclosure: "Du snakker med en AI-assistent."
+    disclosure_patterns: ["ai-assistent", "kunstig intelligens", "virtuell assistent"]
+    opt_out_words: [stop, stopp, avbryt, avslutt]
+    opt_in_words: [start, fortsett, abonner]
+    help_words: [hjelp, help, info]
+    human_request: ["jeg vil snakke med et menneske", "jeg vil snakke med en person", "snakk med en agent"]
+    complaint: [klage, reklamasjon, "jeg vil levere en klage"]
+    opt_out_confirmation: "Du har sagt opp abonnementet hos {business}. Svar START for å abonnere igjen."
+    opt_out_failed: "Vi kunne ikke oppdatere abonnementet ditt. Svar STOP igjen eller ta kontakt med oss for hjelp."
+    opt_in_confirmation: "Du har abonnert på {business} igjen."
+    help_reply: "{business}: send spørsmålet ditt. Svar STOP for å si opp abonnementet."
+    sample_sentence: "Dette er en test av AI-assistenten."
+
+  sk:
+    label: Slovenčina
+    ai_disclosure: "Rozprávate sa s asistentom umelej inteligencie."
+    disclosure_patterns: ["asistent umelej inteligencie", "asistentom umelej inteligencie", "asistenta umelej inteligencie", "umelej inteligencie", "umelá inteligencia", "virtuálny asistent"]
+    opt_out_words: [stop, zastaviť, zrušiť, ukončiť, odhlásiť]
+    opt_in_words: [start, pokračovať, prihlásiť]
+    help_words: [pomoc, help, info]
+    human_request: ["chcem hovoriť s človekom", "chcem hovoriť s osobou", "hovorte s agentom"]
+    complaint: [sťažnosť, reklamácia, "chcem podať sťažnosť"]
+    opt_out_confirmation: "Bol ste odhlásený z {business}. Odpovedzte START pre opätovné prihlásenie."
+    opt_out_failed: "Nepodarilo sa aktualizovať vaše predplatné. Odpovedzte znova STOP alebo nás kontaktujte pre pomoc."
+    opt_in_confirmation: "Ste znova prihlásený na {business}."
+    help_reply: "{business}: pošlite svoju otázku. Odpovedzte STOP pre odhlásenie."
+    sample_sentence: "Toto je skúška asistenta umelej inteligencie."
+
+  sl:
+    label: Slovenščina
+    ai_disclosure: "Govorite z asistentom umetne inteligence."
+    disclosure_patterns: ["asistent umetne inteligence", "asistentom umetne inteligence", "asistenta umetne inteligence", "umetna inteligenca", "umetne inteligence", "virtualni asistent"]
+    opt_out_words: [stop, ustavi, prekliči, končaj, odjavi]
+    opt_in_words: [start, nadaljuj, naroči]
+    help_words: [pomoč, help, info]
+    human_request: ["želim govoriti s človekom", "želim govoriti z osebo", "govorite z agentom"]
+    complaint: [pritožba, reklamacija, "želim podati pritožbo"]
+    opt_out_confirmation: "Odjavljeni ste iz {business}. Odgovorite START za ponovno naročilo."
+    opt_out_failed: "Nismo mogli posodobiti vaše naročnine. Odgovorite ponovno STOP ali nas kontaktirajte za pomoč."
+    opt_in_confirmation: "Ponovno ste naročeni na {business}."
+    help_reply: "{business}: pošljite svoje vprašanje. Odgovorite STOP za odjavo."
+    sample_sentence: "To je preizkus asistenta umetne inteligence."
+
+  sq:
+    label: Shqip
+    ai_disclosure: "Po bisedoni me një asistent të inteligjencës artificiale."
+    disclosure_patterns: ["asistent të inteligjencës artificiale", "asistentin e inteligjencës artificiale", "asistentit të inteligjencës artificiale", "inteligjenca artificiale", "asistent virtual"]
+    opt_out_words: [stop, ndalo, anulo, mbaro, çregjistro]
+    opt_in_words: [start, vazhdo, abonohu]
+    help_words: [ndihmë, help, info]
+    human_request: ["dua të flas me një njeri", "dua të flas me një person", "flit me një agjent"]
+    complaint: [ankesë, reklamim, "dua të bëj një ankesë"]
+    opt_out_confirmation: "Jeni çregjistruar nga {business}. Përgjigjuni START për t’u abonuar përsëri."
+    opt_out_failed: "Nuk mundëm të përditësojmë abonimin tuaj. Përgjigjuni përsëri STOP ose kontaktoni ne për ndihmë."
+    opt_in_confirmation: "Jeni abonuar përsëri në {business}."
+    help_reply: "{business}: dërgoni pyetjen tuaj. Përgjigjuni STOP për t’u çregjistruar."
+    sample_sentence: "Ky është një test i asistentit të inteligjencës artificiale."
+
+  sr:
+    label: Српски
+    ai_disclosure: "Разговарате са асистентом вештачке интелигенције."
+    disclosure_patterns: ["асистент вештачке интелигенције", "асистентом вештачке интелигенције", "асистента вештачке интелигенције", "вештачка интелигенција", "виртуелни асистент"]
+    opt_out_words: [stop, заустави, откажи, прекини, одјави]
+    opt_in_words: [start, настави, претплати]
+    help_words: [помоћ, help, info]
+    human_request: ["желим да разговарам са човеком", "желим да разговарам са особом", "разговарај са агентом"]
+    complaint: [жалба, приговор, "желим да поднесем жалбу"]
+    opt_out_confirmation: "Одјављени сте са {business}. Одговорите START за поновну претплату."
+    opt_out_failed: "Нисмо успели да ажурирамо вашу претплату. Одговорите поново STOP или контактирајте нас за помоћ."
+    opt_in_confirmation: "Поново сте претплаћени на {business}."
+    help_reply: "{business}: пошаљите своје питање. Одговорите STOP за одјаву."
+    sample_sentence: "Ово је тест асистента вештачке интелигенције."
+
+  sw:
+    label: Kiswahili
+    ai_disclosure: "Unazungumza na msaidizi wa akili bandia."
+    disclosure_patterns: ["msaidizi wa akili bandia", "akili bandia", "msaidizi wa mtandaoni"]
+    opt_out_words: [stop, simama, ghairi, maliza, jiondoe]
+    opt_in_words: [start, endelea, jiunge]
+    help_words: [msaada, help, info]
+    human_request: ["ninataka kuzungumza na mtu", "ninataka kuzungumza na binadamu", "zungumza na mwakilishi"]
+    complaint: [malalamiko, rufaa, "ninataka kuwasilisha malalamiko"]
+    opt_out_confirmation: "Umeghairi usajili wako wa {business}. Jibu START ili kujiunga tena."
+    opt_out_failed: "Hatukuweza kusasisha usajili wako. Jibu STOP tena au wasiliana nasi kwa msaada."
+    opt_in_confirmation: "Umejiunga na {business} tena."
+    help_reply: "{business}: tuma swali lako. Jibu STOP ili kujiondoa."
+    sample_sentence: "Hii ni jaribio la msaidizi wa akili bandia."
+
+  ur:
+    label: اردو
+    ai_disclosure: "آپ مصنوعی ذہانت کے معاون سے بات کر رہے ہیں۔"
+    disclosure_patterns: ["مصنوعی ذہانت کا معاون", "مصنوعی ذہانت", "ورچوئل معاون"]
+    opt_out_words: [stop, روکو, منسوخ, ختم]
+    opt_in_words: [start, جاری, سبسکرائب]
+    help_words: [مدد, help, info]
+    human_request: ["میں کسی انسان سے بات کرنا چاہتا ہوں", "میں کسی شخص سے بات کرنا چاہتا ہوں", "ایجنٹ سے بات کریں"]
+    complaint: [شکایت, اعتراض, "میں شکایت کرنا چاہتا ہوں"]
+    opt_out_confirmation: "آپ نے {business} کی سبسکرپشن منسوخ کر دی ہے۔ دوبارہ سبسکرائب کرنے کے لیے START لکھیں۔"
+    opt_out_failed: "ہم آپ کی سبسکرپشن اپ ڈیٹ نہیں کر سکے۔ دوبارہ STOP لکھیں یا مدد کے لیے ہم سے رابطہ کریں۔"
+    opt_in_confirmation: "آپ نے {business} کی سبسکرپشن دوبارہ لی ہے۔"
+    help_reply: "{business}: اپنا سوال بھیجیں۔ سبسکرپشن منسوخ کرنے کے لیے STOP لکھیں۔"
+    sample_sentence: "یہ مصنوعی ذہانت کے معاون کا امتحان ہے۔"
+
+  uz:
+    label: O‘zbekcha
+    ai_disclosure: "Siz sun'iy intellekt yordamchisi bilan gaplashyapsiz."
+    disclosure_patterns: ["sun'iy intellekt yordamchisi", "sun'iy intellekt", "virtual yordamchi"]
+    opt_out_words: [stop, to'xtat, bekor, tugat]
+    opt_in_words: [start, davom, obuna]
+    help_words: [yordam, help, info]
+    human_request: ["men odam bilan gaplashmak istayman", "men shaxs bilan gaplashmak istayman", "vakil bilan gaplashing"]
+    complaint: [shikoyat, e'tiroz, "men shikoyat qilish istayman"]
+    opt_out_confirmation: "{business} obunangizni bekor qildik. Qayta obuna bo'lish uchun START yozing."
+    opt_out_failed: "Obunangizni yangilay olmadik. Yana STOP yozing yoki yordam uchun biz bilan bog'laning."
+    opt_in_confirmation: "{business} obunangizni qayta boshladik."
+    help_reply: "{business}: savolingizni yuboring. Obunani bekor qilish uchun STOP yozing."
+    sample_sentence: "Bu sun'iy intellekt yordamchisining sinovi."
+
+  cy:
+    label: Cymraeg
+    ai_disclosure: "Rydych yn siarad gyda chynorthwyydd AI."
+    disclosure_patterns: ["cynorthwyydd AI", "chynorthwyydd AI", "deallusrwydd artiffisial", "cynorthwyydd rhithwir"]
+    opt_out_words: [stop, stopio, canslo, gorffen]
+    opt_in_words: [start, parhau, tanysgrifio]
+    help_words: [cymorth, help, info]
+    human_request: ["hoffwn siarad â dyn", "hoffwn siarad â pherson", "siarad â'r asiant"]
+    complaint: [gŵyn, cwyno, "hoffwn gwyno"]
+    opt_out_confirmation: "Rydych wedi datgofrestru oddi ar {business}. Atebwch START i danysgrifio eto."
+    opt_out_failed: "Nid oeddem yn gallu diweddaru'ch tanysgrifiad. Atebwch STOP eto neu cysylltwch â ni am gymorth."
+    opt_in_confirmation: "Rydych wedi tanysgrifio i {business} eto."
+    help_reply: "{business}: anfonwch eich cwestiwn. Atebwch STOP i ddatgofrestru."
+    sample_sentence: "Mae hwn yn prawf o'r cynorthwyydd AI."
+
+  eu:
+    label: Euskara
+    ai_disclosure: "Artifizial-adimeneko laguntzailearekin ari zara hitz egiten."
+    disclosure_patterns: ["artifizial-adimeneko laguntzaile", "artifizial-adimena", "laguntzaile birtual"]
+    opt_out_words: [stop, gelditu, deuseztatu, amaitu]
+    opt_in_words: [start, jarraitu, harpidetu]
+    help_words: [laguntza, help, info]
+    human_request: ["nahi dut pertsona batekin hitz egin", "nahi dut giza batekin hitz egin", "hitz egin agentearekin"]
+    complaint: [kexa, erreklamazioa, "kexa aurkeztu nahi dut"]
+    opt_out_confirmation: "{business} harpidetza bertan behera utzi duzu. Berriro harpidetu nahi baduzu, erantzun START."
+    opt_out_failed: "Ezin izan dugu zure harpidetza eguneratu. Berriro erantzun STOP edo jarri gurekin harremanetan laguntza eskatzeko."
+    opt_in_confirmation: "{business} berriro harpidetu zara."
+    help_reply: "{business}: bidali zure galdera. Harpidetza bertan behera uzteko, erantzun STOP."
+    sample_sentence: "Hau artifizial-adimeneko laguntzailearen proba da."
+
+  fil:
+    label: Filipino
+    ai_disclosure: "Kausap mo ang AI assistant."
+    disclosure_patterns: ["ai assistant", "artipisyal na katalinuhan", "virtual na assistant"]
+    opt_out_words: [stop, pigilan, kanselahin, tapusin]
+    opt_in_words: [start, ipagpatuloy, mag_subscribe]
+    help_words: [tulong, help, info]
+    human_request: ["gusto kong makipag-usap sa tao", "gusto kong makipag-usap sa isang tao", "makipag-usap sa ahente"]
+    complaint: [reklamo, "gusto kong maghain ng reklamo"]
+    opt_out_confirmation: "Nai-unsubscribe mo na ang {business}. Sagutan ang START para mag-subscribe muli."
+    opt_out_failed: "Hindi namin ma-update ang iyong subscription. Sagutan muli ang STOP o makipag-ugnayan sa amin para sa tulong."
+    opt_in_confirmation: "Na-subscribe ka na ulit sa {business}."
+    help_reply: "{business}: ipadala ang iyong tanong. Sagutan ang STOP para mag-unsubscribe."
+    sample_sentence: "Ito ay isang pagsubok ng AI assistant."
+
+  ga:
+    label: Gaeilge
+    ai_disclosure: "Tá tú ag caint le cúntóir AI."
+    disclosure_patterns: ["cúntóir AI", "intleacht shaorga", "cúntóir fíorúil"]
+    opt_out_words: [stop, cealaigh, críochnaigh, díliostáil]
+    opt_in_words: [start, lean, cláraigh]
+    help_words: [cabhair, help, info]
+    human_request: ["ba mhaith liom labhairt le duine", "ba mhaith liom labhairt le duine éigin", "labhair le gníomhaire"]
+    complaint: [gearán, agóid, "ba mhaith liom gearán a dhéanamh"]
+    opt_out_confirmation: "Tá tú díliostáilte ó {business}. Freagair START chun clárú arís."
+    opt_out_failed: "Ní raibh muid in ann do shiúl a nuashonrú. Freagair STOP arís nó déan teagmháil linn le cabhair."
+    opt_in_confirmation: "Tá tú cláraithe le {business} arís."
+    help_reply: "{business}: seol do cheist. Freagair STOP chun díliostáil."
+    sample_sentence: "Is tástáil é seo ar an gcúntóir AI."
+
+  gl:
+    label: Galego
+    ai_disclosure: "Estás a falar c un asistente de IA."
+    disclosure_patterns: ["asistente de ia", "intelixencia artificial", "asistente virtual"]
+    opt_out_words: [stop, para, cancela, finaliza, baixa]
+    opt_in_words: [start, continúa, subscribi]
+    help_words: [axuda, help, info]
+    human_request: ["quero falar cunha persoa", "quero falar cun humano", "fala cun axente"]
+    complaint: [queixa, reclamación, "quero presentar unha queixa"]
+    opt_out_confirmation: "Ti che deches de baixa de {business}. Responda START para subscribirse de novo."
+    opt_out_failed: "Non puidemos actualizar a súa subscripción. Responda STOP de novo ou contacte connosco para obter axuda."
+    opt_in_confirmation: "Ti che subscribiches de novo a {business}."
+    help_reply: "{business}: envía a túa pregunta. Responda STOP para dar de baixa."
+    sample_sentence: "Este é un teste do asistente de intelixencia artificial."
+
+  mt:
+    label: Malti
+    ai_disclosure: "Qegħdek tkellem ma' assistent tal-AI."
+    disclosure_patterns: ["assistent tal ai", "intelliġenza artifiċjali", "assistent virtwali"]
+    opt_out_words: [stop, waqaf, kansella, lesta]
+    opt_in_words: [start, kompli, subscribe]
+    help_words: [għajnuna, help, info]
+    human_request: ["rrid nikellem ma' persuna", "rrid nikellem ma' bniedem", "tkellem ma' aġent"]
+    complaint: [ilment, "rrid nagħmel ilment"]
+    opt_out_confirmation: "Ħriġt mill-iscrizzjoni ta' {business}. Agħti tweġiba START biex terġa' tiscrizzi."
+    opt_out_failed: "Ma setgħajniex naġġornaw l-iscrizzjoni tiegħek. Agħti tweġiba STOP mill-ġdid jew ikkuntattjana għal għajnuna."
+    opt_in_confirmation: "Reġgħajt tiscrizzi ma' {business}."
+    help_reply: "{business}: bgħat il-mistoqsija tiegħek. Agħti tweġiba STOP biex tħalli l-iscrizzjoni."
+    sample_sentence: "Dan hu test tal-assistent tal-AI."
+
+  nb:
+    base: "no"
+    label: Norsk bokmål
+
+  mr:
+    label: मराठी
+    ai_disclosure: "तुम्ही कृत्रिम बुद्धिमत्तेच्या सहाय्यकाशी बोलत आहात."
+    disclosure_patterns: ["कृत्रिम बुद्धिमत्तेचा सहायक", "कृत्रिम बुद्धिमत्ता", "व्हर्च्युअल सहायक"]
+    opt_out_words: [stop, थांबवा, रद्द, समाप्त]
+    opt_in_words: [start, सुरू, सदस्यता]
+    help_words: [मदत, help, info]
+    human_request: ["मला एखाद्या व्यक्तीशी बोलायचे आहे", "मला एका माणसाशी बोलायचे आहे", "एजंटशी बोला"]
+    complaint: [तक्रार, "मला तक्रार करायची आहे"]
+    opt_out_confirmation: "तुम्ही {business} ची सदस्यता रद्द केली आहे. पुन्हा सदस्यता घेण्यासाठी START लिहा."
+    opt_out_failed: "आम्ही तुमची सदस्यता अपडेट करू शकलो नाही. पुन्हा STOP लिहा किंवा मदतीसाठी आमच्याशी संपर्क साधा."
+    opt_in_confirmation: "तुम्ही {business} ची सदस्यता पुन्हा घेतली आहे."
+    help_reply: "{business}: तुमचा प्रश्न पाठवा. सदस्यता रद्द करण्यासाठी STOP लिहा."
+    sample_sentence: "ही कृत्रिम बुद्धिमत्तेच्या सहाय्यकाची चाचणी आहे."
+
+  su:
+    label: Basa Sunda
+    ai_disclosure: "Anda keur ngobrol jeung asisten AI."
+    disclosure_patterns: ["asisten ai", "kecerdasan buatan", "asisten virtual"]
+    opt_out_words: [stop, berhenti, batal, akhiri]
+    opt_in_words: [start, lanjutkan, langganan]
+    help_words: [bantuan, help, info]
+    human_request: ["saya hoyong ngobrol jeung jalma", "saya hoyong ngobrol jeung manusa", "ngobrol jeung agén"]
+    complaint: [komplain, keluhan, "saya hoyong nyieun komplain"]
+    opt_out_confirmation: "Anda geus berhenti melanggan {business}. Balas START untuk melanggan kembali."
+    opt_out_failed: "Kami teu bisa ngarobah langganan Anda. Balas STOP deui atawa hubungi kami pikeun bantuan."
+    opt_in_confirmation: "Anda geus melanggan {business} deui."
+    help_reply: "{business}: kirim pertanyaan Anda. Balas STOP untuk berhenti melanggan."
+    sample_sentence: "Ieu téh uji coba asisten AI."
+
+  th:
+    label: ไทย
+    ai_disclosure: "คุณกำลังพูดคุยกับผู้ช่วย AI"
+    disclosure_patterns: ["ผู้ช่วย ai", "ปัญญาประดิษฐ์", "ผู้ช่วยเสมือน"]
+    opt_out_words: [stop, หยุด, ยกเลิก, จบ]
+    opt_in_words: [start, ดำเนินต่อ, สมัคร]
+    help_words: [ช่วยเหลือ, help, info]
+    human_request: ["ฉันต้องการพูดคุยกับคน", "ฉันต้องการพูดคุยกับบุคคล", "พูดคุยกับตัวแทน"]
+    complaint: [ร้องเรียน, บ่น, "ฉันต้องการร้องเรียน"]
+    opt_out_confirmation: "คุณได้ยกเลิกสมาชิก {business} แล้ว ตอบ START เพื่อสมัครสมาชิกใหม่"
+    opt_out_failed: "เราไม่สามารถอัปเดตการสมัครของคุณได้ ตอบ STOP อีกครั้งหรือติดต่อเราเพื่อขอความช่วยเหลือ"
+    opt_in_confirmation: "คุณได้สมัครสมาชิก {business} อีกครั้งแล้ว"
+    help_reply: "{business}: ส่งคำถามของคุณ ตอบ STOP เพื่อยกเลิกสมาชิก"
+    sample_sentence: "นี่คือการทดสอบผู้ช่วย AI"
+
+  am:
+    label: አማርኛ
+    ai_disclosure: "አዎ ከ AI ረዳት ጋር እየተነጋገርህ ነው።"
+    disclosure_patterns: ["AI ረዳት", "ሰው ሰራሽ ዕውቀት", "በይነ መረብ ረዳት"]
+    opt_out_words: [stop, አቁም, ይቋረጥ, ይዘጋ]
+    opt_in_words: [start, ቀጥል, ይመዝገብ]
+    help_words: [እርዳታ, help, info]
+    human_request: ["ሰው ጋር መናገር እፈልጋለሁ", "አንድ ሰው ጋር መናገር እፈልጋለሁ", "በወኪል ጋር መናገር"]
+    complaint: [ማመልከቻ, ቅሬታ, "ማመልከቻ ማቅረብ እፈልጋለሁ"]
+    opt_out_confirmation: "የ{business} ምዝገባዎን አቋርጠናል። እንደገና ለመመዝገብ START ይላኩ።"
+    opt_out_failed: "የተመዝገብዎን መገለጫ ማስተዋል አልቻልንም። እንደገና STOP ይላኩ ወይም እርዳታ ለማግኘት ይደውሉልን።"
+    opt_in_confirmation: "እንደገና ወደ {business} ተመዝግበዋል።"
+    help_reply: "{business}: ጥያቄዎን ይላኩ። ለመሰረዝ STOP ይላኩ።"
+    sample_sentence: "ይህ የ AI ረዳት ሙከራ ነው።"
+
+  as:
+    label: অসমীয়া
+    ai_disclosure: "আপুনি AI সহায়কৰ সৈতে কথা পাতিছে।"
+    disclosure_patterns: ["AI সহায়ক", "সহায়কৰ"]
+    opt_out_words: [stop, ৰোক, বাতিল, সমাপ্ত]
+    opt_in_words: [start, পুনৰ, সাবস্ক্রাইব]
+    help_words: [সাহায্য, help, info]
+    human_request: ["মই এজন মানুহৰ সৈতে কথা পাতিব খাওঁ", "মই এজন ব্যক্তিৰ সৈতে কথা পাতিব খাওঁ", "এজেণ্টৰ সৈতে কথা পাতক"]
+    complaint: [অভিযোগ, "মই অভিযোগ কৰিব খাওঁ"]
+    opt_out_confirmation: "আপুনি {business} ৰ পৰা আনসাবস্ক্রাইব কৰিছে। পুনৰ সাবস্ক্রাইব কৰিবলৈ START লিখক।"
+    opt_out_failed: "আমি আপোনাৰ সাবস্ক্রিপচন আপডেট কৰিব পৰা নাই। আকৌ STOP লিখক বা সহায়ৰ বাবে আমাৰ সৈতে যোগাযোগ কৰক।"
+    opt_in_confirmation: "আপুনি {business} পুনৰ সাবস্ক্রাইব কৰিছে।"
+    help_reply: "{business}: আপোনাৰ প্ৰশ্ন পঠাওক। আনসাবস্ক্রাইব কৰিবলৈ STOP লিখক।"
+    sample_sentence: "ইয়াহ AI সহায়কৰ এটা পৰীক্ষা।"
+
+  gu:
+    label: ગુજરાતી
+    ai_disclosure: "તમે કૃત્રિમ બુદ્ધિમત્તાના સહાયક સાથે વાત કરી રહ્યા છો."
+    disclosure_patterns: ["કૃત્રિમ બુદ્ધિમત્તાનો સહાયક", "કૃત્રિમ બુદ્ધિમત્તા", "વર્ચ્યુઅલ સહાયક"]
+    opt_out_words: [stop, થોભો, રદ, સમાપ્ત]
+    opt_in_words: [start, ચાલુ, સબ્સ્ક્રાઇબ]
+    help_words: [મદદ, help, info]
+    human_request: ["હું કોઈ વ્યક્તિ સાથે વાત કરવા માંગુ છું", "હું એક માણસ સાથે વાત કરવા માંગુ છું", "એજન્ટ સાથે વાત કરો"]
+    complaint: [ફરિયાદ, "હું ફરિયાદ કરવા માંગુ છું"]
+    opt_out_confirmation: "તમે {business} ની સબ્સ્ક્રિપ્શન રદ કરી છે. ફરી સબ્સ્ક્રાઇબ કરવા START લખો."
+    opt_out_failed: "અમે તમારા સબ્સ્ક્રિપ્શનને અપડેટ કરી શક્યા નથી. ફરી STOP લખો અથવા મદદ માટે અમારો સંપર્ક કરો."
+    opt_in_confirmation: "તમે {business} ની સબ્સ્ક્રિપ્શન ફરી લીધી છે."
+    help_reply: "{business}: તમારો પ્રશ્ન મોકલો. સબ્સ્ક્રિપ્શન રદ કરવા STOP લખો."
+    sample_sentence: "આ કૃત્રિમ બુદ્ધિમત્તાના સહાયકની કસોટી છે."
+
+  hy:
+    label: Հայերեն
+    ai_disclosure: "Դուք խոսում եք արհեստական բանականության օգնականի հետ։"
+    disclosure_patterns: ["Արհեստական բանականություն", "օգնական"]
+    opt_out_words: [stop, կանգնեցնել, չեղարկել, ավարտել]
+    opt_in_words: [start, շարունակել, բաժանորդագրվել]
+    help_words: [օգնություն, help, info]
+    human_request: ["ես ուզում եմ խոսել մարդու հետ", "ես ուզում եմ խոսել անհատի հետ", "խոսեք ներկայացուցչի հետ"]
+    complaint: [բողոք, գանգատ, "ես ուզում եմ բողոք ներկայացնել"]
+    opt_out_confirmation: "Դուք չեղարկել եք {business} բաժանորդագրությունը։ Վերաբաժանորդագրվելու համար գրեք START։"
+    opt_out_failed: "Մենք չկարողացանք թարմացնել ձեր բաժանորդագրությունը։ նորից գրեք STOP կամ դիմեք մեզ օգնության համար։"
+    opt_in_confirmation: "Դուք կրկին բաժանորդագրվել եք {business}։"
+    help_reply: "{business}: ուղարկեք ձեր հարցը։ Բաժանորդագրությունը չեղարկելու համար գրեք STOP։"
+    sample_sentence: "Սա արհեստական բանականության օգնականի թեսթ է։"
+
+  ka:
+    label: ქართული
+    ai_disclosure: "თქვენ ესაუბრებით ხელოვნური ინტელექტის ასისტენტთან."
+    disclosure_patterns: ["ხელოვნური ინტელექტის ასისტენტი", "ხელოვნური ინტელექტის ასისტენტთან", "ხელოვნური ინტელექტი", "ვირტუალური ასისტენტი"]
+    opt_out_words: [stop, გაჩერება, გაუქმება, დასრულება]
+    opt_in_words: [start, გაგრძელება, გამოწერა]
+    help_words: [დახმარება, help, info]
+    human_request: ["მინდა ადამიანთან საუბარი", "მინდა პირთან საუბარი", "ესაუბრეთ აგენტთან"]
+    complaint: [ჩივილი, პრეტენზია, "მინდა ჩივილის წარდგენა"]
+    opt_out_confirmation: "თქვენ გაუუქმეთ {business} გამოწერა. ხელახლა გამოსაწერად დაწერეთ START."
+    opt_out_failed: "ჩვენ ვერ განვაახლეთ თქვენი გამოწერა. ხელახლა დაწერეთ STOP ან დაგვიკავშირდით დახმარებისთვის."
+    opt_in_confirmation: "თქვენ ხელახლა გამოიწერეთ {business}."
+    help_reply: "{business}: გაგზავნეთ თქვენი კითხვა. გამოწერის გასაუქმებლად დაწერეთ STOP."
+    sample_sentence: "ეს არის ხელოვნური ინტელექტის ასისტენტის ტესტი."
+
+  kn:
+    label: ಕನ್ನಡ
+    ai_disclosure: "ನೀವು ಕೃತಕ ಬುದ್ಧಿಮತ್ತೆಯ ಸಹಾಯಕದೊಂದಿಗೆ ಮಾತನಾಡುತ್ತಿದ್ದೀರಿ."
+    disclosure_patterns: ["ಕೃತಕ ಬುದ್ಧಿಮತ್ತೆಯ ಸಹಾಯಕ", "ಕೃತಕ ಬುದ್ಧಿಮತ್ತೆ", "ವರ್ಚುವಲ್ ಸಹಾಯಕ"]
+    opt_out_words: [stop, ನಿಲ್ಲಿಸಿ, ರದ್ದು, ಅಂತ್ಯ]
+    opt_in_words: [start, ಮುಂದುವರಿಸಿ, ಚಂದಾದಾರ]
+    help_words: [ಸಹಾಯ, help, info]
+    human_request: ["ನಾನು ಒಬ್ಬ ವ್ಯಕ್ತಿಯೊಂದಿಗೆ ಮಾತನಾಡಲು ಬಯಸುತ್ತೇನೆ", "ನಾನು ಒಬ್ಬ ಮನುಷ್ಯನೊಂದಿಗೆ ಮಾತನಾಡಲು ಬಯಸುತ್ತೇನೆ", "ಏಜೆಂಟನೊಂದಿಗೆ ಮಾತನಾಡಿ"]
+    complaint: [ದೂರು, "ನಾನು ದೂರು ನೀಡಲು ಬಯಸುತ್ತೇನೆ"]
+    opt_out_confirmation: "ನೀವು {business} ಚಂದಾದಾರಿಕೆಯನ್ನು ರದ್ದು ಮಾಡಿದ್ದೀರಿ. ಮತ್ತೆ ಚಂದಾದಾರರಾಗಲು START ಬರೆಯಿರಿ."
+    opt_out_failed: "ನಮ್ಮಿಂದ ನಿಮ್ಮ ಚಂದಾದಾರಿಕೆಯನ್ನು ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ STOP ಬರೆಯಿರಿ ಅಥವಾ ಸಹಾಯಕ್ಕಾಗಿ ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಿ."
+    opt_in_confirmation: "ನೀವು {business} ಚಂದಾದಾರಿಕೆಯನ್ನು ಮತ್ತೆ ತೆಗೆದುಕೊಂಡಿದ್ದೀರಿ."
+    help_reply: "{business}: ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಕಳುಹಿಸಿ. ಚಂದಾದಾರಿಕೆ ರದ್ದುಗೊಳಿಸಲು STOP ಬರೆಯಿರಿ."
+    sample_sentence: "ಇದು ಕೃತಕ ಬುದ್ಧಿಮತ್ತೆಯ ಸಹಾಯಕದ ಪರೀಕ್ಷೆ."
+
+  ml:
+    label: മലയാളം
+    ai_disclosure: "നിങ്ങൾ AI സഹായിയുമായി സംസാരിക്കുകയാണ്."
+    disclosure_patterns: ["കൃത്രിമ ബുദ്ധി", "AI സഹായി"]
+    opt_out_words: [stop, നിർത്തുക, റദ്ദാക്കുക, അവസാനിപ്പിക്കുക]
+    opt_in_words: [start, തുടരണം, സബ്സ്ക്രൈബ്]
+    help_words: [സഹായം, help, info]
+    human_request: ["ഞാൻ ഒരു വ്യക്തിയോട് സംസാരിക്കാൻ ആഗ്രഹിക്കുന്നു", "ഞാൻ ഒരു മനുഷ്യനോട് സംസാരിക്കാൻ ആഗ്രഹിക്കുന്നു", "ഏജന്റുമായി സംസാരിക്കുക"]
+    complaint: [പരാതി, "ഞാൻ പരാതി നൽകാൻ ആഗ്രഹിക്കുന്നു"]
+    opt_out_confirmation: "നിങ്ങൾ {business} സബ്സ്ക്രിപ്ഷൻ റദ്ദാക്കി. വീണ്ടും സബ്സ്ക്രൈബ് ചെയ്യാൻ START എഴുതുക."
+    opt_out_failed: "നിങ്ങളുടെ സബ്സ്ക്രിപ്ഷൻ അപ്ഡേറ്റ് ചെയ്യാൻ ഞങ്ങൾക്ക് കഴിഞ്ഞില്ല. വീണ്ടും STOP എഴുതുക അല്ലെങ്കിൽ സഹായത്തിനായി ഞങ്ങളെ ബന്ധപ്പെടുക."
+    opt_in_confirmation: "നിങ്ങൾ {business} സബ്സ്ക്രിപ്ഷൻ വീണ്ടും എടുത്തു."
+    help_reply: "{business}: നിങ്ങളുടെ ചോദ്യം അയയ്ക്കുക. സബ്സ്ക്രിപ്ഷൻ റദ്ദാക്കാൻ STOP എഴുതുക."
+    sample_sentence: "ഇത് കൃത്രിമ ബുദ്ധിയുടെ അസിസ്റ്റന്റിന്റെ പരീക്ഷണമാണ്."
+
+  mn:
+    label: Монгол
+    ai_disclosure: "Та хиймэл интелектуийн туслагчтай ярьж байна."
+    disclosure_patterns: ["хиймэл интелектуийн туслагч", "хиймэл интелект", "виртуал туслагч"]
+    opt_out_words: [stop, зогс, цуцлах, дуусгах]
+    opt_in_words: [start, үргэлжлүүлэх, абонент]
+    help_words: [тусламж, help, info]
+    human_request: ["би хүнтэй ярихыг хүсэж байна", "би нэг хүнтэй ярихыг хүсэж байна", "агенттай ярих"]
+    complaint: [гомдол, "би гомдол гаргахыг хүсэж байна"]
+    opt_out_confirmation: "Та {business} абонентийг цуцаллаа. Дахин абонент болохын тулд START бичнэ үү."
+    opt_out_failed: "Бид таны абонентийг шинэчлэх чадсангүй. Дахин STOP бичнэ үү эсвэл тусламж авахын тулд холбоо барина уу."
+    opt_in_confirmation: "Та {business} абонентийг дахин авсан."
+    help_reply: "{business}: асуултаа илгээнэ үү. Абонентийг цуцлахын тулд STOP бичнэ үү."
+    sample_sentence: "Энэ бол хиймэл интелектуийн туслагчийн туршилт юм."
+
+  pa:
+    label: ਪੰਜਾਬੀ
+    ai_disclosure: "ਤੁਸੀਂ AI ਸਹਾਇਕ ਨਾਲ ਗੱਲ ਕਰ ਰਹੇ ਹੋ।"
+    disclosure_patterns: ["AI ਸਹਾਇਕ", "ਸਹਾਇਕ"]
+    opt_out_words: [stop, ਰੁਕੋ, ਰੱਦ, ਸਮਾਪਤ]
+    opt_in_words: [start, ਜਾਰੀ, ਸਬਸਕ੍ਰਾਈਬ]
+    help_words: [ਮਦਦ, help, info]
+    human_request: ["ਮੈਂ ਕਿਸੇ ਵਿਅਕਤੀ ਨਾਲ ਗੱਲ ਕਰਨਾ ਚਾਹੁੰਦਾ ਹਾਂ", "ਮੈਂ ਇੱਕ ਆਦਮੀ ਨਾਲ ਗੱਲ ਕਰਨਾ ਚਾਹੁੰਦਾ ਹਾਂ", "ਏਜੰਟ ਨਾਲ ਗੱਲ ਕਰੋ"]
+    complaint: [ਸ਼ਿਕਾਇਤ, "ਮੈਂ ਸ਼ਿਕਾਇਤ ਕਰਨਾ ਚਾਹੁੰਦਾ ਹਾਂ"]
+    opt_out_confirmation: "ਤੁਸੀਂ {business} ਦੀ ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਰੱਦ ਕਰ ਦਿੱਤੀ ਹੈ। ਮੁੜ ਸਬਸਕ੍ਰਾਈਬ ਕਰਨ ਲਈ START ਲਿਖੋ।"
+    opt_out_failed: "ਅਸੀਂ ਤੁਹਾਡੀ ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਅਪਡੇਟ ਨਹੀਂ ਕਰ ਸਕੇ। ਫਿਰ STOP ਲਿਖੋ ਜਾਂ ਮਦਦ ਲਈ ਸਾਡੇ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।"
+    opt_in_confirmation: "ਤੁਸੀਂ {business} ਦੀ ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਦੁਬਾਰਾ ਲਈ ਹੈ।"
+    help_reply: "{business}: ਆਪਣਾ ਸਵਾਲ ਭੇਜੋ। ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਰੱਦ ਕਰਨ ਲਈ STOP ਲਿਖੋ।"
+    sample_sentence: "ਇਹ AI ਸਹਾਇਕ ਦੀ ਪਰੀਖਿਆ ਹੈ।"
+
+  ta:
+    label: தமிழ்
+    ai_disclosure: "நீங்கள் செயற்கை நுண்ணறிவு உதவியாளருடன் பேசுகிறீர்கள்."
+    disclosure_patterns: ["செயற்கை நுண்ணறிவின் உதவியாளர்", "செயற்கை நுண்ணறிவு", "மெய்நிகர் உதவியாளர்"]
+    opt_out_words: [stop, நிறுத்து, ரத்து, முடி]
+    opt_in_words: [start, தொடர், சந்தா]
+    help_words: [உதவி, help, info]
+    human_request: ["நான் ஒரு நபருடன் பேச விரும்புகிறேன்", "நான் ஒரு மனிதனுடன் பேச விரும்புகிறேன்", "ஏஜென்டுடன் பேசுங்கள்"]
+    complaint: [புகார், "நான் புகார் செய்ய விரும்புகிறேன்"]
+    opt_out_confirmation: "நீங்கள் {business} சந்தாவை ரத்து செய்துள்ளீர்கள். மீண்டும் சந்தா பெற START எழுதவும்."
+    opt_out_failed: "உங்கள் சந்தாவை புதுப்பிக்க முடியவில்லை. மீண்டும் STOP எழுதவும் அல்லது உதவிக்கு எங்களை தொடர்பு கொள்ளவும்."
+    opt_in_confirmation: "நீங்கள் {business} சந்தாவை மீண்டும் பெற்றுள்ளீர்கள்."
+    help_reply: "{business}: உங்கள் கேள்வியை அனுப்பவும். சந்தாவை ரத்து செய்ய STOP எழுதவும்."
+    sample_sentence: "இது செயற்கை நுண்ணறிவின் உதவியாளரின் சோதனை."
+
+  te:
+    label: తెలుగు
+    ai_disclosure: "మీరు కృత్రిమ మేధస్సు సహాయకుడితో మాట్లాడుతున్నారు."
+    disclosure_patterns: ["కృత్రిమ మేధస్సు సహాయకుడు", "కృత్రిమ మేధస్సు", "వర్చువల్ సహాయకుడు"]
+    opt_out_words: [stop, ఆపండి, రద్దు, ముగించు]
+    opt_in_words: [start, కొనసాగించు, సభ్యత్వం]
+    help_words: [సహాయం, help, info]
+    human_request: ["నేను ఒక వ్యక్తితో మాట్లాడాలనుకుంటున్నాను", "నేను ఒక మనిషితో మాట్లాడాలనుకుంటున్నాను", "ఏజెంటుతో మాట్లాడండి"]
+    complaint: [ఫిర్యాదు, "నేను ఫిర్యాదు చేయాలనుకుంటున్నాను"]
+    opt_out_confirmation: "మీరు {business} సభ్యత్వాన్ని రద్దు చేసారు. మళ్లీ సభ్యత్వం పొందడానికి START వ్రాయండి."
+    opt_out_failed: "మీ సభ్యత్వాన్ని అప్‌డేట్ చేయలేకపోయాము. మళ్లీ STOP వ్రాయండి లేదా సహాయం కోసం మమ్మల్ని సంప్రదించండి."
+    opt_in_confirmation: "మీరు {business} సభ్యత్వాన్ని మళ్లీ పొందారు."
+    help_reply: "{business}: మీ ప్రశ్నను పంపండి. సభ్యత్వాన్ని రద్దు చేయడానికి STOP వ్రాయండి."
+    sample_sentence: "ఇది కృత్రిమ మేధస్సు సహాయకుడి పరీక్ష."
+
+  si:
+    label: සිංහල
+    ai_disclosure: "ඔබ කෘතිම බුද්ධි සහායකය සමඟ කතා කරමින් සිටිනවා."
+    disclosure_patterns: ["කෘතිම බුද්ධි සහායකය", "කෘතිම බුද්ධි"]
+    opt_out_words: [stop, නවතන්න, අවලංගු, අවසන්]
+    opt_in_words: [start, දිගටම, දායක]
+    help_words: [සහාය, help, info]
+    human_request: ["මම පුද්ගලයෙකු සමඟ කතා කිරීමට කැමතියි", "මම මනුෂ්‍යයෙකු සමඟ කතා කිරීමට කැමතියි", "නියෝජිතයා සමඟ කතා කරන්න"]
+    complaint: [පැමිල්ල, "මම පැමිණිල්ලක් කිරීමට කැමතියි"]
+    opt_out_confirmation: "ඔබ {business} දායකත්වය අවලංගු කර ඇත. නැවත දායක වීමට START ලියන්න."
+    opt_out_failed: "අපි ඔබගේ දායකත්වය යාවත්කාලීන කිරීමට නොහැකි විය. නැවත STOP ලියන්න හෝ උදව් සඳහා අප හා සම්බන්ධ වන්න."
+    opt_in_confirmation: "ඔබ {business} දායකත්වය නැවත ලබා ගෙන ඇත."
+    help_reply: "{business}: ඔබේ ප්‍රශ්නය යවන්න. දායකත්වය අවලංගු කිරීමට STOP ලියන්න."
+    sample_sentence: "මෙය කෘතිම බුද්ධි සහායකගේ පරීක්ෂණයයි."
+
+  kk:
+    label: "Қазақша"
+    ai_disclosure: "Сіз жасанды интеллект көмекшісімен сөйлесіп жатырсыз."
+    disclosure_patterns: ["жасанды интеллект көмекші", "жасанды интеллект", "виртуалды көмекші"]
+    opt_out_words: ["stop", "тоқтату", "бас тарту", "аяқтау"]
+    opt_in_words: ["start", "жалғастыру", "жазылу"]
+    help_words: ["көмек", "help", "info"]
+    human_request: ["мен адаммен сөйлескім келеді", "мен бір адаммен сөйлескім келеді", "агентпен сөйлесіңіз"]
+    complaint: ["шағым", "мен шағым бергім келеді"]
+    opt_out_confirmation: "{business} жазылымынан бас тарттыңыз. Қайта жазылу үшін START жазыңыз."
+    opt_out_failed: "Жазылымыңызды жаңарта алмадық. STOP қайта жазыңыз немесе көмек үшін бізбен байланысыңыз."
+    opt_in_confirmation: "{business} жазылымына қайта жазылдыңыз."
+    help_reply: "{business}: сұрағыңызды жіберіңіз. Жазылымнан бас тарту үшін STOP жазыңыз."
+    sample_sentence: "Бұл жасанды интеллект көмекшісінің сынағы."
+
+  ps:
+    label: "پښتو"
+    ai_disclosure: "تاسو د مصنوعي عقل مرستیال سره خبرې کوئ."
+    disclosure_patterns: ["مصنوعي عقل مرستیال", "مصنوعي عقل", "مجازي مرستیال"]
+    opt_out_words: ["stop", "ودروئ", "لغوه", "پای"]
+    opt_in_words: ["start", "دوام", "سبسکرایب"]
+    help_words: ["مرسته", "help", "info"]
+    human_request: ["زه غواړم له یوه شخص سره خبرې وکړم", "زه غواړم له یوه انسان سره خبرې وکړم", "د استازي سره خبرې وکړئ"]
+    complaint: ["شکایت", "زه غواړم شکایت ثبت کړم"]
+    opt_out_confirmation: "{business} سبسکرپشن مو لغوه کړ. د بیا سبسکرایب لپاره START وليکئ."
+    opt_out_failed: "زموږ لپاره د سبسکرپشن تازه کول ممکن نه و. بیا STOP وليکئ یا د مرستې لپاره موږ سره اړیکه ونیسئ."
+    opt_in_confirmation: "{business} ته مو بیا سبسکرایب کړ."
+    help_reply: "{business}: خپله پوښتنه ولېږئ. د سبسکرپشن لغوه کولو لپاره STOP وليکئ."
+    sample_sentence: "دا د مصنوعي عقل مرستیال ازموینه ده."
+
+  so:
+    label: "Soomaali"
+    ai_disclosure: "Waxad la hadlayd caawiyaha AI."
+    disclosure_patterns: ["caawiyaha AI", "caawiyaha virtual"]
+    opt_out_words: ["stop", "joji", "saari", "dhammaystir"]
+    opt_in_words: ["start", "dalxiiso", "dib u akoon"]
+    help_words: ["caawin", "help", "info"]
+    human_request: ["waxaan jecepay in la hadlo nolosha", "waxaan jecepay in la hadlo qof", "la hadal wakiilka"]
+    complaint: ["shakhsiyaad", "waxaan jecepay in aan shakhsiyaad geliyo"]
+    opt_out_confirmation: "{business} obuneyskaaga lama odhan doonto. Jawaab START haddii aad rabto in aad dib u akoondo."
+    opt_out_failed: "Aanayna ku dhaqaaqin karin obuneyskaaga. Jawaab STOP mar kale ama la xiriir nala caawimo."
+    opt_in_confirmation: "{business} dib u akoonaysan."
+    help_reply: "{business}: furan su’aalaaga. Jawaab STOP haddii aad rabto in aad odhan doonto."
+    sample_sentence: "Tani waa barta caawiyaha AI."
+
+  or:
+    label: "ଓଡ଼ିଆ"
+    ai_disclosure: "ଆପଣ କୃତ୍ରିମ ବୁଦ୍ଧିମତ୍ତା ସହାୟକଙ୍କ ସହ କଥା ହେଉଛନ୍ତି।"
+    disclosure_patterns: ["କୃତ୍ରିମ ବୁଦ୍ଧିମତ୍ତା ସହାୟକ", "କୃତ୍ରିମ ବୁଦ୍ଧିମତ୍ତା", "ଭର୍ଚ୍ଚୁଆଲ ସହାୟକ"]
+    opt_out_words: ["stop", "ଅଟକାନ୍ତୁ", "ବାତିଲ", "ସମାପ୍ତ"]
+    opt_in_words: ["start", "ଜାରି", "ସବସ୍କ୍ରାଇବ"]
+    help_words: ["ସହାୟତା", "help", "info"]
+    human_request: ["ମୁଁ ଜଣେ ବ୍ୟକ୍ତିଙ୍କ ସହ କଥା ହେବାକୁ ଚାହୁଁଛି", "ମୁଁ ଜଣେ ମନୁଷ୍ୟଙ୍କ ସହ କଥା ହେବାକୁ ଚାହୁଁଛି", "ଏଜେଣ୍ଟଙ୍କ ସହ କଥା ହୁଅନ୍ତୁ"]
+    complaint: ["ଅଭିଯୋଗ", "ମୁଁ ଏକ ଅଭିଯୋଗ କରିବାକୁ ଚାହୁଁଛି"]
+    opt_out_confirmation: "{business} ସବସ୍କ୍ରିପସନ ବାତିଲ ହୋଇଛି। ପୁଣି ସବସ୍କ୍ରାଇବ କରିବାକୁ START ଲେଖନ୍ତୁ।"
+    opt_out_failed: "ଆମେ ଆପଣଙ୍କ ସବସ୍କ୍ରିପସନ ଅପଡେଟ କରି ପାରିଲୁନାହିଁ। ପୁଣି STOP ଲେଖନ୍ତୁ କିମ୍ବା ସାହାଯ୍ୟ ପାଇଁ ଆମ ସହ ଯୋଗାଯୋଗ କରନ୍ତୁ।"
+    opt_in_confirmation: "{business} କୁ ଆପଣ ପୁଣି ସବସ୍କ୍ରାଇବ ହୋଇଛନ୍ତି।"
+    help_reply: "{business}: ଆପଣଙ୍କ ପ୍ରଶ୍ନ ପଠାନ୍ତୁ। ସବସ୍କ୍ରିପସନ ବାତିଲ କରିବାକୁ STOP ଲେଖନ୍ତୁ।"
+    sample_sentence: "ଏହା କୃତ୍ରିମ ବୁଦ୍ଧିମତ୍ତା ସହାୟକଙ୍କ ଏକ ପରୀକ୍ଷା।"
+
+  zu:
+    label: "isiZulu"
+    ai_disclosure: "Usayithandana nomthuthgi wesi-AI."
+    disclosure_patterns: ["nomthuthgi wesi-AI", "thuthgi wesi-AI", "nomthuthgi virtual"]
+    opt_out_words: ["stop", "qeda", "khoma", "phuma"]
+    opt_in_words: ["start", "phinda", "ubuneke"]
+    help_words: ["thuthga", "help", "info"]
+    human_request: ["ngifuna ukuthandana nomuntu", "ngifuna ukuthandana nomnye", "thandana nomagent"]
+    complaint: ["isicondo", "ngifuna ukungxenyelela isicondo"]
+    opt_out_confirmation: "{business} ubuneke wakuvela. Chaza START ukuze ufake phakamindi futhi."
+    opt_out_failed: "{business} akwazi ukuphinda kokubhala. Chaza STOP kabusha noma uxhumane nami ukuze uthole thuthga."
+    opt_in_confirmation: "{business} ubuneke wathi wakamuva."
+    help_reply: "{business}: thumela umbuzo wakho. Chaza STOP ukuze uvumele."
+    sample_sentence: "Tani iyisiqulo sokuqala nomthuthgi wesi-AI."
+
+  jv:
+    label: "Basa Jawa"
+    ai_disclosure: "Anda lagi ngobrol karo asisten AI."
+    disclosure_patterns: ["asisten AI", "kecerdasan buatan", "asisten virtual"]
+    opt_out_words: ["stop", "hentikan", "batal", "selesai"]
+    opt_in_words: ["start", "lanjut", "langganan"]
+    help_words: ["pitulung", "help", "info"]
+    human_request: ["aku kepengin ngobrol karo wong", "aku kepengin ngobrol karo manungsa", "ngobrol karo agent"]
+    complaint: ["keluhan", "aku kepengin nyampeake keluhan"]
+    opt_out_confirmation: "Anda wis mbatalake langganan {business}. Balas START kanggo langganan maneh."
+    opt_out_failed: "Kami ora bisa nganyari langganan Anda. Balas STOP maneh utawa hubungi kami kanggo pitulung."
+    opt_in_confirmation: "Anda wis langganan maneh karo {business}."
+    help_reply: "{business}: kirim pitakon Anda. Balas STOP kanggo mbatalake langganan."
+    sample_sentence: "Iki minangka tes asisten AI."
+
+  lo:
+    label: "ລາວ"
+    ai_disclosure: "ທ່ານກຳລັງເວົ້າກັບຜູ້ຊ່ວຍ AI."
+    disclosure_patterns: ["ຜູ້ຊ່ວຍ AI", "ປັນຍາປະດິດ"]
+    opt_out_words: ["stop", "ຢຸດ", "ຍົກເລີກ", "ສິ້ນສຸດ"]
+    opt_in_words: ["start", "ສືບຕໍ່"]
+    help_words: ["ຊ່ວຍເຫຼືອ", "help", "info"]
+    human_request: ["ຂ້ອຍຢາກເວົ້າກັບຄົນ", "ຂ້ອຍຢາກເວົ້າກັບບຸກຄົນ", "ເວົ້າກັບຕົວແທນ"]
+    complaint: ["ຄຳຮ້ອງ", "ຂ້ອຍຢາກຍື່ນຄຳຮ້ອງ"]
+    opt_out_confirmation: "{business} ໄດ້ຍົກເລີກການສະໝັກຂອງທ່ານແລ້ວ. ພິມ START ເພື່ອສະໝັກຄືນ."
+    opt_out_failed: "ພວກເຮົາບໍ່ສາມາດອັບເດດການສະໝັກຂອງທ່ານ. ພິມ STOP ອີກເທື່ອໜຶ່ງ ຫຼື ຕິດຕໍ່ພວກເຮົາເພື່ອຊ່ວຍເຫຼືອ."
+    opt_in_confirmation: "{business} ທ່ານໄດ້ສະໝັກຄືນແລ້ວ."
+    help_reply: "{business}: ສົ່ງຄຳຖາມຂອງທ່ານ. ພິມ STOP ເພື່ອຍົກເລີກການສະໝັກ."
+    sample_sentence: "ນີ້ ແມ່ນການທົດສອບຂອງຜູ້ຊ່ວຍ AI."
+
+  my:
+    label: "မြန်မာ"
+    ai_disclosure: "သင်သည် AI အထောက်အကူပြုသူနှင့် စကားပြောနေပါသည်."
+    disclosure_patterns: ["AI အထောက်အကူပြုသူ", "အတုအယောင် ဉာဏ်ရည်"]
+    opt_out_words: ["stop", "ရပ်ပါ", "ပယ်ဖျက်", "အဆုံးသတ်"]
+    opt_in_words: ["start", "ဆက်ရန်", "စာရင်းသွင်း"]
+    help_words: ["အကူအညီ", "help", "info"]
+    human_request: ["ကျွန်ုပ်သည် လူ တစ်ယောက်နှင့် စကားပြောလိုသည်", "ကျွန်ုပ်သည် လူသားနှင့် စကားပြောလိုသည်", "ကိုယ်စားလှယ်နှင့် စကားပြောပါ"]
+    complaint: ["တိုင်ကြားမှု", "ကျွန်ုပ်သည် တိုင်ကြားမှု တင်လိုသည်"]
+    opt_out_confirmation: "{business} ၏ စာရင်းသွင်းမှုကို ပယ်ဖျက်ပြီးပါပြီ. ပြန်လည်စာရင်းသွင်းရန် START ကို ရိုက်ထည့်ပါ."
+    opt_out_failed: "ကျွန်ုပ်တို့သည် စာရင်းသွင်းမှုကို အပ်ဒိတ်လုပ်၍ မရပါ. STOP ကို ထပ်မံရိုက်ထည့်ပါ သို့မဟုတ် အကူအညီအတွက် ကျွန်ုပ်တို့နှင့် ဆက်သွယ်ပါ."
+    opt_in_confirmation: "{business}သို့ ပြန်လည်စာရင်းသွင်းပြီးပါပြီ."
+    help_reply: "{business}: မေးခွန်းကို ပို့ပါ. စာရင်းသွင်းမှုကို ပယ်ဖျက်ရန် STOP ကို ရိုက်ထည့်ပါ."
+    sample_sentence: "ဒါသည် AI အထောက်အကူပြုသူ၏ စမ်းသပ်မှုဖြစ်ပါသည်."
+
+  wuu:
+    label: "吳語"
+    ai_disclosure: "侬正拉搭 AI 助手话."
+    disclosure_patterns: ["AI 助手", "人工智能", "虚拟助手"]
+    opt_out_words: ["stop", "停止", "取消", "结束"]
+    opt_in_words: ["start", "继续", "订阅"]
+    help_words: ["帮助", "help", "info"]
+    human_request: ["侬想拉搭个人话", "侬想拉搭真人话", "拉搭客服话"]
+    complaint: ["投诉", "侬想提投诉"]
+    opt_out_confirmation: "{business}已退订。回复 START 可重新订阅。"
+    opt_out_failed: "无法更新您的订阅。请再次回复 STOP，或联系我们获取帮助。"
+    opt_in_confirmation: "{business}已重新订阅。"
+    help_reply: "{business}：请发送您的疑问。回复 STOP 可退订。"
+    sample_sentence: "这是 AI 助手的测试。"
+
+  yue:
+    label: "粵語"
+    ai_disclosure: "你而家正同 AI 助手傾緊計."
+    disclosure_patterns: ["AI 助手", "人工智能", "虛擬助手"]
+    opt_out_words: ["stop", "停止", "取消", "結束"]
+    opt_in_words: ["start", "繼續", "訂閱"]
+    help_words: ["幫助", "help", "info"]
+    human_request: ["我想同真人傾下計", "我想同人工客服傾下計", "同座席傾下計"]
+    complaint: ["投訴", "我想投訴"]
+    opt_out_confirmation: "{business}已退訂。回覆 START 可重新訂閱。"
+    opt_out_failed: "我哋不能更新您的訂閱。請再次回覆 STOP，或聯絡我們獲取幫助。"
+    opt_in_confirmation: "{business}已重新訂閱。"
+    help_reply: "{business}：請發送您的疑問。回覆 STOP 可退訂。"
+    sample_sentence: "呢個係 AI 助手嘅測試."
+
+  km:
+    label: "ភាសាខ្មែរ"
+    ai_disclosure: "អ្នកកំពុងនិយាយជាមួយអ្នកជំនួយ AI."
+    disclosure_patterns: ["អ្នកជំនួយ AI", "ជំនួយ AI"]
+    opt_out_words: ["stop", "បញ្ឈប់", "លុបចោល", "បញ្ចប់"]
+    opt_in_words: ["start", "បន្ត"]
+    help_words: ["ជំនួយ", "help", "info"]
+    human_request: ["ខ្ញុំចង់និយាយជាមួយមនុស្ស", "ខ្ញុំចង់និយាយជាមួយបុគ្គល", "និយាយជាមួយភ្នាក់ងារ"]
+    complaint: ["ពាក្យបណ្តឹង", "ខ្ញុំចង់ដាក់ពាក្យបណ្តឹង"]
+    opt_out_confirmation: "{business} បានលុបចោលការជាវរបស់អ្នក. សូមសរសេរ START ដើម្បីបន្ត."
+    opt_out_failed: "យើងមិនអាចធ្វើបច្ចុប្បន្នភាពការជាវរបស់អ្នកបានទេ. សូមសរសេរ STOP ម្តងទៀត ឬទាក់ទងយើងសម្រាប់ជំនួយ."
+    opt_in_confirmation: "{business} បានបន្តការជាវរបស់អ្នកឡើងវិញ."
+    help_reply: "{business}: សូមផ្ញើសំណួររបស់អ្នក. សូមសរសេរ STOP ដើម្បីលុបចោលការជាវ."
+    sample_sentence: "នេះជាការសាកល្បងអ្នកជំនួយ AI."
+
+  ceb:
+    label: "Binisaya"
+    ai_disclosure: "Ikaw nag-estorya sa AI assistant."
+    disclosure_patterns: ["AI assistant", "artipisyal nga katalinuhan", "virtual assistant"]
+    opt_out_words: ["stop", "ihunong", "kanselahon", "taposon"]
+    opt_in_words: ["start", "ipadayon", "mag_subscribe"]
+    help_words: ["tabang", "help", "info"]
+    human_request: ["gusto ko nga makigsulti sa usa ka tawo", "gusto ko nga makigsulti sa usa ka persona", "makigsulti sa ahente"]
+    complaint: ["reklamo", "gusto ko nga magsumite og reklamo"]
+    opt_out_confirmation: "Gikansela na ang imong subscription sa {business}. Tubaga ang START aron maka-subscribe pag-usab."
+    opt_out_failed: "Wa mi makapa-update sa imong subscription. Tubaga pag-usab ang STOP o kontaka mi para sa tabang."
+    opt_in_confirmation: "Na-subscribe ka na pag-usab sa {business}."
+    help_reply: "{business}: ipadala ang imong pangutana. Tubaga ang STOP aron makansela."
+    sample_sentence: "Kini mao ang pagsulay sa AI assistant."
+
+  ha:
+    label: "Hausa"
+    ai_disclosure: "Kana magana da taimakon AI."
+    disclosure_patterns: ["taimakon AI", "taimakon virtual"]
+    opt_out_words: ["stop", "dakatar", "soke", "kammala"]
+    opt_in_words: ["start", "ci gaba"]
+    help_words: ["taimako", "help", "info"]
+    human_request: ["na so in yi magana da mutum", "na so in yi magana da wani mutum", "yi magana da wakili"]
+    complaint: ["shikayci", "na so in gabatar da shikayci"]
+    opt_out_confirmation: "{business} ka soke subscription-ka. Amsa START don komawa."
+    opt_out_failed: "Ba mu iya sake gyara subscription-ka ba. Amsa STOP cikin gari ko tuntuɓe mu don taimako."
+    opt_in_confirmation: "{business} ka sake jin subscription."
+    help_reply: "{business}: aika tambaya-ka. Amsa STOP don soke subscription."
+    sample_sentence: "Wannan shi ne gwajin taimakon AI."
+
+  ig:
+    label: "Igbo"
+    ai_disclosure: "I na-ekwu na nkuzi AI."
+    disclosure_patterns: ["nkuzi AI", "virtual nkuzi"]
+    opt_out_words: ["stop", "kagbu", "gbachie", "ikpe"]
+    opt_in_words: ["start", "gafee", "banye"]
+    help_words: ["nnuta", "help", "info"]
+    human_request: ["m choro ime ekwu na mmadu", "m choro ime ekwu na onye", "ekwu na onye ndu"]
+    complaint: ["itarị", "m choro ime nye itarị"]
+    opt_out_confirmation: "{business} egbuola subscription gị. Ziga START iji banye ọzọ."
+    opt_out_failed: "Anyị enweghị ike igbanwe subscription gị. Ziga STOP ọzọ ma ọ bụ kwuo anyị maka nnuta."
+    opt_in_confirmation: "{business} egbuola subscription gị site na mgbe."
+    help_reply: "{business}: ziga mkpanaka gị. Ziga STOP iji gbachie subscription."
+    sample_sentence: "Ovo bu nkuzi AI."
+
+  lb:
+    label: "Lëtzebuergesch"
+    ai_disclosure: "Dir schwätzt mat engem AI-Assistent."
+    disclosure_patterns: ["AI-Assistent", "kënschtlech Intelligenz", "virtuellen Assistent"]
+    opt_out_words: ["stop", "stoppe", "annuléieren", "fäerdeg"]
+    opt_in_words: ["start", "weider", "abonnéieren"]
+    help_words: ["hëllef", "help", "info"]
+    human_request: ["ech wëll mat enger Persoun schwätzen", "ech wëll mat enger Mënsch schwätzen", "mat engem Agent schwätzen"]
+    complaint: ["beschwerden", "ech wëll eng Beschwerden afüllen"]
+    opt_out_confirmation: "{business} gouf ofgemellt. Äntwert START fir erëm unzemellen."
+    opt_out_failed: "Mir konnten Äert Abonnement net aktualiséieren. Äntwert erëm STOP oder kontaktéiert eis fir Hëllef."
+    opt_in_confirmation: "{business} sidd erëm abonnéiert."
+    help_reply: "{business}: schéck Är Fro. Äntwert STOP fir ofzemellen."
+    sample_sentence: "Dëst ass e Test vum AI-Assistent."
+
+  nn:
+    label: "Nynorsk"
+    ai_disclosure: "Du snakkar med ein AI-assistent."
+    disclosure_patterns: ["AI-assistent", "kunstig intelligens", "virtuell assistent"]
+    opt_out_words: ["stop", "stopp", "avbryt", "avslutt"]
+    opt_in_words: ["start", "fortsetje", "abonner"]
+    help_words: ["hjelp", "help", "info"]
+    human_request: ["eg vil snakke med ein person", "eg vil snakke med eit menneske", "snakk med ein agent"]
+    complaint: ["klage", "eg vil levere ein klage"]
+    opt_out_confirmation: "{business} har sagt opp abonnementet ditt. Svar START for å abonnere igjen."
+    opt_out_failed: "Vi kunne ikkje oppdatere abonnementet ditt. Svar STOP igjen eller ta kontakt med oss for hjelp."
+    opt_in_confirmation: "{business} har du abonnert på igjen."
+    help_reply: "{business}: send spørsmålet ditt. Svar STOP for å seie opp abonnementet."
+    sample_sentence: "Dette er ein test av AI-assistenten."
+
+  be:
+    label: "Беларуская"
+    ai_disclosure: "Вы размаўляеце з асістэнтам штучнага інтэлекту."
+    disclosure_patterns: ["асістэнт штучнага інтэлекту", "штучнага інтэлекту", "віртуальны асістэнт"]
+    opt_out_words: ["stop", "спыніць", "адмяніць", "завяршыць"]
+    opt_in_words: ["start", "працягнуць", "падпісацца"]
+    help_words: ["дапамога", "help", "info"]
+    human_request: ["я хачу пагаварыць з чалавекам", "я хачу пагаварыць з адным чалавекам", "пагаварыце з агентам"]
+    complaint: ["скарга", "я хачу падаць скаргу"]
+    opt_out_confirmation: "Вы адпісаліся ад {business}. Адкажыце START, каб падпісацца зноў."
+    opt_out_failed: "Мы не змаглі абнавіць вашу падпіску. Адкажыце STOP зноў або звяжыцеся з намі для дапамогі."
+    opt_in_confirmation: "Вы зноў падпісаліся на {business}."
+    help_reply: "{business}: адпраўце ваша пытанне. Адкажыце STOP, каб адпісацца."
+    sample_sentence: "Гэта тэст асістэнта штучнага інтэлекту."
+
+  ky:
+    label: "Кыргызча"
+    ai_disclosure: "Сіз жасалма интеллект жардамчысы менен сүйлөшүп жатасыз."
+    disclosure_patterns: ["жасалма интеллект жардамчысы", "жасалма интеллект", "виртуалдуу жардамчы"]
+    opt_out_words: ["stop", "токтотуу", "жокко чыгаруу", "аягына чыгаруу"]
+    opt_in_words: ["start", "улоо", "катталуу"]
+    help_words: ["көмөк", "help", "info"]
+    human_request: ["мен адам менен сөйлеским келет", "мен бир адам менен сөйлеским келет", "мен агент менен сөйлеским келет"]
+    complaint: ["арыз", "мен арыз бергим келет"]
+    opt_out_confirmation: "{business} жазылууңузду жокко чыгардыңыз. Кайра катталуу үчүн START жазыңыз."
+    opt_out_failed: "Жазылууну жаңырта албадык. STOP кайта жазыңыз же жардам үчүн биз менен байланышыңыз."
+    opt_in_confirmation: "{business} жазылууңузга кайра катталдыңыз."
+    help_reply: "{business}: сурооңызды жөнөтүңүз. Жазылууну жокко чыгаруу үчүн STOP жазыңыз."
+    sample_sentence: "Бул жасалма интеллект жардамчысынын сыноосу."
+
+  mi:
+    label: "Te Reo Māori"
+    ai_disclosure: "Kei te korero koe ki te ai assistene."
+    disclosure_patterns: ["ai assistene", "ai assistene virtual"]
+    opt_out_words: ["stop", "whakamutua", "whakakore", "whakamutunga"]
+    opt_in_words: ["start", "tonu"]
+    help_words: ["āwhina", "help", "info"]
+    human_request: ["e hiahia ana ahau ki te korero ki te tangata", "korero ki te kaiwhakahaere"]
+    complaint: ["rūpe", "e hiahia ana ahau ki te whakaatu rūpe"]
+    opt_out_confirmation: "{business} kua whakakorehia te hunga subscriptions. Whakaaeti START ki te huri noa."
+    opt_out_failed: "Kao rawa mātou ki te whakatika i tō hunga subscriptions. Whakaaeti STOP anō, ā, whakapāki ki a mātou mō te āwhina."
+    opt_in_confirmation: "{business} kua huri noa koe ki te subscriptions."
+    help_reply: "{business}: tūtohi tō pānui. Whakaaeti STOP ki te whakakore i te subscriptions."
+    sample_sentence: "Tēnei he whakamātautau ki te ai assistene."
+
+  oc:
+    label: "Occitan"
+    ai_disclosure: "Parlas amb un assistent d'IA."
+    disclosure_patterns: ["assistent d ia", "intelligéncia artificiala", "assistent virtual"]
+    opt_out_words: ["stop", "aturar", "anular", "finir"]
+    opt_in_words: ["start", "contunhar", "abonar"]
+    help_words: ["ajuda", "help", "info"]
+    human_request: ["vòli parlar amb una persona", "vòli parlar amb un uman", "parlar amb un agent"]
+    complaint: ["reclamacion", "vòli presentar una reclamacion"]
+    opt_out_confirmation: "{business} t'ès desabonat. Respond START per tornar-t'hi abonar."
+    opt_out_failed: "Non am podut actualizar ton abonament. Respond STOP de nòu o contacta-nos per ajuda."
+    opt_in_confirmation: "{business} t'ès abonat de nòu."
+    help_reply: "{business}: enviá ta question. Respond STOP per te desabonar."
+    sample_sentence: "Aqueste es un ensai de l'assistent d'IA."
+
+  tg:
+    label: "Тоҷикӣ"
+    ai_disclosure: "Шумо бо ёвари сунъии зеҳн гап мезанед."
+    disclosure_patterns: ["ёварии сунъии зеҳн", "ёвари сунъии зеҳн", "сунъии зеҳн", "ёвари виртуалӣ"]
+    opt_out_words: ["stop", "боз истодан", "бекор кардан", "ҳотима додан"]
+    opt_in_words: ["start", "даўм додан", "обуна кардан"]
+    help_words: ["ёрӣ", "help", "info"]
+    human_request: ["ман мехостам бо шахс гап занам", "ман мехостам бо намоянда гап занам"]
+    complaint: ["шикоят", "ман мехоҳам шикоят пешниҳод кунам"]
+    opt_out_confirmation: "Обунаи Шумо аз {business} бекор шуд. Барои обуна шудан дубора START нависед."
+    opt_out_failed: "Мо натавонистем обунаи шуморо нав созем. Дубора STOP нависед ё барои ёрӣ бо мо тамос гиред."
+    opt_in_confirmation: "{business} дубора обуна шудед."
+    help_reply: "{business}: саволи худро фиристед. Барои бекор кардани обуна STOP нависед."
+    sample_sentence: "Ин озмоиши ёвари сунъии зеҳн аст."
+
+  ff:
+    label: "Fulfulde"
+    ai_disclosure: "O ootii ma e taafolde AI."
+    disclosure_patterns: ["taafolde AI", "taafolde"]
+    opt_out_words: ["stop", "yimbe", "faggol", "jeyte"]
+    opt_in_words: ["start", "dumi"]
+    help_words: ["taari", "help", "info"]
+    human_request: ["mi yooyi e golle", "mi yooyi e taafolde", "mi yooyi e taafolde AI"]
+    complaint: ["taari", "mi yooyi e taari"]
+    opt_out_confirmation: "{business} o yimbe. Bugal START ngam taari kono."
+    opt_out_failed: "A no oieri ngam yaltinde subscription-o. Bugal STOP kono walla a waawi e taari."
+    opt_in_confirmation: "{business} o taari kono."
+    help_reply: "{business}: yaltinde soowal-o. Bugal STOP ngam yimbe."
+    sample_sentence: "Eni ngam taafolde AI."
+
+  kea:
+    label: "Kabuverdianu"
+    ai_disclosure: "Tu ta fala ku un assistente di IA."
+    disclosure_patterns: ["assistente di IA", "inteligência artificial", "assistente virtual"]
+    opt_out_words: ["stop", "para", "cancela", "termina"]
+    opt_in_words: ["start", "continua", "assina"]
+    help_words: ["ajuda", "help", "info"]
+    human_request: ["kuero fala ku un pessoa", "fala ku un ser humano", "fala ku un agente"]
+    complaint: ["reclamaçon", "kuero faze un reclamaçon"]
+    opt_out_confirmation: "{business} tu foi desinscrevi. Responde START para te inscrevi de novo."
+    opt_out_failed: "Nun foi possível atualizar a tua subscrição. Responde STOP outra vez ou fala connosco para ajuda."
+    opt_in_confirmation: "{business} tu foste inscrita de novo."
+    help_reply: "{business}: manda a tua pergunta. Responde STOP para te desinscrevi."
+    sample_sentence: "Isto é um teste do assistente di IA."
+
+  ku:
+    label: "Kurdî"
+    ai_disclosure: "Tu bi assistanteke.ai diaxivî."
+    disclosure_patterns: ["assistanteke.ai", "zarkavî"]
+    opt_out_words: ["stop", "raweste", "betalke", "qedke"]
+    opt_in_words: ["start", "domke", "abonebe"]
+    help_words: ["yaram", "help", "info"]
+    human_request: ["ez dixwazim bi kesakî biaxivim", "ez dixwazim bi mirovekî biaxivim", "ez dixwazim bi ajanterî biaxivim"]
+    complaint: ["gazinc", "ez dixwazim gazincê bikim"]
+    opt_out_confirmation: "{business} tu ji aboneyê derxistî. Ji bo dubare abone bibin START binivîse."
+    opt_out_failed: "Me nikarî aboneyê te nouke. STOP dubare binivîse an bi me re têkilî dayne."
+    opt_in_confirmation: "{business} tu dubare abone bûyî."
+    help_reply: "{business}: pirsa xwe bişîne. Ji bo derketina aboneyê STOP binivîse."
+    sample_sentence: "Ev testa assistanteke.ai ye."
+
+  lg:
+    label: "Luganda"
+    ai_disclosure: "Okwogera n'omuyambi w'AI."
+    disclosure_patterns: ["omuyambi w'AI", "akakiiko k'AI", "omuyambi w'okuziba"]
+    opt_out_words: ["stop", "kola", "katamu", "omaliza"]
+    opt_in_words: ["start", "gerageranya", "jja"]
+    help_words: ["ttera", "help", "info"]
+    human_request: ["nsonde okwogera n'omuntu", "nsonde okwogera n'omuntu omulamu", "nsonde okwogera n'omuyambi"]
+    complaint: ["kubonero", "nsonde okwongera kubonero"]
+    opt_out_confirmation: "{business} okyaddirako. Vvuza START kutiwamuho okusubiramu."
+    opt_out_failed: "Twatwala kukyusa obukulembe bwo. Vvuza STOP obulala oba okusaba ttera."
+    opt_in_confirmation: "{business} okyaddirako obulala."
+    help_reply: "{business}: terera owabuuzo. Vvuza STOP okuvaamuho."
+    sample_sentence: "Enno yo ekisanyuzo ky'omuyambi w'AI."
+
+  ln:
+    label: "Lingala"
+    ai_disclosure: "O kobanda na mokonzi ya AI."
+    disclosure_patterns: ["mokonzi ya AI", "bokoki ya AI", "mokonzi virtual"]
+    opt_out_words: ["stop", "tia", "futa", "pesa"]
+    opt_in_words: ["start", "koma", "bongisa"]
+    help_words: ["bonisa", "help", "info"]
+    human_request: ["nalanda kokombola na mobali", "nalanda kokombola na moto", "nalanda kokombola na mokonzi"]
+    complaint: ["malamu", "nalanda kobongisa malamu"]
+    opt_out_confirmation: "{business} o tiyé. Boma START mpo na kobongisa."
+    opt_out_failed: "Bango bazingi kokesama subscription-o. Boma STOP mibale kelia tella bonisa."
+    opt_in_confirmation: "{business} o bongisami."
+    help_reply: "{business}: pota mosalo-o. Boma STOP mpo na kotiya."
+    sample_sentence: "Ezi ezali teste ya mokonzi ya AI."
+
+  luo:
+    label: "Dholuo"
+    ai_disclosure: "O kuonyo ne muonyo wa AI."
+    disclosure_patterns: ["muonyo wa AI", "ai assistant", "artificial intelligence"]
+    opt_out_words: ["stop", "yiro", "tek", "malo"]
+    opt_in_words: ["start", "dhiang", "obong"]
+    help_words: ["tony", "help", "info"]
+    human_request: ["ni odhieko ni otieno", "ni odhieko ni otieno ni otien", "ni odhieko ni muonyo"]
+    complaint: ["mar", "ni odhieko ni mar"]
+    opt_out_confirmation: "{business} o yiro. Bugal START ngam obong kono."
+    opt_out_failed: "A ni odhi ngam yaltinde subscription-o. Bugal STOP kono walla a waawi tony."
+    opt_in_confirmation: "{business} o obong kono."
+    help_reply: "{business}: yaltinde soowal-o. Bugal STOP ngam yiro."
+    sample_sentence: "Eno ni teso ya muonyo wa AI."
+
+  nso:
+    label: "Sepedi"
+    ai_disclosure: "O re kgonagala le modiri wa AI."
+    disclosure_patterns: ["modiri wa AI", "tshoba ya AI", "modiri wa botho"]
+    opt_out_words: ["stop", "emma", "lele", "phathela"]
+    opt_in_words: ["start", "gobola", "lebelela"]
+    help_words: ["thuso", "help", "info"]
+    human_request: ["nlwana go bulela le motho", "nlwana go bulela le motho yo monotone", "nlwana go bulela le modiri"]
+    complaint: ["puso", "nlwana go dirisa puso"]
+    opt_out_confirmation: "{business} o emme. Buisa START go lebelela gape."
+    opt_out_failed: "Ga re kgone go feletsa subscription-ya gago. Buisa STOP gape goba re thuse."
+    opt_in_confirmation: "{business} o lebelela gape."
+    help_reply: "{business}: rumella buledi-ya gago. Buisa STOP go emme."
+    sample_sentence: "Teno ke tshomo ya modiri wa AI."
+
+  ny:
+    label: "Chichewa"
+    ai_disclosure: "Mukuwonera pamodzi ndi wolemba wa AI."
+    disclosure_patterns: ["wolemba wa AI", "makamu a AI", "wolemba wa virtual"]
+    opt_out_words: ["stop", "ima", "siya", "maliza"]
+    opt_in_words: ["start", "pitirizirani", "lemba"]
+    help_words: ["thuso", "help", "info"]
+    human_request: ["ndikufuna kuwonera pamodzi ndi munthu", "ndikufuna kuwonera pamodzi ndi munthu wonyé", "ndikufuna kuwonera pamodzi ndi wolemba"]
+    complaint: ["malenga", "ndikufuna kuchita malenga"]
+    opt_out_confirmation: "{business} wathoza kulembanso. Bwerani START kuti lembanso."
+    opt_out_failed: "Tiyinga kusintha subscription-ya wanu. Bwerani STOP pamapeto kapena kuti thuso."
+    opt_in_confirmation: "{business} mukulemba pamapeto."
+    help_reply: "{business}: tumizirani funso wanu. Bwerani STOP kuti muleme."
+    sample_sentence: "Uwu ndi mayeso a wolemba wa AI."
+
+  sd:
+    label: "سنڌي"
+    ai_disclosure: "او مصنوعي ذهانت جي مددگار سان ڳالهايو ٿا."
+    disclosure_patterns: ["مصنوعي ذهانت", "مددگار", "مجازي مددگار"]
+    opt_out_words: ["stop", "روکو", "منسوخ", "ختم"]
+    opt_in_words: ["start", "جاري", "سبسڪرائب"]
+    help_words: ["مدد", "help", "info"]
+    human_request: ["مان چاهيان ٿو ته ڪنهن انسان سان ڳالهايان", "مان چاهيان ٿو ته ڪنهن شخص سان ڳالهايان", "مان چاهيان ٿو ته ايجنٽ سان ڳالهايان"]
+    complaint: ["شڪايت", "مان شڪايت ڪرڻ چاهيان ٿو"]
+    opt_out_confirmation: "{business} مان توهان جي سبسڪرپشن منسوخ ڪئي آهي. ٻيهر سبسڪرائب ڪرڻ لاءِ START لکيو."
+    opt_out_failed: "اسان توهان جي سبسڪرپشن اپڊيٽ نه ڪري سگهياسين. ٻيهر STOP لکيو يا مدد لاءِ اسان سان رابطو ڪريو."
+    opt_in_confirmation: "{business} مان توهان ٻيهر سبسڪرائب ٿي ويا آهيو."
+    help_reply: "{business}: توهان جو سوال موڪليو. سبسڪرپشن منسوخ ڪرڻ لاءِ STOP لکيو."
+    sample_sentence: "اهو مصنوعي ذهانت جي مددگار جو ٽيسٽ آهي."
+
+  sn:
+    label: "Shona"
+    ai_disclosure: "Unorwadzira ne mutsi wakai weAI."
+    disclosure_patterns: ["mutsi wakai weAI", "mutsi wakai", "mutsi wakavharwa"]
+    opt_out_words: ["stop", "roma", "tsima", "maliza"]
+    opt_in_words: ["start", "endesa", "bva"]
+    help_words: ["tichena", "help", "info"]
+    human_request: ["ndinodya kusiyana ne munhu", "ndinodya kusiyana ne munhu anoda", "ndinodya kusiyana ne mutsi"]
+    complaint: ["nkubvu", "ndinodya kusimba nkubvu"]
+    opt_out_confirmation: "{business} ware roma. Bva START kutiware bva."
+    opt_out_failed: "Asina kusengetsa subscription-ya yako. Bva STOP kabare kureba tichena."
+    opt_in_confirmation: "{business} wakabva."
+    help_reply: "{business}: rumbija munyoro wakako. Bva STOP kuti ware roma."
+    sample_sentence: "Iyi ndi testo ya mutsi wakai weAI."
+
+  umb:
+    label: "Umbundu"
+    ai_disclosure: "Ukatendelela na umondyangi wa AI."
+    disclosure_patterns: ["umondyangi wa AI", "ai assistant", "artificial intelligence"]
+    opt_out_words: ["stop", "paka", "futa", "koma"]
+    opt_in_words: ["start", "phinda", "faka"]
+    help_words: ["thuthga", "help", "info"]
+    human_request: ["ndisoka ukukonda na munhu", "ndisoka ukukonda na munhu mutyamu", "ndisoka ukukonda na umondyangi"]
+    complaint: ["malungelo", "ndisoka ukuyimba malungelo"]
+    opt_out_confirmation: "{business} wapaka. Buga START ukuze ufake phakamindi futhi."
+    opt_out_failed: "{business} hakwazi ukuphinda kokubhala. Buga STOP kabusha noma uxhumane nami ukuze uthole thuthga."
+    opt_in_confirmation: "{business} ubuneke wathi wakamuva."
+    help_reply: "{business}: thumela umbuzo wakho. Buga STOP ukuze uvumele."
+    sample_sentence: "Eni ndi teso ya umondyangi wa AI."
+
+  wo:
+    label: "Wolof"
+    ai_disclosure: "Yoon dem na ci AI."
+    disclosure_patterns: ["dem na ci AI", "intelligance artifisièl", "assistant"]
+    opt_out_words: ["stop", "jamm", "donal", "futt"]
+    opt_in_words: ["start", "def", "bogel"]
+    help_words: ["ndank", "help", "info"]
+    human_request: ["Naka dem ci wu nekk", "Naka dem ci wu nekk yu ñaan", "Naka dem ci agent"]
+    complaint: ["ndank", "Naka def ndank"]
+    opt_out_confirmation: "{business} wandank. Jamm START ngi def gëll."
+    opt_out_failed: "Nag def na ci subscription-yaako. Jamm STOP gëll walla ci ndank."
+    opt_in_confirmation: "{business} wa def gëll."
+    help_reply: "{business}: def na nga def. Jamm STOP ngi ndank."
+    sample_sentence: "Yoon dem na ci AI ndi testo."
+
+  xh:
+    label: "isiXhosa"
+    ai_disclosure: "Uyathandana nomthuthgi we-AI."
+    disclosure_patterns: ["nomthuthgi we-AI", "thuthgi we-AI", "nomthuthgi virtual"]
+    opt_out_words: ["stop", "qeda", "khoma", "phuma"]
+    opt_in_words: ["start", "phinda", "faka"]
+    help_words: ["thuthga", "help", "info"]
+    human_request: ["ngifuna ukuxhumana nomuntu", "ngifuna ukuxhumana nomnye", "thandana nomagent"]
+    complaint: ["isicondo", "ngifuna ukungxenyelela isicondo"]
+    opt_out_confirmation: "{business} ubuneke wakuvela. Chaza START ukuze ufake phakamindi futhi."
+    opt_out_failed: "{business} akwazi ukuphinda kokubhala. Chaza STOP kabusha noma uxhumane nami ukuze uthole thuthga."
+    opt_in_confirmation: "{business} ubuneke wathi wakamuva."
+    help_reply: "{business}: thumela umbuzo wakho. Chaza STOP ukuze uvumele."
+    sample_sentence: "Yoni yoku hlola nomthuthgi we-AI."

@@ -55,31 +55,42 @@ def _as_utc(value: datetime) -> datetime:
     return value.astimezone(timezone.utc)
 
 
-def ai_disclosure_present(greeting: str) -> bool:
-    """True when the greeting identifies the agent as automated.
+def ai_disclosure_present(greeting: str, language: str | None = None) -> bool:
+    """Whether a greeting discloses an automated agent in ``language``.
 
-    The agent pipeline introduces itself with the tenant's greeting, so this is
-    the moment a caller learns whether they are talking to a machine. A greeting
-    such as "Thanks for calling Bright Smile Dental, this is Alex" names a human
-    voice and gives no automated-agent signal -- which is why the check exists
-    and the dashboard flags it (see docs/COMPLIANCE.md).
+    With no language argument the original English terms are retained for
+    backwards-compatible callers.  When a call language is supplied, only that
+    language's validated P32 disclosure phrases are used; an unready language
+    fails closed instead of being checked against English text.
     """
-    text = (greeting or "").lower()
-    return any(term in text for term in DISCLOSURE_TERMS)
+    if language is None:
+        text = (greeting or "").lower()
+        return any(term in text for term in DISCLOSURE_TERMS)
+    from app.core.safety_phrases import disclosure_patterns, normalize_text
+
+    try:
+        patterns = disclosure_patterns(language)
+    except ValueError:
+        return False
+    text = normalize_text(greeting)
+    return any(normalize_text(pattern) in text for pattern in patterns)
 
 
-def ai_disclosure_compliant(greeting: str, *, required: bool) -> bool:
-    """Policy decision: is the greeting compliant given whether disclosure is
-    required (app.core.config.Settings.ai_disclosure_required)."""
-    return (not required) or ai_disclosure_present(greeting)
+def ai_disclosure_compliant(
+    greeting: str, *, required: bool, language: str | None = None
+) -> bool:
+    """Policy decision for required disclosure, optionally in the call language."""
+    return (not required) or ai_disclosure_present(greeting, language=language)
 
 
-def compliance_summary(*, greeting: str, disclosure_required: bool) -> dict:
+def compliance_summary(
+    *, greeting: str, disclosure_required: bool, language: str | None = None
+) -> dict:
     """A small, pure summary used by tests and available to the API layer."""
     return {
         "ai_disclosure_required": disclosure_required,
-        "ai_disclosure_present": ai_disclosure_present(greeting),
+        "ai_disclosure_present": ai_disclosure_present(greeting, language=language),
         "compliant": ai_disclosure_compliant(
-            greeting, required=disclosure_required
+            greeting, required=disclosure_required, language=language
         ),
     }

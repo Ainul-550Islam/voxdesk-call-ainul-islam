@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Sequence
 
+from app.core.data_policy import ensure_ai_disclosure
 from app.core.logging import log
 
 # pipecat ছাড়াও যেন টেক্সট ফাংশনগুলো import করা যায় (টেস্ট/স্ক্রিপ্টের জন্য)
@@ -326,16 +327,23 @@ def add_natural_opener(text: str, probability: float = 0.25) -> str:
 # ====================================================== 5. VARIED GREETING ==
 
 def vary_greeting(base: str, business_name: str, agent_name: str) -> str:
-    """প্রতিবার হুবহু একই greeting = রোবট ধরা পড়ে। সময় অনুযায়ী বদলায়।"""
+    """প্রতিবার হুবহু একই greeting = রোবট ধরা পড়ে। সময় অনুযায়ী বদলায়।
+
+    Every greeting discloses that the caller is speaking to an AI assistant
+    (EU AI Act Art. 50). A tenant's own greeting is used only when it already
+    discloses; otherwise the disclosure sentence is appended to it.
+    """
     hour = datetime.now().hour
     part = "Good morning" if hour < 12 else ("Good afternoon" if hour < 17 else "Good evening")
 
+    own = ensure_ai_disclosure(base) if (base or "").strip() else ""
     templates = [
-        base,
-        f"{part}, {business_name}, this is {agent_name}. How can I help?",
-        f"Thanks for calling {business_name}. {agent_name} speaking, what can I do for you?",
-        f"Hi, {business_name}, this is {agent_name}. What can I help you with today?",
+        f"{part}, {business_name}, this is {agent_name}, your AI virtual assistant. How can I help?",
+        f"Thanks for calling {business_name}. {agent_name} here, an AI assistant. What can I do for you?",
+        f"Hi, {business_name}, this is {agent_name}, an automated AI assistant. What can I help you with today?",
     ]
+    if own:
+        templates.insert(0, own)
     return random.choice(templates)
 
 

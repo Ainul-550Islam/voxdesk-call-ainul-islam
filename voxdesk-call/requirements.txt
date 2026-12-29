@@ -41,7 +41,13 @@ python-dotenv==1.2.2
 # 0.0.94 wheel source before this bump; provider packages moved one level
 # deeper (`pipecat.services.openai.llm` etc.) and the app now imports the
 # canonical paths. See docs/STEP10-*.md for the compatibility matrix.
-pipecat-ai[deepgram,openai,anthropic,google,elevenlabs,silero]==0.0.94
+pipecat-ai[deepgram,openai,anthropic,google,elevenlabs,silero,azure,assemblyai,cartesia,soniox,fish,whisper]==0.0.94
+# PlayHT is intentionally not an extra: its API shut down on 2025-12-31 and
+# app/agent/providers/registry.py keeps it non-selectable.
+azure-cognitiveservices-speech==1.42.0
+cartesia==2.0.17
+ormsgpack==1.7.0
+faster-whisper==1.1.1
 websockets==13.1
 soundfile==0.13.1
 noisereduce==3.0.3
@@ -92,9 +98,6 @@ alembic==1.14.0
 # Imported directly by provider/configuration validation and SAML parsing; pin
 # these instead of relying on incidental transitive availability.
 jsonschema==4.26.0
-# XLSX import parser; defusedxml is pinned below for safe XML parsing.
-openpyxl==3.1.5
-et-xmlfile==2.0.0
 lxml==6.1.1
 # Imported directly by app/platform_v2/whitelabel/dns.py (custom-domain DNS
 # verification). Already present transitively via email-validator; pinned here
@@ -115,8 +118,6 @@ h2==4.4.1
 # DTDs refused). Already present transitively via nltk; pinned so the import is
 # declared.
 defusedxml==0.7.1
-psycopg[binary]==3.3.10   # synchronous driver for scripts/create_lead_phone_index.py (CREATE INDEX CONCURRENTLY)
-regex==2026.12.19            # imported directly by app/services/contact_memory_service.py (was only a transitive dependency)
 azure-identity==1.27.0
 azure-keyvault-keys==4.11.3
 # Optional runtime adapters are version-pinned so configured Kubernetes/container
@@ -212,8 +213,8 @@ prometheus-client==0.21.0   # /metrics for Prometheus scraping
 redis==5.2.1                # cache + rate-limit backend (optional at runtime)
 
 # ---- Dev ----
-pytest==9.2.0
-pytest-asyncio==1.5.0
+pytest==8.3.4
+pytest-asyncio==0.25.0
 aiosqlite==0.20.0            # in-memory DB for the enum round-trip tests
 ruff==0.8.4
 

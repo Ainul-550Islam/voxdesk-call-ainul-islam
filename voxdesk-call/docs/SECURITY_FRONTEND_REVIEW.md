@@ -21,7 +21,7 @@ and an owner.
 | F-10 | Error surfaces | Pages that render an empty table on a failed request. | **Fixed for PART 15/16 pages** — alerts, conductor and the new roles page distinguish `loadError` from empty data and are tested for it (`app/dashboard/team/roles/__tests__/roles_page.test.tsx`). Older pages are audited in 17A. |
 | F-11 | Permissions in the UI | The roles editor could hide what the caller cannot grant. | **Fixed** — the catalogue returns `grantable`; the UI shows every permission but disables the ungrantable ones with a stated reason, and the server still refuses. |
 | F-12 | Dependency audit | `npm audit` runs in CI. | **Verified** — `.github/workflows/security-scan.yml`. `overrides` pins `postcss` and `source-map-js` to patched versions. |
-| F-13 | Device APIs | Microphone/camera could be requested by injected script. | **Fixed** — `Permissions-Policy` denies camera, microphone, geolocation, payment and USB. |
+| F-13 | Device APIs | Microphone/camera could be requested by injected script. | **Fixed, with two named exceptions** — `Permissions-Policy` denies camera, microphone, geolocation, payment and USB on every route, and is emitted per request from `dashboard-next/middleware.ts`. The exceptions are the two routes whose function *is* audio capture: the public call page `/c/<slug>` (P11) and the agent test-call panel `/dashboard/agents/<id>/test-call`. They get `microphone=(self)`, so the page itself may ask and a third-party frame may not (`frame-src 'none'` and `frame-ancestors 'none'` remain). The blanket deny was in fact tested: it made both pages fail `getUserMedia` before any application code ran, which the P11 browser check caught. |
 
 ## What this review is not
 

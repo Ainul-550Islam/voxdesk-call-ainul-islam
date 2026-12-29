@@ -16,7 +16,7 @@
 
 - **Measured host (`2026-11-10T04:23Z`)**: `2` logical vCPU (`Intel(R) Xeon(R) Processor @ 2.60GHz`),
   `1,982.8 MiB` RAM, Python `3.13.16`, Pipecat `0.0.94`, PostgreSQL `17` (local cluster, real
-  migrations to head `0091_call_debug_pcap_metadata`), Uvicorn single worker, no `--reload`.
+  migrations to head `0097_knowledge_source_sync`), Uvicorn single worker, no `--reload`.
 - **Mode 1 — default (CI) mode, `provider_fakes: true`**: exercises the real WebSocket media
   path and all first-party DSP with deterministic fakes for Deepgram STT, OpenAI LLM and
   ElevenLabs TTS. This is what the tables in §2 report. Artifacts:

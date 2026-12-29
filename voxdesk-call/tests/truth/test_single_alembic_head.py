@@ -85,7 +85,12 @@ def test_every_down_revision_exists() -> None:
 def test_the_head_matches_the_documented_head() -> None:
     revisions, parents, _ = _parse()
     head = sorted(set(revisions.values()) - parents)[0]
-    assert head.startswith("00"), f"unexpected revision id format: {head!r}"
+    # The convention is a zero-padded four-digit ordinal plus a slug. The old
+    # assertion pinned ``startswith("00")`` because the history had not reached
+    # 0100 yet; the trust layer's four revisions cross that boundary, so the rule
+    # is now the format itself rather than a prefix that encodes the same thing
+    # only until it doesn't.
+    assert re.fullmatch(r"\d{4}_[a-z0-9_]+", head), f"unexpected revision id format: {head!r}"
 
 
 def test_no_duplicate_revision_identifiers() -> None:

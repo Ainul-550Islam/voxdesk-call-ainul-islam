@@ -70,7 +70,13 @@ PRESETS: dict[str, LLMChoice] = {
 }
 
 #: The providers this factory can actually construct a service for.
-SUPPORTED_PROVIDERS = ("openai", "anthropic", "google")
+#:
+#: ``custom_ws`` (PART-1 / P0) is the customer-hosted model: the tenant runs the
+#: model behind their own WebSocket and we speak their documented frame
+#: protocol (``app.agent.providers.custom_llm_ws``). It is *not* in
+#: ``FALLBACK_ORDER``: falling back to a customer's own endpoint because an
+#: OpenAI key is missing would send a tenant's transcript to another vendor.
+SUPPORTED_PROVIDERS = ("openai", "anthropic", "google", "custom_ws")
 
 #: What each LLM provider integration can and cannot express. The pipeline
 #: consults this before registering tools: the agent's booking/escalation
@@ -80,7 +86,7 @@ SUPPORTED_PROVIDERS = ("openai", "anthropic", "google")
 #: entry means the pipeline must not silently promise barge-in it cannot give.
 LLM_CAPABILITIES: dict[str, dict[str, bool]] = {
     provider: _PROVIDER_CAPABILITIES[provider]
-    for provider in ("openai", "anthropic", "google")
+    for provider in ("openai", "anthropic", "google", "custom_ws")
 }
 
 # provider ডাউন হলে এই ক্রমে চেষ্টা হবে
@@ -114,6 +120,10 @@ def _api_key(provider: str) -> str:
         "openai": settings.openai_api_key,
         "anthropic": settings.anthropic_api_key,
         "google": settings.google_api_key,
+        # The customer-hosted provider's "credential" is its endpoint. The
+        # frame-signing secret is validated separately, at construction, so a
+        # half-configured deployment fails there rather than here.
+        "custom_ws": settings.custom_llm_ws_url,
     }.get(provider, "") or "").strip()
 
 
@@ -255,6 +265,20 @@ def build_llm(
                 max_tokens=max_tokens,
                 extra=structured_extra,
             ),
+        )
+
+    # ---- Customer-hosted LLM over WebSocket (PART-1 / P0) ----------------
+    if provider == "custom_ws":
+        from app.agent.providers.custom_llm_ws_service import CustomWebSocketLLMService
+
+        return CustomWebSocketLLMService(
+            url=settings.custom_llm_ws_url,
+            secret=settings.custom_llm_ws_secret,
+            model=model or settings.custom_llm_ws_model,
+            first_token_timeout_s=settings.custom_llm_ws_first_token_timeout_s,
+            # A local stub is allowed outside production only; the validator
+            # re-checks the URL and refuses a private host in production.
+            allow_private_hosts=not settings.is_production,
         )
 
     # Unreachable: the SUPPORTED_PROVIDERS guard above already rejected

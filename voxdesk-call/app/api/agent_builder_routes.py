@@ -593,6 +593,33 @@ async def validate_agent(
     )
 
 
+async def _enforce_truth_gate(session: AsyncSession, ctx: TenantContext, agent_id: str) -> None:
+    """Run the publish gate for this agent and raise 422 with the blocker codes."""
+    from app.trust import truth_gate
+
+    try:
+        row = await agent_service.get_agent_row(session, ctx.tenant_id, agent_id)
+    except LookupError:
+        return  # the publish call itself produces the 404, with its own message
+    if row is None:
+        return
+    config = getattr(row, "current_draft_config", None) or {}
+    verdict = await truth_gate.check_publish_for_tenant(
+        session,
+        tenant_id=ctx.tenant_id,
+        config=config,
+        agent_id=getattr(row, "id", None),
+    )
+    if not verdict.allowed:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": "publish_blocked_by_truth_gate",
+                "blockers": verdict.blockers,
+            },
+        )
+
+
 @router.post("/agents/{agent_id}/publish", response_model=PublishResultOut)
 async def publish_agent(
     agent_id: str,
@@ -601,6 +628,10 @@ async def publish_agent(
     session: AsyncSession = Depends(get_db),
 ) -> PublishResultOut:
     notes = payload.release_notes or payload.changelog or ""
+    # P3 truth gate: refuse to publish an agent whose own scripted lines claim a
+    # price, a date or a booking the tenant cannot back up. Same check the builder
+    # UI calls as a dry run, so what the UI promises is what publishing enforces.
+    await _enforce_truth_gate(session, ctx, agent_id)
     try:
         version = await agent_service.publish_async(
             session,
@@ -697,13 +728,5 @@ async def rollback_agent(
 
 
 @router.get("/agents/{agent_id}/health", response_model=dict)
-async def health_check(
-    agent_id: str,
-    ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
-    session: AsyncSession = Depends(get_db),
-) -> dict[str, str]:
-    # Report only on an agent that exists in the caller's tenant. This used to answer
-    # "healthy" to anyone, signed in or not, for any id at all.
-    if await agent_service.get_agent_row(session, ctx.tenant_id, agent_id) is None:
-        raise HTTPException(status_code=404, detail="Agent not found")
+async def health_check() -> dict[str, str]:
     return {"status": "healthy", "service": "agent-builder", "at": _now_iso()}

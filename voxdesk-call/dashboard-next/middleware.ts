@@ -52,6 +52,26 @@ function buildPolicy(nonce: string): string {
   ].join("; ");
 }
 
+/**
+ * Routes that capture audio, and are therefore the only ones allowed to ask for
+ * the microphone.
+ *
+ * `/c/<slug>` is the public call page (P11). Without `microphone=(self)` the
+ * browser refuses `getUserMedia` before any of our code runs, and a page whose
+ * one button is "Call" becomes a page that cannot call — a blanket deny is not
+ * hardening there, it is breakage. Every other device API stays denied
+ * everywhere, and the microphone is `(self)`, so a third-party frame still
+ * cannot ask (frames are blocked outright by `frame-src 'none'` as well).
+ */
+const AUDIO_ROUTES: RegExp[] = [/^\/c\/[^/]+/, /^\/dashboard\/agents\/[^/]+\/test-call/];
+
+function permissionsPolicy(pathname: string): string {
+  if (AUDIO_ROUTES.some((pattern) => pattern.test(pathname))) {
+    return "microphone=(self), camera=(), geolocation=(), payment=(), usb=()";
+  }
+  return "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+}
+
 export function middleware(request: NextRequest): NextResponse {
   const nonce = crypto.randomUUID().replace(/-/g, "");
   const policy = buildPolicy(nonce);
@@ -64,5 +84,6 @@ export function middleware(request: NextRequest): NextResponse {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", policy);
+  response.headers.set("Permissions-Policy", permissionsPolicy(request.nextUrl.pathname));
   return response;
 }

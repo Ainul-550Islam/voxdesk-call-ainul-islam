@@ -80,6 +80,7 @@ const ALL_CONSOLE_PAGES: readonly string[] = [
   "/dashboard/audit",
   "/dashboard/batch-calls",
   "/dashboard/billing",
+  "/dashboard/call-links",
   "/dashboard/calls",
   "/dashboard/campaigns",
   "/dashboard/chat-agents",
@@ -122,6 +123,7 @@ const ALL_CONSOLE_PAGES: readonly string[] = [
   "/dashboard/translation",
   "/dashboard/voice",
   "/dashboard/webhooks",
+  "/dashboard/whatsapp",
   "/dashboard/workflows",
   "/dashboard/workflows/library",
 ];

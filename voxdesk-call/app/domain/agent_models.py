@@ -81,7 +81,17 @@ class HandoffMode(str, enum.Enum):
 
 
 ALLOWED_LLM_PROVIDERS: frozenset[str] = frozenset(
-    {"anthropic", "openai", "google", "groq", "azure_openai", "bedrock", "custom"}
+    {
+        "anthropic",
+        "openai",
+        "google",
+        "groq",
+        "azure_openai",
+        "bedrock",
+        "custom",
+        # PART-1 / P0: customer-hosted model over their own WebSocket.
+        "custom_ws",
+    }
 )
 
 ALLOWED_VOICE_PROVIDERS: frozenset[str] = frozenset(

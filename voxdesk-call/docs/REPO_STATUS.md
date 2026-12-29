@@ -11,7 +11,7 @@ LIVE_FAKE = tested with fake providers. LIVE_PROVIDER = tested with a live provi
 - Source files: 1960; physical lines: 449787.
 - Registered app.routes entries: 1662 (not just unique HTTP paths).
 - Collected pytest nodes: 8163 (not executed population).
-- Alembic head: `0091_call_debug_pcap_metadata`; empty PostgreSQL upgrade: passed on disposable PostgreSQL; artifact `evidence/PART-1/empty-postgres-proof.json`.
+- Alembic head: `0097_knowledge_source_sync`; empty PostgreSQL upgrade: passed on disposable PostgreSQL; artifact `evidence/PART-1/empty-postgres-proof.json`.
 
 ## Evidence boundaries
 
@@ -91,4 +91,4 @@ p=measuremen...` | 0 | `evidence/PART-1/cmd/continuation-final-input-check.txt` 
 | `git diff --check -- app scripts tests docs services README.md` | 0 | `evidence/PART-1/cmd/continuation-source-diff-check.txt` |
 | `git diff --cached --check -- app scripts tests docs services README.md` | 0 | `evidence/PART-1/cmd/continuation-staged-source-check.txt` |
 
-The PART-1 report was never committed; re-run the commands above for current results.
+Disposition and unresolved blockers: `evidence/PART-1/REPORT.md`.

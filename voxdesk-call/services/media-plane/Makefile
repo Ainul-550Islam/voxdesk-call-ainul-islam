@@ -15,7 +15,11 @@ SRC_OBJS := $(BUILD_DIR)/src/jitter_buffer.o \
             $(BUILD_DIR)/src/spectral_denoise.o \
             $(BUILD_DIR)/src/g711.o \
             $(BUILD_DIR)/src/vad.o
-LIB := libvoxdesk_media.a
+# Built into $(BUILD_DIR), never beside the sources: truth gate
+# `tests/truth/test_repo_size_budget.py` forbids a tracked-or-present `.a` in
+# `services/media-plane/`, and this Makefile used to create exactly that path on
+# every `make all`, so the gate failed right after a successful build.
+LIB := $(BUILD_DIR)/libvoxdesk_media.a
 FOUNDATION_BIN := $(BUILD_DIR)/media_tests
 AUDIO_BIN := $(BUILD_DIR)/audio_tests
 
@@ -42,10 +46,10 @@ $(LIB): $(SRC_OBJS)
 	ar rcs $@ $^
 
 $(FOUNDATION_BIN): $(BUILD_DIR)/tests/test_main.o $(LIB)
-	$(CXX) $(CXXFLAGS) $(BUILD_DIR)/tests/test_main.o -L. -lvoxdesk_media -o $@
+	$(CXX) $(CXXFLAGS) $(BUILD_DIR)/tests/test_main.o -L$(BUILD_DIR) -lvoxdesk_media -o $@
 
 $(AUDIO_BIN): $(BUILD_DIR)/tests/test_audio.o $(LIB)
-	$(CXX) $(CXXFLAGS) $(BUILD_DIR)/tests/test_audio.o -L. -lvoxdesk_media -o $@
+	$(CXX) $(CXXFLAGS) $(BUILD_DIR)/tests/test_audio.o -L$(BUILD_DIR) -lvoxdesk_media -o $@
 
 clean:
 	rm -rf $(BUILD_DIR) $(LIB)

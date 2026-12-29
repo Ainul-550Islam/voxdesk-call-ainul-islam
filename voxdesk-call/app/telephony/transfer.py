@@ -39,6 +39,7 @@ from app.telephony.exceptions import (
     TelephonyAuthorizationError,
     TransferError,
 )
+from app.telephony import whatsapp_voice
 from app.telephony.idempotency import get_idempotency_lock
 from app.telephony.schemas import (
     CallTransferRequest,
@@ -353,6 +354,44 @@ def _normalize_transfer_destination(
         ) from exc
 
 
+def call_channel(call_session: TelephonyCallSession) -> str | None:
+    """``"whatsapp"`` when either leg carries the WhatsApp scheme, else ``None``.
+
+    This path is reached before a ``Call`` row exists in some flows, so the
+    addresses are what decide — the same detection the voice webhook applies
+    (``app.telephony.whatsapp_voice``).
+    """
+    if whatsapp_voice.is_whatsapp_call(
+        from_address=call_session.from_number, to_address=call_session.to_number
+    ):
+        return whatsapp_voice.CHANNEL_WHATSAPP
+    return None
+
+
+def refuse_whatsapp_pstn_transfer(
+    call_session: TelephonyCallSession, destination: str | None
+) -> None:
+    """Raise the same refusal the agent path returns (P12).
+
+    Twilio rejects a WhatsApp-to-PSTN leg outright, so this must fail *before*
+    any redirect is issued and any transfer record claims a human is being
+    reached.
+    """
+    refusal = whatsapp_voice.refusal_kind(call_channel(call_session), destination)
+    if refusal is None:
+        return
+    raise TransferError(
+        whatsapp_voice.pstn_transfer_refusal(None),
+        code="WHATSAPP_PSTN_TRANSFER_REFUSED",
+        detail={
+            "channel": whatsapp_voice.CHANNEL_WHATSAPP,
+            "reason": refusal,
+            "target_destination": destination,
+            "target_kind": whatsapp_voice.transfer_target_kind(destination),
+        },
+    )
+
+
 class CallTransferService:
     """Executes cold, warm, and agent-to-agent transfers with context preservation and fallback."""
 
@@ -411,6 +450,9 @@ class CallTransferService:
         tenant = await self.session.get(Tenant, tenant_id)
         if tenant is None:
             raise TelephonyAuthorizationError("The transfer tenant no longer exists.")
+        # Same rule on the production path: no WhatsApp caller is ever bridged
+        # to the PSTN, and the refusal happens before a plan is built.
+        refuse_whatsapp_pstn_transfer(call_session, normalized_dest)
         try:
             plan = plan_transfer_v2(
                 tenant,
@@ -677,6 +719,10 @@ class CallTransferService:
             payload.target_destination,
             payload.target_agent_id,
         )
+
+        # A WhatsApp call may reach a browser softphone or a SIP endpoint, never
+        # a public phone line (P12).
+        refuse_whatsapp_pstn_transfer(call_session, normalized_dest)
 
         if normalized_dest.startswith("+"):
             from app.telephony.country_policy import decide_for_session

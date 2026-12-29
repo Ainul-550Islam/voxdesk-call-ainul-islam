@@ -427,6 +427,13 @@ class KnowledgeCollectionSource(Base):
     sync_status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     error: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    # PART-1 / P0: the connector's incremental cursor. Drive stores a
+    # `startPageToken` / `newStartPageToken`, OneDrive a `deltaLink`, Notion the
+    # ISO-8601 `last_edited_time` it has already read. Null means "first pass".
+    sync_cursor: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Documents this source has added to the collection, cumulative. Kept on the
+    # row so the sync status endpoint can answer without scanning documents.
+    documents_synced: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
 
     def as_dict(self) -> dict:
@@ -440,6 +447,8 @@ class KnowledgeCollectionSource(Base):
             "sync_status": self.sync_status,
             "last_sync_at": self.last_sync_at.isoformat() if self.last_sync_at else None,
             "error": self.error,
+            "sync_cursor_set": bool(self.sync_cursor),
+            "documents_synced": int(self.documents_synced or 0),
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 

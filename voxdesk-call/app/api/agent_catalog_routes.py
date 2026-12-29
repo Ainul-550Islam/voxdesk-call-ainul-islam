@@ -67,7 +67,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agent.functions import TOOL_CONTRACTS, TOOL_SCHEMAS
@@ -75,6 +76,7 @@ from app.agent.llm_factory import PRESETS
 from app.auth.dependencies import TenantContext, require_permission
 from app.auth.permissions import Permission
 from app.core.config import settings
+from app.db.session import get_session
 from app.domain.agent_models import (
     ALLOWED_LLM_PROVIDERS,
     ALLOWED_TOOLS,
@@ -88,6 +90,13 @@ router = APIRouter(prefix="/api/agents", tags=["agent-catalog"])
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", protected_namespaces=())
+
+
+class LanguageRoundtripIn(_Strict):
+    sentence: str | None = Field(default=None, max_length=1000)
+    tts_provider: str | None = None
+    stt_provider: str | None = None
+    voice_id: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -310,6 +319,105 @@ def _configured_voices() -> tuple[list[VoiceOut], str, str]:
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
+
+
+def _language_error(exc: ValueError) -> HTTPException:
+    from app.services.language_catalog_service import LanguageRoutingError
+
+    if isinstance(exc, LanguageRoutingError):
+        return HTTPException(
+            status_code=409,
+            detail={
+                "code": "language_route_unavailable",
+                "message": str(exc),
+                "language": exc.code,
+            },
+        )
+    return HTTPException(
+        status_code=422,
+        detail={"code": "language_not_ready", "message": str(exc)},
+    )
+
+
+@router.get("/languages")
+async def list_languages(
+    refresh: bool = False,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
+) -> dict[str, Any]:
+    """Provider-backed language catalog; no network probe is performed."""
+    from app.services.language_catalog_service import language_catalog
+
+    return language_catalog(refresh=refresh)
+
+
+@router.get("/languages/{code}")
+async def language_status(
+    code: str,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
+) -> dict[str, Any]:
+    from app.services.language_catalog_service import get_language_status
+
+    try:
+        return get_language_status(code)
+    except ValueError as exc:
+        raise _language_error(exc) from exc
+
+
+@router.post("/languages/{code}/roundtrip")
+async def language_roundtrip(
+    code: str,
+    payload: LanguageRoundtripIn,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_UPDATE)),
+) -> dict[str, Any]:
+    """Run TTS -> STT and return a tested/failed result, never a fake pass."""
+    from app.services.language_roundtrip_service import run_language_roundtrip
+
+    try:
+        return await run_language_roundtrip(
+            code,
+            payload.sentence,
+            tts_provider=payload.tts_provider,
+            stt_provider=payload.stt_provider,
+            voice_id=payload.voice_id,
+        )
+    except ValueError as exc:
+        raise _language_error(exc) from exc
+
+
+@router.post("/languages/{code}/enable")
+async def enable_language(
+    code: str,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_UPDATE)),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Validate and persist the tenant language only when P31 and P32 pass."""
+    from app.agent.language import resolve_language_config
+    from app.services.language_catalog_service import require_language_enableable
+
+    try:
+        decision = require_language_enableable(code)
+        profile = resolve_language_config(code)
+    except ValueError as exc:
+        raise _language_error(exc) from exc
+    # The authenticated tenant is authoritative; no client-supplied tenant ID
+    # is needed or trusted.  The selected route is returned for the runtime
+    # configuration audit, while the tenant row stores the canonical locale.
+    ctx.tenant.language = profile.code
+    await session.commit()
+    return {
+        "ok": True,
+        "enabled": True,
+        "language": profile.code,
+        "stt_provider": profile.stt_provider,
+        "stt_model": profile.stt_model,
+        "stt_language": profile.stt_language,
+        "tts_provider": profile.tts_provider,
+        "tts_model": profile.tts_model,
+        "tts_language": profile.tts_language,
+        "safety_ready": True,
+        "live_provider_call": False,
+        "note": "Enablement validates configuration; it is not a live provider test.",
+    }
 
 
 @router.get("/voices", response_model=VoicesCatalogOut)

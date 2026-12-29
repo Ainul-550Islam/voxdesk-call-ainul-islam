@@ -82,7 +82,9 @@ async def test_persisted_chat_message_memory_and_sms_provider_fail_closed(
     assert messages.status_code == 200, messages.text
     persisted_messages = messages.json()
     assert [item["role"] for item in persisted_messages] == ["assistant", "user", "assistant"]
-    assert persisted_messages[0]["content"] == "Hello, how can I help?"
+    # The greeting carries the AI disclosure the agent must always give (Part 4 rule).
+    assert persisted_messages[0]["content"].startswith("Hello, how can I help?")
+    assert "AI virtual assistant" in persisted_messages[0]["content"]
 
     channel = await client.post(
         "/api/channels",

@@ -8,6 +8,8 @@ logic so a broken matcher cannot make this pass by finding nothing.
 
 from __future__ import annotations
 
+import re
+
 from pathlib import Path
 
 import pytest
@@ -58,7 +60,9 @@ def test_route_count_and_migration_head_are_read_from_the_real_objects():
 
     assert measure_routes(ROOT) == len(app.routes)
     head = measure_migration_head(ROOT)
-    assert head.startswith("00"), head
+    # The four-digit ordinal + slug convention, not a `00` prefix: the trust
+    # layer legitimately pushes the head past 0100.
+    assert re.fullmatch(r"\d{4}_[a-z0-9_]+", head), head
     assert len(head) <= 32, "alembic_version.version_num is VARCHAR(32)"
 
 

@@ -419,6 +419,23 @@ async def publish_agent_flow(
     row.validation_errors = []
     await session.flush()
 
+    # P3 truth gate: the flow's scripted lines are held to the same rule as the
+    # builder's -- a price, a date or a booking claim needs a source behind it.
+    from app.trust import truth_gate
+
+    gate = await truth_gate.check_publish_for_tenant(
+        session,
+        tenant_id=ctx.tenant_id,
+        config=snapshot,
+        agent_id=row.id,
+    )
+    if not gate.allowed:
+        raise BadRequestError(
+            "Cannot publish: the truth gate blocked this flow ("
+            + ", ".join(b["code"] for b in gate.blockers)
+            + ")"
+        )
+
     try:
         version = await agent_service.publish_async(
             session,

@@ -8,7 +8,9 @@ from urllib.parse import urlencode
 
 LIST_URL = "https://www.googleapis.com/drive/v3/files"
 CHANGES_URL = "https://www.googleapis.com/drive/v3/changes"
+START_TOKEN_URL = "https://www.googleapis.com/drive/v3/changes/startPageToken"
 EXPORT_URL = "https://www.googleapis.com/drive/v3/files/{file_id}/export"
+MEDIA_URL = "https://www.googleapis.com/drive/v3/files/{file_id}"
 
 HttpGet = Callable[[str, Mapping[str, str]], Awaitable[Mapping[str, Any]]]
 
@@ -69,6 +71,32 @@ def changes_query(page_token: str) -> str:
 
 def export_query(file_id: str, mime_type: str) -> str:
     return EXPORT_URL.format(file_id=file_id) + "?" + urlencode({"mimeType": mime_type})
+
+
+def media_query(file_id: str) -> str:
+    """Download URL for a binary item (``alt=media``), not a Google-native one."""
+    return MEDIA_URL.format(file_id=file_id) + "?" + urlencode({"alt": "media"})
+
+
+def start_page_token_query() -> str:
+    return START_TOKEN_URL
+
+
+async def start_page_token(*, token: str, get: HttpGet) -> str:
+    """The token the ``changes`` feed has to be started from.
+
+    ``changes.list`` cannot be called without one, and it is not the same thing
+    as the ``nextPageToken`` a folder listing returns — mixing the two produces
+    a 400 from Google that reads like an auth problem. Fetched once, stored on
+    the source row, then handed to :func:`delta`.
+    """
+    response = await get(start_page_token_query(), _auth(token))
+    _raise_for_error(response)
+    value = str(response.get("startPageToken") or "")
+    if not value:
+        raise DriveError("no_token", "Drive did not return a start page token")
+    return value
+
 
 
 async def list_folder(

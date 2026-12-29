@@ -5,13 +5,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from pipecat.frames.frames import Frame
-from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.processors.frame_processor import FrameProcessor
 from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 
+from app.agent.errors import ProviderInvalidRequestError, UnsupportedProviderFeatureError
 from app.agent.providers.registry import (
     get_provider_credential,
     require_provider_configured,
+    resolve_provider_spec,
+)
+from app.agent.providers.speech_common import (
+    mark_provider,
+    parse_language,
+    require_mapped_language,
 )
 from app.agent.tts import SpeedAwareElevenLabsTTSService
 from app.agent.voice_settings import map_voice_settings, normalize_speech_speed
@@ -19,32 +25,26 @@ from app.core.config import settings
 from app.core.i18n import elevenlabs_options
 
 
-class AdapterTTSService(FrameProcessor):
-    """Pipecat `FrameProcessor` TTS adapter storing normalized provider settings."""
+# Sonic 3's documented generation_config.emotion values.  Keeping this list
+# explicit prevents a free-form style label from becoming a provider 400.
+MULTILINGUAL_LANGUAGE_CODES = frozenset({"multi", "auto", "multilingual"})
+ELEVENLABS_MULTILINGUAL_MODELS = frozenset(
+    {"eleven_flash_v2_5", "eleven_multilingual_v2", "eleven_v3"}
+)
 
-    def __init__(
-        self,
-        *,
-        provider: str,
-        model: str,
-        voice_id: str,
-        sample_rate: int = 8000,
-        mapped_settings: dict[str, Any] | None = None,
-        api_key: str = "",
-        extra: dict[str, Any] | None = None,
-    ) -> None:
-        super().__init__()
-        self.provider = provider
-        self.model = model
-        self.voice_id = voice_id
-        self.sample_rate = sample_rate
-        self.mapped_settings = dict(mapped_settings or {})
-        self._api_key = api_key
-        self.extra = dict(extra or {})
 
-    async def process_frame(self, frame: Frame, direction: FrameDirection):
-        await super().process_frame(frame, direction)
-        await self.push_frame(frame, direction)
+CARTESIA_EMOTIONS = frozenset({
+    "neutral", "happy", "excited", "enthusiastic", "elated", "euphoric",
+    "triumphant", "amazed", "surprised", "flirtatious", "curious", "content",
+    "peaceful", "serene", "calm", "grateful", "affectionate", "trust",
+    "sympathetic", "anticipation", "mysterious", "angry", "mad", "outraged",
+    "frustrated", "agitated", "threatened", "disgusted", "contempt", "envious",
+    "sarcastic", "ironic", "sad", "dejected", "melancholic", "disappointed",
+    "hurt", "guilty", "bored", "tired", "rejected", "nostalgic", "wistful",
+    "apologetic", "hesitant", "insecure", "confused", "resigned", "anxious",
+    "panicked", "alarmed", "scared", "proud", "confident", "distant",
+    "skeptical", "contemplative", "determined",
+})
 
 
 def build_tts_provider(
@@ -58,34 +58,77 @@ def build_tts_provider(
     cfg: Any = None,
     configured_settings: Any = settings,
 ) -> FrameProcessor:
-    """Build a Pipecat TTS processor for the requested provider (Sub-Phase 2C)."""
+    """Build a real Pipecat TTS service or fail before any network call."""
+    requested_language = str(language or "en-US")
+    provider_language = requested_language
     if cfg is not None:
         provider = provider or getattr(cfg, "tts_provider", "elevenlabs")
         model = model or getattr(cfg, "tts_model", None)
         voice_id = voice_id if voice_id is not None else getattr(cfg, "voice_id", "")
-        language = getattr(cfg, "language", language) or language
+        requested_language = str(getattr(cfg, "language", None) or requested_language)
+        provider_language = str(getattr(cfg, "tts_language", None) or requested_language)
         if voice_settings is None:
             voice_settings = getattr(cfg, "voice_settings", None)
 
+    requested_provider = provider or "elevenlabs"
+    spec = resolve_provider_spec("tts", requested_provider)
+    multilingual_request = provider_language.strip().lower() in MULTILINGUAL_LANGUAGE_CODES
+    if (
+        not multilingual_request
+        and spec.provider != "playht"
+        and spec.implemented
+        and spec.selectable
+    ):
+        from app.services.language_catalog_service import require_provider_language
+
+        require_provider_language("tts", spec.provider, provider_language)
     spec = require_provider_configured(
-        "tts", provider or "elevenlabs", configured_settings=configured_settings
+        "tts", spec.provider, configured_settings=configured_settings
     )
-    resolved_model = model or spec.default_model
+    if multilingual_request and spec.provider != "elevenlabs":
+        raise UnsupportedProviderFeatureError(
+            f"{spec.provider} requires a concrete TTS language; automatic language routing is not configured",
+            provider=spec.provider,
+        )
+    if multilingual_request and not model:
+        resolved_model = "eleven_multilingual_v2"
+    else:
+        resolved_model = model or spec.default_model
+    if resolved_model not in spec.models:
+        raise ProviderInvalidRequestError(
+            f"Unsupported {spec.provider} TTS model/voice {resolved_model!r}; "
+            f"expected one of {list(spec.models)}",
+            provider=spec.provider,
+        )
+    if spec.provider == "elevenlabs" and not multilingual_request:
+        base_language = requested_language.split("-", 1)[0].lower()
+        if base_language != "en" and resolved_model not in ELEVENLABS_MULTILINGUAL_MODELS:
+            raise UnsupportedProviderFeatureError(
+                f"ElevenLabs model {resolved_model!r} is not configured for {base_language!r}; "
+                "choose a multilingual model or voice",
+                provider=spec.provider,
+            )
     raw_vs = dict(voice_settings or {})
     mapped = map_voice_settings(spec.provider, raw_vs)
+    language_enum = (
+        parse_language("en", provider=spec.provider)
+        if multilingual_request
+        else parse_language(provider_language, provider=spec.provider)
+    )
+    speed = float(mapped.get("speed", raw_vs.get("speed", 1.0)))
 
     if spec.provider == "elevenlabs":
-        api_key = get_provider_credential(
-            "ELEVENLABS_API_KEY", "elevenlabs_api_key", configured_settings
-        )
-        opts = elevenlabs_options(language, voice_id or "")
-        speed, _ = normalize_speech_speed(mapped.get("speed", 1.0))
+        opts = elevenlabs_options(language_enum.value, voice_id or "")
+        speed, _ = normalize_speech_speed(speed)
         svc = SpeedAwareElevenLabsTTSService(
-            api_key=api_key,
-            voice_id=opts["voice_id"] or configured_settings.elevenlabs_voice_id,
-            model=resolved_model or opts["model"],
+            api_key=get_provider_credential(
+                "ELEVENLABS_API_KEY", "elevenlabs_api_key", configured_settings
+            ),
+            voice_id=opts["voice_id"] or getattr(configured_settings, "elevenlabs_voice_id", ""),
+            model=resolved_model,
             sample_rate=sample_rate,
             params=ElevenLabsTTSService.InputParams(
+                language=language_enum,
                 stability=float(mapped.get("stability", 0.5)),
                 similarity_boost=float(mapped.get("similarity_boost", 0.75)),
                 style=float(mapped.get("style", 0.0)),
@@ -93,142 +136,223 @@ def build_tts_provider(
             ),
             speed=speed,
         )
-        setattr(svc, "provider", "elevenlabs")
-        setattr(svc, "mapped_settings", mapped)
-        return svc
+        return mark_provider(svc, "elevenlabs", mapped_settings=mapped)
 
     if spec.provider == "openai":
-        api_key = get_provider_credential(
-            "OPENAI_API_KEY", "openai_api_key", configured_settings
-        )
-        resolved_voice = voice_id or "alloy"
-        try:
-            from pipecat.services.openai.tts import OpenAITTSService
+        from pipecat.services.openai.tts import OpenAITTSService
+        from app.agent.providers.openai_tts_service import VoxDeskOpenAITTSService
 
-            svc = OpenAITTSService(
-                api_key=api_key,
-                voice=resolved_voice,
-                model=resolved_model,
-                sample_rate=sample_rate,
-            )
-            setattr(svc, "provider", "openai")
-            setattr(svc, "mapped_settings", mapped)
-            return svc
-        except Exception:
-            __import__("logging").getLogger(__name__).debug("suppressed_exception", exc_info=True)
-            return AdapterTTSService(
-                provider="openai",
-                model=resolved_model,
-                voice_id=resolved_voice,
-                sample_rate=sample_rate,
-                mapped_settings=mapped,
-                api_key=api_key,
-            )
+        svc = VoxDeskOpenAITTSService(
+            api_key=get_provider_credential("OPENAI_API_KEY", "openai_api_key", configured_settings),
+            voice=voice_id or "alloy",
+            model=resolved_model,
+            output_sample_rate=sample_rate,
+            params=OpenAITTSService.InputParams(speed=speed),
+        )
+        return mark_provider(svc, "openai", mapped_settings=mapped)
 
     if spec.provider == "deepgram":
-        api_key = get_provider_credential(
-            "DEEPGRAM_API_KEY", "deepgram_api_key", configured_settings
-        )
-        resolved_voice = voice_id or resolved_model or "aura-asteria-en"
-        try:
-            from pipecat.services.deepgram.tts import DeepgramTTSService
+        from pipecat.services.deepgram.tts import DeepgramTTSService
 
-            svc = DeepgramTTSService(
-                api_key=api_key,
-                voice=resolved_voice,
-                sample_rate=sample_rate,
-            )
-            setattr(svc, "provider", "deepgram")
-            setattr(svc, "mapped_settings", mapped)
-            return svc
-        except Exception:
-            __import__("logging").getLogger(__name__).debug("suppressed_exception", exc_info=True)
-            return AdapterTTSService(
-                provider="deepgram",
-                model=resolved_model,
-                voice_id=resolved_voice,
-                sample_rate=sample_rate,
-                mapped_settings=mapped,
-                api_key=api_key,
-            )
-
-    if spec.provider == "cartesia":
-        api_key = get_provider_credential(
-            "CARTESIA_API_KEY", "cartesia_api_key", configured_settings
-        )
-        return AdapterTTSService(
-            provider="cartesia",
-            model=resolved_model,
-            voice_id=voice_id or "a0e99841-438c-4a64-b679-ae501e7d6091",
+        svc = DeepgramTTSService(
+            api_key=get_provider_credential(
+                "DEEPGRAM_API_KEY", "deepgram_api_key", configured_settings
+            ),
+            voice=voice_id or resolved_model,
             sample_rate=sample_rate,
-            mapped_settings=mapped,
-            api_key=api_key,
+            encoding="linear16",
         )
-
-    if spec.provider in {"minimax", "fish_audio"}:
-        api_key = get_provider_credential(
-            f"{spec.provider.upper()}_API_KEY",
-            spec.settings_attrs[0],
-            configured_settings,
-        )
-        return AdapterTTSService(
-            provider=spec.provider,
-            model=resolved_model,
-            voice_id=voice_id or "",
-            sample_rate=sample_rate,
-            mapped_settings=mapped,
-            api_key=api_key,
-            extra={
-                "capabilities": capabilities_for(spec.provider),
-                "group_id": getattr(configured_settings, "minimax_group_id", ""),
-            },
-        )
+        return mark_provider(svc, "deepgram", mapped_settings=mapped)
 
     if spec.provider == "playht":
-        api_key = get_provider_credential(
-            "PLAYHT_API_KEY", "playht_api_key", configured_settings
+        raise UnsupportedProviderFeatureError(
+            "PlayHT shut down on 2025-12-31 and is not selectable",
+            provider=spec.provider,
         )
-        user_id = get_provider_credential(
-            "PLAYHT_USER_ID", "playht_user_id", configured_settings
+
+    if spec.provider == "cartesia":
+        from pipecat.services.cartesia.tts import CartesiaTTSService, GenerationConfig
+        from app.agent.providers.cartesia_service import VoxDeskCartesiaTTSService
+
+        # Sonic 3 generation controls are explicit provider fields.  In
+        # particular, do not translate ElevenLabs ``style`` into a fake
+        # positivity:* emotion or send dB gain as a linear volume multiplier.
+        emotion = mapped.get("emotion")
+        if emotion is not None and not resolved_model.startswith("sonic-3"):
+            raise UnsupportedProviderFeatureError(
+                "This Cartesia model does not support generation_config.emotion",
+                provider=spec.provider,
+            )
+        if emotion is not None:
+            if not isinstance(emotion, str):
+                raise ProviderInvalidRequestError(
+                    "Cartesia emotion must be one string, not a list or object",
+                    provider=spec.provider,
+                )
+            emotion = emotion.strip().lower()
+            if emotion not in CARTESIA_EMOTIONS:
+                raise ProviderInvalidRequestError(
+                    f"Unsupported Cartesia emotion {emotion!r}", provider=spec.provider
+                )
+        generation_volume = mapped.get("generation_volume")
+        if generation_volume is not None:
+            try:
+                generation_volume = float(generation_volume)
+            except (TypeError, ValueError):
+                raise ProviderInvalidRequestError(
+                    "Cartesia generation_volume must be a number between 0.5 and 2.0",
+                    provider=spec.provider,
+                ) from None
+            if not 0.5 <= generation_volume <= 2.0:
+                raise ProviderInvalidRequestError(
+                    "Cartesia generation_volume must be between 0.5 and 2.0",
+                    provider=spec.provider,
+                )
+        elif mapped.get("volume_gain_db", 0.0):
+            raise UnsupportedProviderFeatureError(
+                "Cartesia uses generation_config.volume, not volume_gain_db; "
+                "set voice_settings.generation_volume explicitly",
+                provider=spec.provider,
+            )
+        generation = GenerationConfig(
+            speed=speed,
+            volume=generation_volume,
+            emotion=emotion,
         )
-        return AdapterTTSService(
-            provider="playht",
+        svc = VoxDeskCartesiaTTSService(
+            api_key=get_provider_credential(
+                "CARTESIA_API_KEY", "cartesia_api_key", configured_settings
+            ),
+            # Documented Cartesia Skylar voice ID; callers can supply their own.
+            voice_id=voice_id or "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4",
             model=resolved_model,
-            voice_id=voice_id or "s3://voice-cloning-zero-shot/default/manifest.json",
+            cartesia_version="2026-08-14",
             sample_rate=sample_rate,
-            mapped_settings=mapped,
-            api_key=api_key,
-            extra={"user_id": user_id},
+            encoding="pcm_s16le",
+            container="raw",
+            params=CartesiaTTSService.InputParams(
+                language=language_enum,
+                generation_config=generation,
+            ),
         )
+        return mark_provider(svc, "cartesia", mapped_settings=mapped)
+
+    if spec.provider == "minimax":
+        from pipecat.services.minimax.tts import MiniMaxHttpTTSService
+        from app.agent.providers.minimax_service import VoxDeskMiniMaxTTSService
+
+        emotion = raw_vs.get("emotion")
+        if emotion and str(emotion).lower() not in MINIMAX_EMOTIONS:
+            raise ProviderInvalidRequestError(
+                f"Unsupported MiniMax emotion {emotion!r}", provider=spec.provider
+            )
+        group_id = get_provider_credential(
+            "MINIMAX_GROUP_ID", "minimax_group_id", configured_settings
+        )
+        if not group_id:
+            raise ProviderInvalidRequestError(
+                "MiniMax requires MINIMAX_GROUP_ID", provider=spec.provider
+            )
+        svc = VoxDeskMiniMaxTTSService(
+            api_key=get_provider_credential("MINIMAX_API_KEY", "minimax_api_key", configured_settings),
+            group_id=group_id,
+            model=resolved_model,
+            voice_id=voice_id or "Calm_Woman",
+            sample_rate=sample_rate,
+            params=MiniMaxHttpTTSService.InputParams(
+                language=language_enum,
+                speed=max(0.5, min(2.0, speed)),
+                volume=max(0.0, min(10.0, float(raw_vs.get("volume", 1.0)))),
+                pitch=int(raw_vs.get("pitch_semitones", 0)),
+                emotion=str(emotion).lower() if emotion else None,
+            ),
+        )
+        return mark_provider(svc, "minimax", mapped_settings=mapped)
+
+    if spec.provider == "fish_audio":
+        from pipecat.services.fish.tts import FishAudioTTSService
+
+        reference_id = voice_id or get_provider_credential(
+            "FISH_AUDIO_REFERENCE_ID", "fish_audio_reference_id", configured_settings
+        )
+        if not reference_id:
+            raise ProviderInvalidRequestError(
+                "Fish Audio requires a reference_id voice model", provider=spec.provider
+            )
+        svc = FishAudioTTSService(
+            api_key=get_provider_credential(
+                "FISH_AUDIO_API_KEY", "fish_audio_api_key", configured_settings
+            ),
+            reference_id=reference_id,
+            model_id=resolved_model,
+            output_format="pcm",
+            sample_rate=sample_rate,
+            params=FishAudioTTSService.InputParams(
+                language=language_enum,
+                prosody_speed=max(0.5, min(2.0, speed)),
+            ),
+        )
+        return mark_provider(svc, "fish_audio", mapped_settings=mapped, reference_id=reference_id)
 
     if spec.provider == "azure":
-        api_key = get_provider_credential(
-            "AZURE_SPEECH_KEY", "azure_speech_key", configured_settings
-        )
-        region = get_provider_credential(
-            "AZURE_SPEECH_REGION", "azure_speech_region", configured_settings
-        )
-        return AdapterTTSService(
-            provider="azure",
-            model=resolved_model,
-            voice_id=voice_id or resolved_model,
-            sample_rate=sample_rate,
-            mapped_settings=mapped,
-            api_key=api_key,
-            extra={"region": region},
-        )
+        from pipecat.services.azure.common import language_to_azure_language
+        from pipecat.services.azure.tts import AzureTTSService
 
-    # google
-    api_key = get_provider_credential(
-        "GOOGLE_API_KEY", "google_api_key", configured_settings
-    )
-    return AdapterTTSService(
-        provider="google",
-        model=resolved_model,
-        voice_id=voice_id or resolved_model,
-        sample_rate=sample_rate,
-        mapped_settings=mapped,
-        api_key=api_key,
+        language_enum = require_mapped_language(
+            language_enum, provider=spec.provider, mapper=language_to_azure_language
+        )
+        volume_gain = float(mapped.get("volume_gain_db", 0.0))
+        params = AzureTTSService.InputParams(
+            language=language_enum,
+            rate=mapped.get("rate"),
+            pitch=mapped.get("pitch"),
+            volume=f"{volume_gain:+g}dB" if volume_gain else None,
+        )
+        svc = AzureTTSService(
+            api_key=get_provider_credential(
+                "AZURE_SPEECH_KEY", "azure_speech_key", configured_settings
+            ),
+            region=get_provider_credential(
+                "AZURE_SPEECH_REGION", "azure_speech_region", configured_settings
+            ),
+            voice=voice_id or resolved_model,
+            sample_rate=sample_rate,
+            params=params,
+        )
+        return mark_provider(svc, "azure", mapped_settings=mapped)
+
+    if spec.provider == "google":
+        from pipecat.services.google.tts import language_to_google_tts_language
+        from app.agent.providers.google_tts_service import VoxDeskGoogleHttpTTSService
+        from app.agent.providers.speech_common import google_credential_options
+
+        language_enum = require_mapped_language(
+            language_enum, provider=spec.provider, mapper=language_to_google_tts_language
+        )
+        resolved_voice = voice_id or resolved_model
+        is_chirp = "chirp" in resolved_voice.lower() or "journey" in resolved_voice.lower()
+        speaking_rate = max(0.25, min(2.0, speed)) if is_chirp else None
+        rate = None if is_chirp else f"{max(0.25, min(2.0, speed)) * 100:g}%"
+        pitch_semitones = float(raw_vs.get("pitch_semitones", 0.0))
+        pitch = f"{pitch_semitones:+g}st" if pitch_semitones else None
+        volume_gain = float(raw_vs.get("volume_gain_db", 0.0))
+        svc = VoxDeskGoogleHttpTTSService(
+            **google_credential_options(configured_settings),
+            voice_id=resolved_voice,
+            sample_rate=sample_rate,
+            params=VoxDeskGoogleHttpTTSService.InputParams(
+                language=language_enum,
+                speaking_rate=speaking_rate,
+                rate=rate,
+                pitch=pitch,
+                volume=f"{volume_gain:+g}dB" if volume_gain else None,
+            ),
+        )
+        return mark_provider(svc, "google", mapped_settings=mapped)
+
+    raise UnsupportedProviderFeatureError(
+        f"TTS provider {spec.provider!r} has no real implementation",
+        provider=spec.provider,
     )
 
 # ---------------------------------------------------------------------------
@@ -353,7 +477,7 @@ class TTSRequest:
             "provider": self.provider,
             "url": self.url,
             "headers": {
-                key: ("***" if key.lower() in {"authorization", "xi-api-key"} else value)
+                key: ("***" if key.lower() in {"authorization", "xi-api-key", "x-api-key"} else value)
                 for key, value in self.headers.items()
             },
             "payload": self.payload,
@@ -473,11 +597,13 @@ def build_tts_request(
         )
 
     if key == "cartesia":
-        resolved_model = model or "sonic-3"
+        resolved_model = model or "sonic-3.6"
         payload = {
             "model_id": resolved_model,
             "transcript": spoken,
-            "voice": {"mode": "id", "id": voice_id},
+            # Current Cartesia HTTP and WebSocket APIs use a string voice ID;
+            # the old {mode:id,id:...} object belongs to older API versions.
+            "voice": voice_id,
             "output_format": {
                 "container": "raw",
                 "encoding": "pcm_s16le",
@@ -489,16 +615,20 @@ def build_tts_request(
         if emitted_emotion and resolved_model.startswith("sonic-3"):
             payload["generation_config"]["emotion"] = emitted_emotion
         elif emitted_emotion:
-            # sonic-2 has no emotion field; dropping it is the honest choice.
+            # Older Sonic models do not accept generation_config.emotion.
             payload["generation_config"].pop("emotion", None)
+        headers = {
+            "Cartesia-Version": "2026-08-14",
+            "Content-Type": "application/json",
+        }
+        if api_key:
+            # HTTP bytes authentication; WebSocket uses X-API-Key in the live
+            # adapter.  Both are documented server-side options.
+            headers["Authorization"] = f"Bearer {api_key}"
         return TTSRequest(
             provider="cartesia",
             url="https://api.cartesia.ai/tts/bytes",
-            headers={
-                "X-API-Key": api_key,
-                "Cartesia-Version": "2025-04-16",
-                "Content-Type": "application/json",
-            },
+            headers=headers,
             payload=payload,
         )
 

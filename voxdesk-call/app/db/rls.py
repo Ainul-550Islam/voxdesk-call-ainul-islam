@@ -38,9 +38,25 @@ async def set_public_webhook_lookup(session: AsyncSession, endpoint_id: uuid.UUI
     )
 
 
+async def set_public_call_link_lookup(session: AsyncSession, slug: str) -> None:
+    """Allow one anonymous call-link lookup by slug before tenant context exists.
+
+    The migration's narrow policy matches only this exact slug; the service
+    installs the discovered tenant context before reading or writing any other
+    tenant row (P11).
+    """
+    bind = session.bind
+    if bind is None or bind.dialect.name != "postgresql":
+        return
+    await session.execute(
+        text("select set_config('app.call_link_slug', :slug, true)"), {"slug": slug}
+    )
+
+
 async def clear_tenant_context(session: AsyncSession) -> None:
     await session.execute(text("select set_config('app.tenant_id', '', true)"))
     await session.execute(text("select set_config('app.webhook_endpoint_id', '', true)"))
+    await session.execute(text("select set_config('app.call_link_slug', '', true)"))
 
 
 async def require_tenant_context(session: AsyncSession) -> uuid.UUID:

@@ -65,6 +65,10 @@ CREDENTIAL_FIELDS: dict[CrmProviderType, tuple[str, ...]] = {
     CrmProviderType.JOBBER: ("access_token", "refresh_token"),
     CrmProviderType.SALESFORCE: ("access_token", "refresh_token", "client_id", "client_secret"),
     CrmProviderType.WEBHOOK: ("signing_secret",),
+    # ActiveCampaign authenticates with a per-account API token; the adapter
+    # also accepts it under `access_token`, which is why both are advertised
+    # (app/integrations/crm/providers/activecampaign.py::_token).
+    CrmProviderType.ACTIVE_CAMPAIGN: ("api_token", "access_token"),
 }
 
 #: Non-secret settings each provider accepts. Everything here is returned by
@@ -75,6 +79,7 @@ CONFIG_FIELDS: dict[CrmProviderType, tuple[str, ...]] = {
     CrmProviderType.JOBBER: ("api_version", "base_url", "post_call_analysis_environment_id"),
     CrmProviderType.SALESFORCE: ("instance_url", "api_version", "base_url", "login_url", "post_call_analysis_environment_id"),
     CrmProviderType.WEBHOOK: ("url", "post_call_analysis_environment_id"),
+    CrmProviderType.ACTIVE_CAMPAIGN: ("base_url", "post_call_analysis_environment_id"),
 }
 
 

@@ -1,6 +1,8 @@
 """Step 7 — call/cost/job metric emission and the bounded-label discipline."""
 from __future__ import annotations
 
+import pytest
+
 from app.core import observability
 
 
@@ -86,9 +88,13 @@ def test_cost_known_price_records_dollars_and_volume():
     usd_before = _value(observability.COST_USD, "voice_minute")
     units_before = _value(observability.COST_UNITS, "voice_minute")
     observability.record_cost("voice_minute", 2.0, unit_price_millicents=1300)
-    # 2 minutes * 1300 millicents/minute = 2600 millicents = $0.026
-    assert _value(observability.COST_USD, "voice_minute") - usd_before == 0.026
-    assert _value(observability.COST_UNITS, "voice_minute") - units_before == 2.0
+    # 2 minutes * 1300 millicents/minute = 2600 millicents = $0.026.
+    # `approx`: a prometheus counter accumulates in binary floating point, so
+    # once any earlier test in the same process has priced a voice minute the
+    # difference is 0.025999999999999995 rather than 0.026 and an exact
+    # comparison fails depending on test order, not on behaviour.
+    assert _value(observability.COST_USD, "voice_minute") - usd_before == pytest.approx(0.026)
+    assert _value(observability.COST_UNITS, "voice_minute") - units_before == pytest.approx(2.0)
 
 
 def test_cost_unknown_price_records_only_unknown_and_volume():
@@ -97,8 +103,8 @@ def test_cost_unknown_price_records_only_unknown_and_volume():
     units_before = _value(observability.COST_UNITS, "sms_segment")
     observability.record_cost("sms_segment", 3.0, unit_price_millicents=None)
     assert _value(observability.COST_USD, "sms_segment") == usd_before
-    assert _value(observability.COST_UNKNOWN_UNITS, "sms_segment") - unknown_before == 3.0
-    assert _value(observability.COST_UNITS, "sms_segment") - units_before == 3.0
+    assert _value(observability.COST_UNKNOWN_UNITS, "sms_segment") - unknown_before == pytest.approx(3.0)
+    assert _value(observability.COST_UNITS, "sms_segment") - units_before == pytest.approx(3.0)
 
 
 def test_cost_unknown_resource_is_ignored():

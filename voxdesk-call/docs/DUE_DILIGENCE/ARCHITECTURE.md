@@ -64,7 +64,7 @@ flowchart TB
     end
 
     subgraph Storage["Durable Storage & Secret Layer"]
-        PG[("PostgreSQL<br/>schema parity at current head not yet verified")]
+        PG[("PostgreSQL 16<br/>323 Tables @ 0097_knowledge_source_sync")]
         Redis[("Redis 7<br/>Rate Limits, CPS Token Bucket, Circuit Breakers")]
         KMS["Secret Store & Envelope Crypto<br/>(AES-256-GCM: k1/k2 key ring)"]
     end

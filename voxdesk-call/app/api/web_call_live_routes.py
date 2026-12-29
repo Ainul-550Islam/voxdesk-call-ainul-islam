@@ -2,7 +2,8 @@
 
 Endpoints:
 - `POST /api/web-calls` — Create a browser web call using a server API key / JWT (`Permission.CALL_WRITE`)
-- `POST /api/public/web-calls` — Create a browser web call using a scoped `PublicWidgetKey` (`vdpk_...`) + `Origin` check
+- `POST /api/public/web-calls` — Create a browser web call using a scoped `PublicWidgetKey` (`vdpk_...`) + `Origin` check,
+  or with a `call_link_slug` (P11), in which case the link's own limits apply
 - `GET /api/web-calls/{call_id}` — Get tenant-scoped web call status, transcript turns, and latency metrics (`Permission.CALL_READ`)
 - `POST /api/web-calls/{call_id}/end` — End an active tenant-scoped web call (`Permission.CALL_WRITE`)
 - `WS /telephony/web/ws` — Browser audio WebSocket speaking Pipecat Protobuf frames
@@ -70,6 +71,10 @@ class WebCallCreatePublicRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     public_key: str | None = Field(default=None, max_length=256)
+    #: P11: when present, the request is a call-link call. The link decides the
+    #: agent, the origin allowlist, the session length and the daily cap; a
+    #: public key on the request is then ignored rather than combined.
+    call_link_slug: str | None = Field(default=None, max_length=32)
     agent_id: str | None = Field(default=None, max_length=120)
     version: int | None = Field(default=None, ge=1)
     dynamic_vars: dict[str, Any] = Field(default_factory=dict)
@@ -140,6 +145,63 @@ async def create_web_call_public_endpoint(
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
     """Create a browser web call using a scoped `PublicWidgetKey` (`vdpk_...`) and validated `Origin`."""
+    effective_origin_for_link = extract_request_origin(
+        origin_header=request.headers.get("origin"),
+        referer_header=request.headers.get("referer"),
+        explicit_origin=payload.origin,
+    )
+    if payload.call_link_slug:
+        # Call-link path (P11). The link holds its own credential; the caller only
+        # carries the slug, and every cap is enforced inside `start_link_call`.
+        from app.services.call_link_service import (
+            CallLinkError,
+            find_link_by_slug,
+            start_link_call,
+        )
+
+        link = await find_link_by_slug(session, payload.call_link_slug)
+        if link is None:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=404,
+                content={
+                    "detail": {
+                        "code": "CALL_LINK_NOT_FOUND",
+                        "message": "This call link does not exist.",
+                    },
+                    "error": {
+                        "code": "CALL_LINK_NOT_FOUND",
+                        "message": "This call link does not exist.",
+                    },
+                },
+            )
+        try:
+            return await start_link_call(
+                session,
+                link=link,
+                origin=effective_origin_for_link,
+                client_ip=client_ip_from_request(request),
+                language=payload.metadata.get("language") if isinstance(payload.metadata, dict) else None,
+                dynamic_vars={**payload.dynamic_variables, **payload.dynamic_vars},
+                metadata=payload.metadata,
+                transport=payload.transport,
+            )
+        except CallLinkError as exc:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=exc.status_code,
+                content={
+                    "detail": {"code": exc.code, "message": exc.message},
+                    "error": {"code": exc.code, "message": exc.message},
+                },
+            )
+        except WebCallSecurityError as exc:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=exc.status_code,
+                content={
+                    "detail": {"code": exc.code, "message": exc.message},
+                    "error": {"code": exc.code, "message": exc.message},
+                },
+            )
+
     raw_key = x_voxdesk_public_key or payload.public_key
     if not raw_key and authorization:
         cleaned = authorization.strip()

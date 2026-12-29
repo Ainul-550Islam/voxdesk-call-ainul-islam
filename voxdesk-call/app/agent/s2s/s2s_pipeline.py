@@ -46,6 +46,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
+from app.core.data_policy import with_disclosure_guard
 from app.agent.s2s.s2s_audio import (
     GEMINI_LIVE_SAMPLE_RATE,
     OPENAI_REALTIME_SAMPLE_RATE,
@@ -584,7 +585,8 @@ async def build_s2s_runtime(
         max_tool_calls=carrier.s2s_max_tool_calls,
     )
 
-    instructions = str(system_prompt or getattr(runtime_cfg, "system_prompt", "") or "")
+    # Every S2S session carries the disclosure guard, whatever prompt it was given.
+    instructions = with_disclosure_guard(str(system_prompt or getattr(runtime_cfg, "system_prompt", "") or ""))
     provider_voice = voice or str(getattr(runtime_cfg, "voice_id", "") or "") or "alloy"
     tools = bridge.tools_for(provider)
 

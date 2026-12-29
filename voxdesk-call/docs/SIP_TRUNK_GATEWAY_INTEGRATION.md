@@ -188,7 +188,7 @@ the value `sip-e2e-token` is deliberately test-only.
   2 skipped, 0 failed/errors, 0 unaccounted** (explicit PostgreSQL URL).
   Three migration modules plus the two PostgreSQL backup/recovery cases pass
   **7 tests** against the disposable database migrated to Alembic head
-  `0091_call_debug_pcap_metadata`. The inbound-route test explicitly asserts
+  `0097_knowledge_source_sync`. The inbound-route test explicitly asserts
   the successful response includes `"ok": true`. An earlier standard non-live
   Python run recorded **8,040 collected, 8,031 passed, 9 skipped, 0
   failed/errors, 0 timeouts/crashes, 0 unaccounted** across 201 chunks, with

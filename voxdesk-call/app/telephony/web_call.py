@@ -515,6 +515,10 @@ async def create_web_call(
         to_number=f"agent:{agent_row.id}",
         status=CallStatus.RINGING,
         direction=WEB_DIRECTION,  # type: ignore[arg-type]
+        # Explicit, not inferred: `calls.channel` is what reporting and the agent
+        # prompt read (P12), and a browser call that defaulted to "phone" would
+        # be counted against PSTN minutes it never used.
+        channel="web",
         started_at=now,
         agent_id=agent_row.id,
         agent_version_id=explicit_version_row.id if explicit_version_row is not None else None,

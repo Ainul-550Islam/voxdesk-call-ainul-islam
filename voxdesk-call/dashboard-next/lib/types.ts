@@ -7,6 +7,124 @@
 
 export type Role = "owner" | "admin" | "manager" | "agent" | "viewer";
 
+/** P31/P32 language catalog contracts.  These are deliberately not a fixed
+ * 13-locale list: provider support, configuration, safety readiness and test
+ * status are separate pieces of server-side evidence. */
+export type LanguageTestStatus = "tested" | "untested";
+export type LanguageProviderCategory = "stt" | "tts";
+
+export interface ProviderStatus {
+  category: LanguageProviderCategory | string;
+  provider: string;
+  display_name?: string;
+  default_model?: string;
+  configured: boolean;
+  installed: boolean;
+  selectable: boolean;
+  implemented: boolean;
+  supported_languages: string[];
+  language_status: "catalogued" | "not_catalogued" | string;
+  reachable?: string;
+  authenticated?: string;
+  runtime_probe?: string;
+  reason?: string | null;
+}
+
+export interface LanguageProviderCapability {
+  category: LanguageProviderCategory;
+  provider: string;
+  language: string;
+  locale: string;
+  provider_code: string;
+  source?: string;
+  configured: boolean;
+  selectable: boolean;
+  implemented: boolean;
+  default_model?: string | null;
+  reason?: string | null;
+  tested: boolean;
+  roundtrip_passed?: boolean | null;
+}
+
+export interface Language {
+  code: string;
+  requested_code: string;
+  label: string;
+  native: string;
+  variants: string[];
+  supported: boolean;
+  routeable: boolean;
+  enableable: boolean;
+  tested: boolean;
+  status: LanguageTestStatus;
+  roundtrip_passed?: boolean | null;
+  stt: LanguageProviderCapability[];
+  tts: LanguageProviderCapability[];
+  stt_providers: string[];
+  tts_providers: string[];
+  available_stt_providers: string[];
+  available_tts_providers: string[];
+  safety_ready: boolean;
+  missing: string[];
+  provider_status: ProviderStatus[];
+  safety?: {
+    code: string;
+    source_code: string;
+    label: string;
+    ai_disclosure: string;
+    disclosure_patterns: string[];
+    opt_out_words: string[];
+    opt_in_words: string[];
+    help_words: string[];
+    human_request: string[];
+    complaint: string[];
+    opt_out_confirmation: string;
+    opt_out_failed: string;
+    opt_in_confirmation: string;
+    help_reply: string;
+    sample_sentence: string;
+  };
+  sample_sentence?: string;
+}
+
+export interface LanguageCatalog {
+  languages: Language[];
+  count: number;
+  distinct_language_count: number;
+  routeable_count: number;
+  tested_count: number;
+  providers: ProviderStatus[];
+  source: string;
+  live_probe: string;
+  note: string;
+}
+
+export interface LanguageRoundtripResult {
+  language: string;
+  requested_code: string;
+  sentence: string;
+  transcribed: string;
+  similarity: number;
+  passed: boolean;
+  tested: boolean;
+  status: LanguageTestStatus;
+  roundtrip_status: "passed" | "failed";
+  live_provider_call: boolean;
+  real_world_accuracy_verified: boolean;
+  audio_wav_base64?: string;
+  sample_rate?: number;
+  comparison?: string;
+  error?: string;
+  note?: string;
+}
+
+export interface LanguageRoundtripInput {
+  sentence?: string;
+  tts_provider?: string;
+  stt_provider?: string;
+  voice_id?: string;
+}
+
 export type CallStatus =
   | "ringing"
   | "in_progress"

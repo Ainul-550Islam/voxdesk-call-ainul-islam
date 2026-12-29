@@ -18,6 +18,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import log
+from app.core.data_policy import ensure_ai_disclosure
 from app.db.models import AuditAction, Tenant
 from app.db.retell_models import (
     ChatAgent,
@@ -709,6 +710,9 @@ async def create_session(
 
     initial_greeting = str((active_cfg or {}).get("first_message") or (active_cfg or {}).get("greeting") or "").strip()
     if initial_greeting:
+        # Chat greetings disclose the AI assistant too (EU AI Act Art. 50).
+        initial_greeting = ensure_ai_disclosure(initial_greeting)
+    if initial_greeting:
         greeting_msg = ChatMessage(
             tenant_id=tid,
             session_id=chat_session.id,
@@ -841,6 +845,8 @@ async def resolve_chat_runtime_config(
 
     sys_prompt = str(cfg.get("system_prompt") or f"You are {agent.name}.").strip()
     first_msg = str(cfg.get("first_message") or cfg.get("greeting") or "").strip()
+    if first_msg:
+        first_msg = ensure_ai_disclosure(first_msg)
     model = str(cfg.get("model") or "gpt-4o-mini").strip()
     provider = str(cfg.get("provider") or "openai").strip()
 

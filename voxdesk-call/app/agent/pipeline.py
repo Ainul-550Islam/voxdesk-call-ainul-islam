@@ -63,6 +63,7 @@ from app.agent.live_voice_controls import (
 )
 from app.agent.latency import LatencyObserver, LatencyTrackingProcessor
 from app.agent.llm_factory import governed_entry
+from app.trust.guard import TruthGuardProcessor
 from app.agent.monitor_tap import MonitorTap
 from app.agent.prompts import build_system_prompt
 from app.agent.stt import build_stt, build_stt_for_runtime
@@ -1320,7 +1321,9 @@ async def _run_cascaded_agent(
                 (
                     runtime_cfg.system_prompt
                     or prepared.system_prompt
-                    or build_system_prompt(tenant, choice.provider)
+                    or build_system_prompt(
+                        tenant, choice.provider, channel=getattr(call, "channel", None)
+                    )
                 )
                 + language_instruction
                 + _dynamic_variables_instruction(
@@ -1442,6 +1445,16 @@ async def _run_cascaded_agent(
     # a single indexed select on (tenant, agent).
     from app.ai.guardrails import safety as _safety_mod
 
+    truth_recorder = None
+    try:
+        from app.trust.guard import make_voice_recorder
+
+        truth_recorder = make_voice_recorder(
+            session, tenant_id=tenant.id, call_id=getattr(call, "id", None)
+        )
+    except Exception as exc:  # without a recorder the guard still withholds
+        log.warning("truth_guard.recorder_unavailable", error_type=type(exc).__name__)
+
     guardrail_policy = await _safety_mod.load_policy(
         session, tenant.id, getattr(call, "agent_id", None)
     )
@@ -1479,6 +1492,12 @@ async def _run_cascaded_agent(
             *humanizers,                     # "mm-hmm" মাঝপথে + idle reminders
             context_aggregator.user(),
             llm,
+            # P4 Truth Guard: an unsupported price/date/"booked" is swapped for a
+            # safe sentence *before* TTS, so the caller never hears the claim.
+            TruthGuardProcessor(
+                ledger=getattr(handlers, "evidence", None),
+                on_withheld=truth_recorder,
+            ),
             *voice_controls["output"],      # schema -> rewrite -> presentation -> TTS controls
             GovernedSpeech(                  # output guardrail: hard-stop before TTS
                 blocked_substrings=prepared.blocked_output,

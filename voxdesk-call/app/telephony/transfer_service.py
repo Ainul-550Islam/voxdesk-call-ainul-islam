@@ -51,7 +51,7 @@ from app.db.models import (
     TransferState,
     Turn,
 )
-from app.telephony import call_state, phone
+from app.telephony import call_state, phone, whatsapp_voice
 from app.telephony.provider import TelephonyProvider, get_provider
 from app.telephony.transfer import transfer_twiml, transfer_whisper_url
 
@@ -85,6 +85,10 @@ INFERRED_PREFIX = "inferred: "
 #: logs and tests can distinguish "no number configured" from "Twilio 500".
 class TransferError(str, enum.Enum):
     NO_DESTINATION = "no_destination"
+    #: A WhatsApp caller cannot be bridged to a public phone line (P12). Meta's
+    #: platform refuses the leg, so the refusal is ours to make — see
+    #: `app.telephony.whatsapp_voice`.
+    PSTN_NOT_ALLOWED = "pstn_not_allowed"
     INVALID_DESTINATION = "invalid_destination"
     COUNTRY_NOT_ALLOWED = "country_not_allowed"
     CALL_ALREADY_ENDED = "call_already_ended"
@@ -144,6 +148,13 @@ def transfer_available(tenant: Tenant, call: Call) -> bool:
     it is about to fail to deliver -- which is worse than never offering it.
     """
     if not phone.is_valid(tenant.escalation_number):
+        return False
+    # A WhatsApp caller cannot be bridged to a public phone line: Meta rejects
+    # the leg, so offering the tool here would have the agent promise a transfer
+    # it cannot deliver. The escalation ladder stays for browser and phone calls.
+    if whatsapp_voice.refusal_kind(
+        getattr(call, "channel", None), tenant.escalation_number
+    ):
         return False
     if call_state.is_terminal(call.status):
         return False
@@ -285,6 +296,23 @@ async def request_transfer(
         log.warning("transfer_failed", reason=dest_error.value, **log_ctx)
         await session.commit()
         return _fail_result(dest_error, call.transfer_state)
+
+    refusal = whatsapp_voice.refusal_kind(getattr(call, "channel", None), destination)
+    if refusal is not None:
+        # Recorded, not thrown away: the call row says why nobody was dialled,
+        # and the caller hears an offer of a callback instead of silence.
+        await _record_failure(
+            session, call, TransferError.PSTN_NOT_ALLOWED.value, error=TransferError.PSTN_NOT_ALLOWED
+        )
+        log.warning("transfer_failed", reason=refusal, channel="whatsapp", **log_ctx)
+        await session.commit()
+        return TransferResult(
+            outcome=TransferOutcome.TRANSFER_FAILED,
+            message=whatsapp_voice.pstn_transfer_refusal(getattr(tenant, "language", None)),
+            state=call.transfer_state,
+            error=TransferError.PSTN_NOT_ALLOWED,
+            destination=None,
+        )
 
     if destination.startswith("+"):
         from app.db.telephony_models import TelephonyPhoneNumber

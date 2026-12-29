@@ -10,6 +10,8 @@ def bootstrap() -> dict[str, object]:
     from app.services import post_call_analysis_service  # noqa: F401 - analysis.backfill
     from app.services import post_call_workflow  # noqa: F401 - workflow.execution
     from app.qa import auto_review  # noqa: F401 - QA_AUTO_REVIEW
+    from app.knowledge import sync_jobs  # noqa: F401 - registers KNOWLEDGE_SOURCE_SYNC
+    from app.trust import jobs as trust_jobs  # noqa: F401 - registers PROMISE_* and RECEIPT_SEND
     from app.telephony import post_call  # noqa: F401 - registers POST_CALL
     from app.telephony import callback_dlq  # noqa: F401 - registers TELEPHONY_CALLBACK
     from app.deployment import runtime as deployment_runtime  # noqa: F401 - registers deployment handler

@@ -35,6 +35,88 @@ class _Links(HTMLParser):
                 self.links.append(value)
 
 
+#: Elements whose text content is never part of the document.
+_NON_TEXT_TAGS = frozenset(
+    {"script", "style", "noscript", "template", "svg", "iframe", "head"}
+)
+
+#: Block elements: a newline on entry and exit keeps paragraphs apart so the
+#: chunker does not glue two unrelated sections into one chunk.
+_BLOCK_TAGS = frozenset(
+    {
+        "p", "div", "section", "article", "header", "footer", "main", "aside",
+        "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol", "table", "tr",
+        "td", "th", "blockquote", "pre", "br", "hr", "dd", "dt", "figure",
+    }
+)
+
+
+class _Text(HTMLParser):
+    """Reduce an HTML page to readable text.
+
+    This exists because the ingestion pipeline *refuses* HTML: ``.html`` is in
+    ``DANGEROUS_EXTENSIONS`` (active content) and ``text/html`` names no
+    supported extractor. A URL source that handed the pipeline raw HTML was
+    therefore always rejected — the page never became a document, and the
+    source could never leave ``pending``. Converting here, in the module that
+    already owns HTML parsing for link discovery, keeps one implementation for
+    both the crawler and the connector.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        lowered = tag.lower()
+        if lowered in _NON_TEXT_TAGS:
+            self._skip_depth += 1
+        elif lowered in _BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        lowered = tag.lower()
+        if lowered in _NON_TEXT_TAGS:
+            self._skip_depth = max(0, self._skip_depth - 1)
+        elif lowered in _BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth:
+            return
+        self.parts.append(data)
+
+    def text(self) -> str:
+        """Paragraphs separated by one blank line; runs of whitespace collapsed."""
+        raw = "".join(self.parts)
+        paragraphs: list[str] = []
+        buffer: list[str] = []
+        for line in raw.splitlines():
+            cleaned = " ".join(line.split())
+            if cleaned:
+                buffer.append(cleaned)
+            elif buffer:
+                paragraphs.append(" ".join(buffer))
+                buffer.clear()
+        if buffer:
+            paragraphs.append(" ".join(buffer))
+        return "\n\n".join(paragraphs).strip()
+
+
+def html_to_text(markup: str | bytes) -> str:
+    """HTML -> plain text. Deterministic, no third-party parser, no network."""
+    if isinstance(markup, bytes):
+        markup = markup.decode("utf-8", errors="replace")
+    parser = _Text()
+    try:
+        parser.feed(markup)
+        parser.close()
+    except Exception:  # a malformed page is text, not a failure
+        return " ".join(markup.split())
+    return parser.text()
+
+
 def canonicalize(url: str) -> str:
     try:
         parts = urlsplit(url)
@@ -115,9 +197,17 @@ async def crawl(
                 if len(response.content) > 20 * 1024 * 1024:
                     raise CrawlError("URL response exceeds the knowledge upload limit")
                 content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
+                body = response.content
+                if "html" in content_type or urlsplit(current).path.lower().endswith(
+                    (".html", ".htm")
+                ):
+                    # The pipeline refuses HTML by design; store the page's text.
+                    body = html_to_text(response.text).encode("utf-8")
+                    content_type = "text/markdown"
                 filename = (urlsplit(current).path.rsplit("/", 1)[-1] or "page") + (
-                    ".html"
-                    if "html" in content_type and not urlsplit(current).path.endswith(".html")
+                    ".txt"
+                    if "html" in response.headers.get("content-type", "").lower()
+                    and not urlsplit(current).path.lower().endswith((".txt", ".md"))
                     else ""
                 )
                 try:
@@ -125,7 +215,7 @@ async def crawl(
                         await create_document(
                             session,
                             tenant_id=tenant_id,
-                            data=response.content,
+                            data=body,
                             filename=filename,
                             title=current,
                             declared_mime=content_type,

@@ -30,6 +30,11 @@ from app.agent.provider_observability import record_provider_error
 from app.agent.text_agent import TextAgent
 from app.core.correlation import correlation_scope
 from app.core.metrics import record_side_effect
+from app.core.safety_phrases import (
+    keyword_action as safety_keyword_action,
+    localized_reply,
+    normalize_keyword as normalize_safety_keyword,
+)
 from app.db.models import (
     Call, CallDirection, CallStatus, Lead, LeadStatus, MessageWebhookReceipt,
     Speaker, Tenant, Turn,
@@ -63,7 +68,21 @@ def detect_channel(address: str) -> str:
 
 
 def normalize_keyword(body: str) -> str:
-    return re.sub(r"[^a-z]", "", (body or "").strip().lower())
+    return normalize_safety_keyword(body)
+
+
+def stop_words_for(language: str | None = None) -> frozenset[str]:
+    """English carrier commands plus the selected language's opt-out words."""
+    from app.core.safety_phrases import opt_out_words
+
+    words = set(STOP_WORDS)
+    try:
+        words.update(normalize_safety_keyword(word) for word in opt_out_words(language or "en-US"))
+    except ValueError:
+        # An old tenant with an unready language still gets the carrier's
+        # English STOP commands; new enablement is blocked separately.
+        pass
+    return frozenset(words)
 
 
 def twiml_reply(message: str | None) -> str:
@@ -75,15 +94,16 @@ def twiml_reply(message: str | None) -> str:
     return str(resp)
 
 
-def opt_out_confirmation(business: str) -> str:
-    return f"You've been unsubscribed from {business}. Reply START to opt back in."
+def opt_out_confirmation(business: str, language: str | None = None) -> str:
+    return localized_reply(language or "en-US", "opt_out", business, fallback=True)
 
 
-def help_text(business: str) -> str:
-    return (
-        f"{business}: reply with your question and our assistant will help. "
-        f"Reply STOP to unsubscribe."
-    )
+def opt_in_confirmation(business: str, language: str | None = None) -> str:
+    return localized_reply(language or "en-US", "opt_in", business, fallback=True)
+
+
+def help_text(business: str, language: str | None = None) -> str:
+    return localized_reply(language or "en-US", "help", business, fallback=True)
 
 
 # ------------------------------------------------------------- thread state ---
@@ -336,21 +356,28 @@ async def inbound_message(
 
     keyword = normalize_keyword(Body)
 
-    # 1) Compliance keywords are handled before the LLM, always.
-    if keyword in STOP_WORDS:
+    # 1) Compliance keywords are handled before the LLM, always.  Match the
+    # tenant language's complete phrases first, then normalized carrier words.
+    # This check remains before lead lookup, history, and FunctionHandlers.
+    language = getattr(tenant, "language", "en-US") or "en-US"
+    action = safety_keyword_action(Body, language)
+    if action is None and keyword in stop_words_for(language):
+        action = "opt_out"
+    if action == "opt_out":
         await set_opt_out(session, tenant, customer, True)
         return PlainTextResponse(
-            twiml_reply(opt_out_confirmation(tenant.name)), media_type="application/xml"
-        )
-    if keyword in START_WORDS and len(keyword) > 2:
-        await set_opt_out(session, tenant, customer, False)
-        return PlainTextResponse(
-            twiml_reply(f"You're subscribed to {tenant.name} again."),
+            twiml_reply(opt_out_confirmation(tenant.name, language)),
             media_type="application/xml",
         )
-    if keyword in HELP_WORDS:
+    if action == "opt_in":
+        await set_opt_out(session, tenant, customer, False)
         return PlainTextResponse(
-            twiml_reply(help_text(tenant.name)), media_type="application/xml"
+            twiml_reply(opt_in_confirmation(tenant.name, language)),
+            media_type="application/xml",
+        )
+    if action == "help":
+        return PlainTextResponse(
+            twiml_reply(help_text(tenant.name, language)), media_type="application/xml"
         )
 
     # 2) Respect an existing opt-out even if they text something else.

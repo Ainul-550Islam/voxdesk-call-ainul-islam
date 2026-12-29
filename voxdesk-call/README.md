@@ -22,7 +22,7 @@ flowchart TB
         SIP[SIP gateway / Go]
     end
     subgraph App["FastAPI application"]
-        API["REST API (1665 routes)"]
+        API["REST API (1699 routes)"]
         WS["Web call / media WebSocket"]
         Wh[Webhook signature verification]
     end
@@ -73,10 +73,10 @@ collected tests are not passed tests. Counting methods and artifact dates/hashes
 
 ```json
 {
-  "source_files": 2051,
-  "source_physical_lines": 455773,
-  "registered_routes": 1665,
-  "collected_pytest_nodes": 8608,
+  "source_files": 1995,
+  "source_physical_lines": 464331,
+  "registered_routes": 1699,
+  "collected_pytest_nodes": 8454,
   "passed_tests": "not measured by collection"
 }
 ```
@@ -88,12 +88,12 @@ Read from the generated matrix, never typed by hand. Regenerate with
 
 | Status | Features | Meaning |
 |---|---|---|
-| LIVE (offline) | 39 |  |
-| API_ONLY | 1 | implemented and routed, not exercised end to end |
+| LIVE_FAKE | 48 | LIVE_FAKE = tested with fake providers; execution artifact: `evidence/junit/feature_evidence.xml` |
+| API_ONLY | 2 | implemented and routed, not exercised end to end |
 | NOT_CONFIGURED | 1 | correctly refuses to operate until the buyer supplies credentials |
 | PARTIAL | 1 | only part implemented; conference hold music and three-way bridging unsupported |
 | PLANNED | 1 | not implemented |
-| **Total** | **43** | |
+| **Total** | **53** | |
 
 ## Quickstart
 

@@ -45,6 +45,10 @@ METRICS: tuple[str, ...] = (
     "concurrency_saturation",
     "consent_breach",
     "anomaly_zscore",
+    # PART-2 (P2): promises the agent made and then missed, counted from the
+    # Promise Ledger. A tenant rule on this metric is how a breach reaches a
+    # human: same rules, same cooldown, same delivery path as every other alert.
+    "promise_breaches",
 )
 
 COMPARATORS: dict[str, Callable[[float, float], bool]] = {
@@ -423,6 +427,12 @@ async def sample_metric(
         return await _concurrency_saturation(session, tenant_id)
     if metric == "consent_breach":
         return await _consent_breach(session, tenant_id, start, end)
+    if metric == "promise_breaches":
+        # Imported here, not at module import: the trust layer imports this
+        # module when a scan escalates, and a top-level import would be a cycle.
+        from app.trust.promises import promise_breach_count
+
+        return float(await promise_breach_count(session, tenant_id, since=start))
     if metric == "sentiment_delta":
         current = await _mean_sentiment(
             session, tenant_id, start, end, scope_kind=scope_kind, scope_id=scope_id

@@ -37,6 +37,10 @@ import app.db.enterprise_models  # noqa: F401
 import app.db.live_proof_models  # noqa: F401
 import app.db.retell_models  # noqa: F401
 import app.db.telephony_models  # noqa: F401
+# PART-2/3/4/5: the trust layer's four tables (migrations 0098-0101).
+import app.db.trust_models  # noqa: F401
+# P11: public call links (migration 0102).
+import app.db.call_link_models  # noqa: F401
 import app.deployment.models  # noqa: F401
 import app.governance  # noqa: F401
 import app.governance.models  # noqa: F401

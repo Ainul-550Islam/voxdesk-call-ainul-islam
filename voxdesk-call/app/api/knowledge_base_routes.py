@@ -18,6 +18,14 @@ from app.auth.dependencies import TenantContext, require_permission
 from app.auth.permissions import Permission
 from app.db.session import get_session
 from app.db.enterprise_models import KnowledgeCollection, KnowledgeCollectionSource
+from app.knowledge.connectors import (
+    MANUAL_SOURCE_TYPES,
+    UnknownSourceType,
+    connector_class,
+    is_manual_source_type,
+    requires_credentials,
+)
+from app.knowledge.sync_jobs import enqueue_source_sync
 
 router = APIRouter(prefix="/api/kb", tags=["knowledge-base-collections"])
 
@@ -51,7 +59,14 @@ class CollectionOut(_Strict):
     meta: dict
 
 class SourceCreate(_Strict):
-    source_type: str = Field(pattern="^(document|url|api|connector|s3|gdrive|notion)$")
+    # The pattern is the *shape* check (which keeps junk out of the 422 body);
+    # membership in the connector registry is the real check, done in
+    # `add_source` so a type can never be accepted here and be unrunnable
+    # there. `onedrive` was missing from this list while the connector layer
+    # already knew it existed — that is the bug this closes.
+    source_type: str = Field(
+        pattern="^(document|url|api|connector|s3|gdrive|notion|onedrive)$"
+    )
     source_id: str = Field(min_length=1, max_length=200)
     uri: str = Field(default="", max_length=500)
 
@@ -197,19 +212,61 @@ async def add_source(
     if coll is None or coll.tenant_id != ctx.tenant_id:
         raise HTTPException(status_code=404, detail="collection not found")
 
+    if not (is_manual_source_type(payload.source_type) or connector_class(payload.source_type)):
+        from app.knowledge.connectors import CONNECTORS
+
+        supported = sorted(set(CONNECTORS) | MANUAL_SOURCE_TYPES)
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"unsupported source_type {payload.source_type!r}; "
+                f"expected one of {supported}"
+            ),
+        )
+    if (
+        not is_manual_source_type(payload.source_type)
+        and requires_credentials(payload.source_type)
+        and not payload.uri
+    ):
+        # A syncable source is identified by its remote id *and* its location;
+        # accepting one with no uri would queue a job that cannot run.
+        raise HTTPException(
+            status_code=422,
+            detail=f"source_type {payload.source_type!r} requires a uri",
+        )
+
+    # A manual source (document / api / connector / s3) has no remote to read:
+    # what the caller uploaded *is* the content, so it is born `synced`. A
+    # fetched source is born `pending` and becomes `synced` only when the sync
+    # worker has actually stored text — never on the strength of a request.
+    initial_status = "synced" if is_manual_source_type(payload.source_type) else "pending"
     src = KnowledgeCollectionSource(
         collection_id=collection_id,
         tenant_id=ctx.tenant_id,
         source_type=payload.source_type,
         source_id=payload.source_id,
         uri=payload.uri,
-        sync_status="pending",
+        sync_status=initial_status,
     )
     session.add(src)
-    coll.sync_status = "syncing"
+    coll.sync_status = "syncing" if initial_status == "pending" else coll.sync_status
     coll.updated_at = _now()
     await session.commit()
     await session.refresh(src)
+
+    if initial_status == "pending":
+        try:
+            await enqueue_source_sync(session, src, tenant=ctx)
+            await session.commit()
+        except UnknownSourceType as exc:
+            # The registry check above makes this unreachable, but a new type
+            # added to the pattern and not to the registry must fail loudly and
+            # leave the row `pending` rather than pretend it synced.
+            src.sync_status = "failed"
+            src.error = str(exc)[:500]
+            await session.commit()
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     d = src.as_dict()
     return SourceOut(
         id=d["id"],
@@ -350,14 +407,39 @@ async def reindex_collection(
     coll.sync_status = "syncing"
     coll.updated_at = _now()
 
-    # Mark all sources as pending
+    # Mark the sources that can be re-read as pending and queue them. A manual
+    # source has nothing to re-fetch, so flipping it to `pending` would leave
+    # the collection permanently "syncing" — it is left `synced` and counted
+    # separately in the response.
     sources = (
         await session.execute(
             select(KnowledgeCollectionSource).where(KnowledgeCollectionSource.collection_id == collection_id)
         )
     ).scalars().all()
+
+    queued = 0
+    manual = 0
     for s in sources:
+        if is_manual_source_type(s.source_type):
+            manual += 1
+            continue
         s.sync_status = "pending"
+        s.error = ""
+        queued += 1
 
     await session.commit()
-    return {"collection_id": str(coll.id), "status": "syncing", "sources_queued": len(sources)}
+
+    for s in sources:
+        if is_manual_source_type(s.source_type):
+            continue
+        # `force=True`: reindex means "run it again", not "join the job that is
+        # already queued" — the operator's click must have an effect.
+        await enqueue_source_sync(session, s, force=True, tenant=ctx)
+    await session.commit()
+
+    return {
+        "collection_id": str(coll.id),
+        "status": "syncing" if queued else coll.sync_status,
+        "sources_queued": queued,
+        "manual_sources": manual,
+    }

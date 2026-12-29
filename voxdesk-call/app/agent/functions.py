@@ -4,7 +4,6 @@ This is the guardrail that stops hallucination: the LLM cannot state availabilit
 or confirm a booking by itself -- it must call these functions, which hit real data.
 """
 from __future__ import annotations
-from app.core.timefmt import portable_strftime
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -25,9 +24,18 @@ from app.agent.tools.ivr_navigation import (
     NAVIGATE_IVR_TOOL_SCHEMA,
     execute_navigate_ivr,
 )
+from app.agent.tools.caller_verification import (
+    SENSITIVE_TOOLS,
+    CallerVerification,
+    KnownDetails,
+)
 from app.agent.tools.mcp_tools import (
     build_mcp_tool_schemas,
     execute_agent_mcp_tool,
+)
+from app.agent.tools.send_payment_link import (
+    SEND_PAYMENT_LINK_TOOL_SCHEMA,
+    create_and_send_payment_link,
 )
 from app.core.logging import log
 from app.db.models import Appointment, Call, Tenant
@@ -35,6 +43,7 @@ from app.integrations.google_calendar import CalendarClient
 from app.integrations.crm import hooks as crm_hooks
 from app.integrations.notifications import send_sms
 from app.telephony import transfer_service
+from app.trust.evidence import EvidenceLedger
 
 # ---------------------------------------------------------------- schemas ---
 
@@ -92,6 +101,10 @@ TOOL_CONTRACTS = {
     "end_call": {"effect": "write", "scope": "call:write", "agent_runtime": True},
     "send_dtmf": {"effect": "write", "scope": "call:write", "agent_runtime": True},
     "navigate_ivr": {"effect": "write", "scope": "call:write", "agent_runtime": True},
+    # P1: the caller has to prove who they are before a sensitive tool runs.
+    "verify_caller": {"effect": "write", "scope": "call:read", "agent_runtime": True},
+    # P5: money. Refused by the dispatcher until `verify_caller` succeeded.
+    "send_payment_link": {"effect": "write", "scope": "billing:write", "agent_runtime": True},
 }
 
 
@@ -122,7 +135,45 @@ DISPATCHABLE_TOOLS = frozenset({
     "end_call",
     "send_dtmf",
     "navigate_ivr",
+    # P1 + P5: verification, and the payment link it guards.
+    "verify_caller",
+    "send_payment_link",
 })
+
+VERIFY_CALLER_TOOL_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": "verify_caller",
+        "description": (
+            "Confirm the caller is the account holder before anything sensitive "
+            "(payment links, account changes) can happen. Use method='sms_otp' to "
+            "text a six-digit code to the number on file, or method='known_details' "
+            "to check the name on the account and the last four digits. Never ask "
+            "the caller to say a PIN, and never read the code back to them."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "method": {
+                    "type": "string",
+                    "enum": ["sms_otp", "known_details", "submit_code", "submit_details"],
+                    "description": (
+                        "sms_otp: send the code. submit_code: check the code the "
+                        "caller read back. known_details: ask the questions. "
+                        "submit_details: check the answers."
+                    ),
+                },
+                "code": {"type": "string", "description": "The code the caller read out."},
+                "full_name": {"type": "string", "description": "Name as stated by the caller."},
+                "last_four": {
+                    "type": "string",
+                    "description": "Last four digits of the caller's number, as stated.",
+                },
+            },
+            "required": ["method"],
+        },
+    },
+}
 
 TOOL_SCHEMAS = [
     {
@@ -324,6 +375,8 @@ TOOL_SCHEMAS = [
     END_CALL_TOOL_SCHEMA,
     SEND_DTMF_TOOL_SCHEMA,
     NAVIGATE_IVR_TOOL_SCHEMA,
+    VERIFY_CALLER_TOOL_SCHEMA,
+    SEND_PAYMENT_LINK_TOOL_SCHEMA,
 ]
 
 
@@ -341,6 +394,7 @@ class FunctionHandlers:
         provider=None,
         runtime_config=None,
         frame_pusher=None,
+        evidence: EvidenceLedger | None = None,
     ):
         self.session = session
         self.tenant = tenant
@@ -356,7 +410,18 @@ class FunctionHandlers:
         self.provider = provider
         self.runtime_config = runtime_config
         self.frame_pusher = frame_pusher
+        #: P4: what this call's tools have actually established. The Truth Guard
+        #: reads the same object, so a fact the agent may speak is exactly a fact
+        #: a tool returned.
+        self.evidence = evidence if evidence is not None else EvidenceLedger(
+            call_id=getattr(call, "id", None)
+        )
+        self._seed_tenant_knowledge()
         self._ivr_router = None
+        #: P1: built lazily on the first verification attempt, then reused for
+        #: the rest of the call so an attempt limit cannot be reset by retrying.
+        self._verification: CallerVerification | None = None
+        self._verification_on_file: KnownDetails | None = None
 
     # -- availability ------------------------------------------------------
     async def check_availability(self, date: str, part_of_day: str = "any") -> dict:
@@ -385,7 +450,7 @@ class FunctionHandlers:
             cursor = end
 
         # Offer at most 3 -- reading 12 options aloud kills the call.
-        spoken = [portable_strftime(s, "%-I:%M %p").lower() for s in slots[:3]]
+        spoken = [s.strftime("%-I:%M %p").lower() for s in slots[:3]]
         return {
             "ok": True,
             "date": date,
@@ -443,14 +508,14 @@ class FunctionHandlers:
         if self.tenant.notify_sms_number:
             await send_sms(
                 self.tenant.notify_sms_number,
-                f"New booking: {customer_name} on {portable_strftime(start, '%a %b %d %-I:%M %p')} "
+                f"New booking: {customer_name} on {start:%a %b %d %-I:%M %p} "
                 f"({customer_phone}). Reason: {reason or 'n/a'}",
             )
 
         log.info("appointment.booked", tenant=self.tenant.name, at=start.isoformat())
         return {
             "ok": True,
-            "message": f"Booked for {portable_strftime(start, '%A %B %-d at %-I:%M %p')}.",
+            "message": f"Booked for {start.strftime('%A %B %-d at %-I:%M %p')}.",
         }
 
     # -- message -----------------------------------------------------------
@@ -532,8 +597,8 @@ class FunctionHandlers:
             return {
                 "ok": True,
                 "answer": (
-                    f"We're open {portable_strftime(self.tenant.business_open, '%-I:%M %p')} to "
-                    f"{portable_strftime(self.tenant.business_close, '%-I:%M %p')}."
+                    f"We're open {self.tenant.business_open:%-I:%M %p} to "
+                    f"{self.tenant.business_close:%-I:%M %p}."
                 ),
             }
 
@@ -939,7 +1004,171 @@ class FunctionHandlers:
         return self._scheduling
 
     # -- dispatch ----------------------------------------------------------
+    def _seed_tenant_knowledge(self) -> None:
+        """The tenant's own knowledge base is evidence, and it is named as such.
+
+        Hours, services and prices the business wrote down are the one source that
+        does not need a tool call: the business is the authority on itself. Each
+        entry keeps its key in the provenance (``rule:knowledge_base/hours``) so a
+        withheld sentence can be traced back to the sentence that would have
+        allowed it.
+        """
+        knowledge = getattr(self.tenant, "knowledge_base", None)
+        if not isinstance(knowledge, dict):
+            return
+        for key, value in knowledge.items():
+            texts: list[str] = []
+            if isinstance(value, str):
+                texts = [value]
+            elif isinstance(value, (list, tuple)):
+                texts = [item for item in value if isinstance(item, str)]
+            elif isinstance(value, dict):
+                texts = [item for item in value.values() if isinstance(item, str)]
+            for index, text in enumerate(texts):
+                if text.strip():
+                    self.evidence.add_business_rule(
+                        rule_id=f"knowledge_base/{key}#{index}", text=text
+                    )
+
+    # -- P1 verification + P5 payment link ---------------------------------
+    @property
+    def verification(self) -> CallerVerification:
+        """Per-call verification state, created on first use."""
+        if self._verification is None:
+            self._verification = CallerVerification(
+                call_id=str(getattr(self.call, "id", "") or ""),
+                tenant_id=str(getattr(self.tenant, "id", "") or ""),
+                caller_number=str(getattr(self.call, "from_number", "") or ""),
+                on_file=self._verification_on_file or KnownDetails(),
+                send_sms=send_sms,
+                audit=self._verification_audit,
+            )
+        return self._verification
+
+    def set_verification_details(self, details: KnownDetails) -> None:
+        """What the tenant has on file for this caller.
+
+        Called by the pipeline once it has looked the contact up. Without it the
+        agent can still ask for a code, but not check it — so the lookup is part
+        of the call setup, not of this module.
+        """
+        self._verification_on_file = details
+        if self._verification is not None:
+            self._verification.on_file = details
+
+    async def _verification_audit(self, **detail) -> None:
+        """One audit row per verification event, on the call's own session."""
+        from app.auth.service import record_audit
+        from app.db.models import AuditAction
+
+        try:
+            await record_audit(
+                self.session,
+                action=AuditAction.GOVERNANCE_EVENT,
+                tenant_id=self.tenant.id,
+                actor_email="agent_runtime",
+                detail={"call_id": str(getattr(self.call, "id", "") or ""), **detail},
+            )
+            await self.session.commit()
+        except Exception as exc:  # an audit failure must not drop the call
+            log.error("verification.audit_failed", error=str(exc))
+
+    async def _ensure_verification_details(self) -> None:
+        """Load what the tenant already knows about the number that dialled.
+
+        No lookup means nothing to check against, and the honest answer then is
+        "I can't verify you on this call" -- never a guess at who this is.
+        """
+        if self._verification_on_file is not None:
+            return
+        from sqlalchemy import select as _select
+
+        from app.db.models import Lead
+
+        phone = str(getattr(self.call, "from_number", "") or "")
+        details = KnownDetails()
+        if phone:
+            lead = (
+                await self.session.execute(
+                    _select(Lead).where(
+                        Lead.tenant_id == self.tenant.id,
+                        Lead.environment_id == self.call.environment_id,
+                        Lead.phone == phone,
+                    )
+                )
+            ).scalars().first()
+            if lead is not None:
+                custom = dict(getattr(lead, "custom_fields", {}) or {})
+                details = KnownDetails(
+                    full_name=str(lead.name or ""),
+                    phone=str(lead.phone or ""),
+                    date_of_birth=str(custom.get("date_of_birth") or ""),
+                )
+        self.set_verification_details(details)
+
+    async def verify_caller(
+        self,
+        method: str = "sms_otp",
+        code: str = "",
+        full_name: str = "",
+        last_four: str = "",
+    ) -> dict:
+        await self._ensure_verification_details()
+        session = self.verification
+        if method == "sms_otp":
+            return (await session.start_sms_otp()).as_tool_result()
+        if method == "submit_code":
+            return (await session.submit_code(code)).as_tool_result()
+        if method == "known_details":
+            return (await session.start_known_details()).as_tool_result()
+        if method == "submit_details":
+            outcome = await session.submit_details(full_name=full_name, last_four=last_four)
+            return outcome.as_tool_result()
+        return {"ok": False, "outcome": "NEEDS_CLARIFICATION", "message": "Sorry, how should I verify you?"}
+
+    async def send_payment_link(self, amount_bdt=None, note: str = "") -> dict:
+        """Text a bKash link. Refused unless this call's caller is verified."""
+        blocked = self.verification.require_verified("send_payment_link")
+        if blocked is not None:
+            return blocked.as_tool_result()
+        # Text the number we *verified*, not the one that dialled: caller ID is
+        # trivially spoofed, and a link sent to a spoofed number is a link sent
+        # to a stranger.
+        destination = (
+            self.verification.on_file.phone
+            or str(getattr(self.call, "from_number", "") or "")
+        )
+        result = await create_and_send_payment_link(
+            self.session,
+            tenant_id=self.tenant.id,
+            caller_number=destination,
+            amount_bdt=amount_bdt,
+            call_id=getattr(self.call, "id", None),
+            note=note,
+        )
+        await self._verification_audit(
+            event="payment_link_requested",
+            status=result.status,
+            intent_id=result.intent_id,
+            amount_bdt=result.amount_bdt,
+        )
+        return result.as_tool_result()
+
     async def dispatch(self, name: str, args: dict) -> dict:
+        """Run a tool, then record what it proved as evidence for the guard."""
+        result = await self._route_tool(name, args)
+        try:
+            self.evidence.record_tool_result(name, result)
+            hits = result.get("sources") if isinstance(result, dict) else None
+            if hits:
+                from app.trust.evidence import record_kb_hits
+
+                record_kb_hits(self.evidence, hits)
+        except Exception as exc:  # evidence bookkeeping must not fail a call
+            log.error("function.evidence_failed", name=name, error=str(exc))
+        return result
+
+    async def _route_tool(self, name: str, args: dict) -> dict:
         # Check agent-scoped HTTP and MCP tools from RuntimeConfig first (2D)
         if self.runtime_config is not None:
             for ctool in getattr(self.runtime_config, "custom_tools", ()) or ():
@@ -964,6 +1193,12 @@ class FunctionHandlers:
         # refused before any attribute lookup.
         if name not in DISPATCHABLE_TOOLS:
             return {"ok": False, "message": f"Unknown function {name}"}
+        if name in SENSITIVE_TOOLS:
+            # Before the tool body runs, and before any provider is touched: a
+            # payment link is not something to send and then check.
+            blocked = self.verification.require_verified(name)
+            if blocked is not None:
+                return blocked.as_tool_result()
         from app.ai.guardrails.tool_policy import agent_runtime_decision
 
         if not agent_runtime_decision(name).allowed:

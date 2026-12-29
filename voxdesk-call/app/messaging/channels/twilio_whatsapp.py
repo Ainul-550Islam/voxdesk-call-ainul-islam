@@ -119,6 +119,85 @@ class TwilioWhatsAppAdapter(ChannelAdapter):
             raw_status=str(resp_body.get("status") or "queued"),
         )
 
+    async def send_voice_call_button(
+        self,
+        *,
+        to_number: str,
+        content_sid: str | None = None,
+        from_number: str | None = None,
+        template_variables: Mapping[str, Any] | None = None,
+        channel_config: Mapping[str, Any] | None = None,
+    ) -> OutboundMessageResult:
+        """Send the WhatsApp "Call now" button (P12).
+
+        Meta will only carry a voice call button inside an approved content
+        template whose action type is ``VOICE_CALL``; there is no free-form
+        equivalent, so ``ContentSid`` is mandatory here and a missing SID is a
+        configuration error, never a silent fallback to a body-only message that
+        would arrive without a button.
+        """
+        cfg = dict(channel_config or {})
+        sid = str(
+            content_sid
+            or cfg.get("voice_call_template_sid")
+            or settings.twilio_whatsapp_voice_template_sid
+            or ""
+        ).strip()
+        if not sid:
+            raise ChannelNotConfiguredError(
+                "No WhatsApp voice-call content template is configured, so the "
+                "\"Call now\" button cannot be sent.",
+                provider=self.provider,
+                channel_type=self.channel_type,
+                missing=["TWILIO_WHATSAPP_VOICE_TEMPLATE_SID"],
+            )
+        return await self.send_message(
+            to_number=to_number,
+            from_number=from_number,
+            body="",
+            template_sid=sid,
+            template_variables=template_variables,
+            channel_config=channel_config,
+        )
+
+    async def send_call_permission_request(
+        self,
+        *,
+        to_number: str,
+        content_sid: str | None = None,
+        from_number: str | None = None,
+        channel_config: Mapping[str, Any] | None = None,
+    ) -> OutboundMessageResult:
+        """Ask the consumer to allow a business-initiated call (P12).
+
+        The ``VOICE_CALL_REQUEST`` template does not need Meta approval, but it
+        may only carry that single action and may only be sent inside an active
+        conversation — the caller of this method is responsible for the session
+        window, and the reply arrives on the sender's messaging webhook as
+        ``Body=VOICE_CALL_REQUEST`` with ``ButtonPayload=ACCEPTED|REJECTED``.
+        """
+        cfg = dict(channel_config or {})
+        sid = str(
+            content_sid
+            or cfg.get("call_request_template_sid")
+            or settings.twilio_whatsapp_call_request_template_sid
+            or ""
+        ).strip()
+        if not sid:
+            raise ChannelNotConfiguredError(
+                "No WhatsApp call-permission template is configured.",
+                provider=self.provider,
+                channel_type=self.channel_type,
+                missing=["TWILIO_WHATSAPP_CALL_REQUEST_TEMPLATE_SID"],
+            )
+        return await self.send_message(
+            to_number=to_number,
+            from_number=from_number,
+            body="",
+            template_sid=sid,
+            channel_config=channel_config,
+        )
+
     async def verify_webhook(
         self,
         request: Request,

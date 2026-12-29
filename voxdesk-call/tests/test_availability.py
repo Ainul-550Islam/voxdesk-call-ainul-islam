@@ -142,8 +142,17 @@ async def test_double_booking_is_rejected(handlers):
 async def test_booking_creates_calendar_event(handlers):
     day = datetime.now(TZ) + timedelta(days=3)
     slot = day.replace(hour=14, minute=0, second=0, microsecond=0)
+    # P13: phone, email and date must be read back and confirmed before a booking.
+    for kind, value in [
+        ("phone", "+15551234567"),
+        ("email", "rahim@example.com"),
+        ("date", slot.isoformat()),
+    ]:
+        assert (await handlers.read_back_detail(kind, value))["ok"] is True
+        assert (await handlers.confirm_detail(kind, value))["ok"] is True
     res = await handlers.book_appointment(
         customer_name="Rahim", customer_phone="+15551234567",
+        customer_email="rahim@example.com",
         starts_at=slot.isoformat(), reason="cleaning",
     )
     assert res["ok"] is True
@@ -184,8 +193,13 @@ def test_prompt_enforces_short_answers(tenant):
     assert "cleaning" in prompt          # knowledge base injected
 
 
-def test_prompt_forbids_admitting_it_is_ai(tenant):
-    assert "NOT an AI assistant" in build_system_prompt(tenant)
+def test_prompt_discloses_ai_and_never_claims_human(tenant):
+    # Corrected: the agent must identify itself as AI, never as a human.
+    # See tests/agent/test_ai_disclosure.py for the full disclosure contract.
+    prompt = build_system_prompt(tenant)
+    assert "AI virtual assistant" in prompt
+    assert "NON-NEGOTIABLE DISCLOSURE RULE" in prompt
+    assert "NOT an AI assistant" not in prompt
 
 
 def test_prompt_demands_contractions(tenant):

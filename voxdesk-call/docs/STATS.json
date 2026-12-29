@@ -1,9 +1,9 @@
 {
   "schema": "voxdesk.repo_stats/v1",
-  "generated_date": "2026-12-25",
+  "generated_date": "2026-12-28",
   "provenance": {
-    "source_inputs_sha256": "32b181c8dec1e08527f04f976ef019f0b6d37f08a3579b8f48b7dab32d5b77a1",
-    "source_input_files": 3147,
+    "source_inputs_sha256": "83e3f79270939bfca0b8146151a207a3582d9ecd6c7c4aa5e606a709344d20b9",
+    "source_input_files": 2940,
     "methods": {
       "source_files": "File count under app, services, dashboard-next, sdk; SOURCE_SUFFIXES only; generated/vendor/build directories pruned.",
       "source_physical_lines": "splitlines() count over the exact same source-file set, not logical LOC.",
@@ -16,9 +16,19 @@
     },
     "artifacts": {
       "evidence/junit/feature_evidence.xml": {
-        "sha256": "728c619ee80069c586c7ac29e0e2765704f81ae0e7e8ae2106a40cb9c87a56d0",
+        "sha256": "98e5e9f3de74acc8b3d056531f56d427885e66abf39f683182783edd07c95d06",
         "suite_timestamps": [
-          "2026-12-15T03:22:43.818264+00:00"
+          "2026-12-28T03:06:54.996666+00:00",
+          "2026-12-28T03:07:24.081974+00:00",
+          "2026-12-28T03:09:04.959826+00:00",
+          "2026-12-28T03:09:43.579120+00:00",
+          "2026-12-28T03:10:16.133821+00:00",
+          "2026-12-28T03:10:48.628766+00:00",
+          "2026-12-28T03:11:28.690411+00:00",
+          "2026-12-28T03:12:02.759031+00:00",
+          "2026-12-28T03:12:35.353665+00:00",
+          "2026-12-28T03:13:06.370188+00:00",
+          "2026-12-28T03:13:49.786011+00:00"
         ],
         "scope": "artifact execution totals; not a deduplicated fresh full-suite result"
       },
@@ -45,17 +55,17 @@
       }
     }
   },
-  "source_files": 2051,
-  "source_physical_lines": 455773,
-  "registered_routes": 1665,
-  "collected_pytest_nodes": 8608,
-  "junit_passed_tests": 1413,
+  "source_files": 1995,
+  "source_physical_lines": 464331,
+  "registered_routes": 1699,
+  "collected_pytest_nodes": 8454,
+  "junit_passed_tests": 1680,
   "junit_failed_tests": 0,
   "junit_skipped_tests": 18,
   "junit_suites": {
     "feature_evidence": {
-      "tests": 581,
-      "passed": 573,
+      "tests": 848,
+      "passed": 840,
       "failures": 0,
       "errors": 0,
       "skipped": 8
@@ -82,14 +92,11 @@
       "skipped": 10
     }
   },
-  "junit_provenance_note": "Counts are parsed from existing JUnit artifacts, which may be historical; regenerating repository statistics does not rerun or attest those tests.",
-  "alembic_head": "0096_lead_phone_e164",
+  "alembic_head": "0103_call_channel",
   "feature_matrix": {
-    "total": 43,
-    "LIVE": 0,
-    "LIVE (offline)": 39,
-    "LIVE_PROVEN": 0,
-    "API_ONLY": 1,
+    "total": 53,
+    "LIVE": 48,
+    "API_ONLY": 2,
     "NOT_CONFIGURED": 1,
     "PLANNED": 1,
     "PARTIAL": 1
@@ -105,6 +112,5 @@
     "G7": "NOT_RUN",
     "G8": "NOT_RUN",
     "G9": "NOT_RUN"
-  },
-  "matrix_counts_note": "Counts read from FEATURE_MATRIX_VERIFIED.md as a dated snapshot (reference date 2026-12-25); no provider proof or full gate pass inferred."
+  }
 }

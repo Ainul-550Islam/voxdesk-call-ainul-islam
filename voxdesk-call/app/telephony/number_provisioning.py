@@ -375,6 +375,106 @@ async def release(
     return row
 
 
+async def register_whatsapp_sender(
+    session: AsyncSession,
+    tenant: Tenant,
+    *,
+    e164: str,
+    sender_sid: str = "",
+    friendly_name: str | None = None,
+    environment_id: uuid.UUID | None = None,
+    make_primary: bool = False,
+) -> PhoneNumber:
+    """Store a WhatsApp sender as a ``phone_numbers`` row (P12).
+
+    A WhatsApp sender *is* a phone number the tenant owns, so it belongs in the
+    same table as every other number — not in a parallel table that would have to
+    re-implement tenant scoping, RLS and release. The distinguishing fact is the
+    ``capabilities`` payload: this row carries ``"whatsapp": True`` and
+    ``assigned_use = "whatsapp"``, which is what the setup check and the
+    dashboard read.
+
+    ``sender_sid`` is Twilio's WhatsApp Sender SID (``XE...``), the identifier the
+    Senders API in ``app/services/whatsapp_calling_service.py`` posts the voice
+    application to. It is stored in ``provider_sid``/``external_id``, the same
+    place a purchased Twilio number keeps its ``PN...``.
+
+    Re-registering the same number is an update, not a duplicate: an operator who
+    finishes Meta verification and comes back to paste the Sender SID must not
+    trip the ``uq_phone_numbers_active`` unique index.
+    """
+    try:
+        number = normalize((e164 or "").strip())
+    except InvalidPhoneNumber as exc:
+        raise NumberProvisioningError(
+            "invalid_whatsapp_number",
+            f"{e164!r} is not an E.164 number; WhatsApp senders must be dialable",
+        ) from exc
+
+    existing = (
+        await session.execute(
+            select(PhoneNumber).where(PhoneNumber.e164 == number)
+        )
+    ).scalars().all()
+    for row in existing:
+        if row.tenant_id != tenant.id and row.status != PhoneNumberStatus.RELEASED.value:
+            # `uq_phone_numbers_active` enforces this in the database; raising a
+            # domain error here means the operator gets a 409 with a reason
+            # instead of an IntegrityError with a table name.
+            raise NumberProvisioningError(
+                "whatsapp_number_taken",
+                f"{number} is already attached to another tenant",
+                status_code=409,
+            )
+
+    row = next(
+        (item for item in existing if item.tenant_id == tenant.id and item.status != PhoneNumberStatus.RELEASED.value),
+        None,
+    )
+    if row is None:
+        row = PhoneNumber(
+            tenant_id=tenant.id,
+            provider="twilio",
+            e164=number,
+            environment_id=environment_id,
+            active_key=_active_key("twilio", number),
+            created_at=_now(),
+        )
+        session.add(row)
+
+    capabilities = dict(row.capabilities or {})
+    capabilities.update({"voice": True, "whatsapp": True})
+    row.capabilities = capabilities
+    # The Sender SID is asserted by the operator from the Twilio Console, so the
+    # capabilities are not a provider probe: they are a configuration statement,
+    # and the setup check re-verifies them against Twilio before the call button
+    # is offered.
+    row.capability_source = "configured"
+    row.assigned_use = "whatsapp"
+    row.friendly_name = (friendly_name or row.friendly_name or f"WhatsApp - {tenant.name}")[:120]
+    row.status = PhoneNumberStatus.ACTIVE.value
+    row.active_key = _active_key("twilio", number)
+    if sender_sid:
+        row.provider_sid = sender_sid[:80]
+        row.external_id = sender_sid[:80]
+    row.updated_at = _now()
+
+    if make_primary and not row.is_primary:
+        await session.execute(
+            update(PhoneNumber)
+            .where(
+                PhoneNumber.tenant_id == tenant.id,
+                PhoneNumber.status == PhoneNumberStatus.ACTIVE.value,
+                PhoneNumber.id != row.id,
+            )
+            .values(is_primary=False)
+        )
+        row.is_primary = True
+
+    await session.flush()
+    return row
+
+
 def capabilities_of(row: PhoneNumber) -> dict:
     return {
         "id": str(row.id),

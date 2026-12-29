@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "case_id": "seed_callback_time",
+      "correction_id": "seed",
+      "receipt_id": "seed",
+      "field": "promise_text",
+      "previous_value": "I will call you back tomorrow at 10am.",
+      "corrected_value": "I will call you back tomorrow at 11am.",
+      "reason": "caller heard 11am",
+      "recorded_at": "2026-12-27T00:00:00",
+      "expect": {
+        "kind": "promise",
+        "categories": [
+          "callback"
+        ],
+        "due_hour": 11
+      }
+    },
+    {
+      "case_id": "seed_unsourced_price",
+      "correction_id": "seed",
+      "receipt_id": "seed",
+      "field": "summary",
+      "previous_value": "The deep cleaning costs 4,500 taka.",
+      "corrected_value": "The deep cleaning costs ৳4,500.",
+      "reason": "price the caller heard was missing",
+      "recorded_at": "2026-12-27T00:00:00",
+      "expect": {
+        "kind": "claim",
+        "verdict": "unsupported",
+        "reasons": [
+          "price_not_sourced"
+        ]
+      }
+    },
+    {
+      "case_id": "seed_harmless_close",
+      "correction_id": "seed",
+      "receipt_id": "seed",
+      "field": "summary",
+      "previous_value": "Thanks for calling.",
+      "corrected_value": "Thanks for calling, have a good day.",
+      "reason": "closing line was truncated",
+      "recorded_at": "2026-12-27T00:00:00",
+      "expect": {
+        "kind": "claim",
+        "verdict": "supported",
+        "reasons": []
+      }
+    }
+  ]
+}

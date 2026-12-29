@@ -23,6 +23,10 @@ import type {
   IntegrationListResponse,
   Invoice,
   KnowledgeStats,
+  Language,
+  LanguageCatalog,
+  LanguageRoundtripInput,
+  LanguageRoundtripResult,
   Lead,
   LlmPreset,
   LoginResult,
@@ -589,6 +593,47 @@ export const api = {
 
   me(): Promise<MeResponse> {
     return request<MeResponse>("/auth/me");
+  },
+
+  // ---- provider-backed languages (P31/P32) ----
+  languages(refresh = false): Promise<LanguageCatalog> {
+    return request<LanguageCatalog>(`/api/agents/languages${refresh ? "?refresh=true" : ""}`);
+  },
+
+  getLanguages(refresh = false): Promise<LanguageCatalog> {
+    return this.languages(refresh);
+  },
+
+  languageStatus(code: string): Promise<Language> {
+    return request<Language>(`/api/agents/languages/${encodeURIComponent(code)}`);
+  },
+
+  getLanguageStatus(code: string): Promise<Language> {
+    return this.languageStatus(code);
+  },
+
+  runLanguageRoundtrip(code: string, payload: LanguageRoundtripInput = {}): Promise<LanguageRoundtripResult> {
+    return request<LanguageRoundtripResult>(`/api/agents/languages/${encodeURIComponent(code)}/roundtrip`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  enableLanguage(code: string): Promise<{
+    ok: boolean;
+    enabled: boolean;
+    language: string;
+    stt_provider: string;
+    stt_model: string;
+    stt_language: string;
+    tts_provider: string;
+    tts_model: string;
+    tts_language: string;
+    safety_ready: boolean;
+    live_provider_call: boolean;
+    note: string;
+  }> {
+    return request(`/api/agents/languages/${encodeURIComponent(code)}/enable`, { method: "POST" });
   },
 
   // ---- overview / analytics ----

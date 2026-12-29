@@ -649,9 +649,27 @@ class TestTenantIsolation:
             "app/api/appointment_routes.py",
             "app/api/calendar_webhook_routes.py",
         ):
-            source = pathlib.Path(path).read_text(encoding="utf-8")
+            source = pathlib.Path(path).read_text()
             assert '== "admin"' not in source, path
             assert ".role ==" not in source, path
+
+
+# P13: a booking reaches the provider only after phone, email and date are read
+# back and confirmed. These helpers build that confirmed state for success paths.
+def _confirm_phone_on(tools, phone: str) -> None:
+    """P13: a cancel is keyed on the phone, so the caller's phone must be read back first."""
+    tools.entity_ledger.read_back("phone", phone)
+    tools.entity_ledger.confirm("phone", phone)
+
+
+def _confirmed_ledger(phone: str, email: str, iso_day: str):
+    from app.agent.entity_confirmation import EntityConfirmationLedger
+
+    ledger = EntityConfirmationLedger()
+    for kind, raw in (("phone", phone), ("email", email), ("date", iso_day)):
+        ledger.read_back(kind, raw)
+        ledger.confirm(kind, raw)
+    return ledger
 
 
 # ============================================================= voice tools ===
@@ -670,10 +688,17 @@ class TestVoiceTools:
         assert result["slots"]
         assert all("spoken" in slot for slot in result["slots"])
 
-    async def test_booking_returns_booked_only_after_a_provider_accepts(self, tools):
+    async def test_booking_returns_booked_only_after_a_provider_accepts(self, tenant, db):
+        from app.integrations.calendar.tools import SchedulingTools
+
+        tools = SchedulingTools(
+            db, tenant, None, now=ny(TUESDAY, 6),
+            entity_ledger=_confirmed_ledger("+15551230000", "jane@example.com", f"{TUESDAY.isoformat()}T10:00"),
+        )
         result = await tools.book_appointment(
             customer_name="Jane Doe", customer_phone="+15551230000",
-            when="today", at="10am", reason="Cleaning",
+            customer_email="jane@example.com", when=TUESDAY.isoformat(), at="10am",
+            reason="Cleaning",
         )
         assert result["outcome"] == "BOOKED"
         assert "10 am" in result["message"]
@@ -699,10 +724,13 @@ class TestVoiceTools:
 
         monkeypatch.setattr(GoogleCalendarProvider, "create_event", boom)
 
-        tools = SchedulingTools(db, tenant_a, None, now=ny(TUESDAY, 6))
+        tools = SchedulingTools(
+            db, tenant_a, None, now=ny(TUESDAY, 6),
+            entity_ledger=_confirmed_ledger("+15551230000", "jane@example.com", f"{TUESDAY.isoformat()}T10:00"),
+        )
         result = await tools.book_appointment(
             customer_name="Jane", customer_phone="+15551230000",
-            when="today", at="10am",
+            customer_email="jane@example.com", when=TUESDAY.isoformat(), at="10am",
         )
         assert result["outcome"] == "FAILED"
         assert result["ok"] is False
@@ -726,11 +754,16 @@ class TestVoiceTools:
 
         monkeypatch.setattr(GoogleCalendarProvider, "create_event", refuse)
 
-        tools = SchedulingTools(db, tenant_a, None, now=ny(TUESDAY, 6))
+        tools = SchedulingTools(
+            db, tenant_a, None, now=ny(TUESDAY, 6),
+            entity_ledger=_confirmed_ledger("+15551230000", "jane@example.com", f"{TUESDAY.isoformat()}T10:00"),
+        )
         result = await tools.book_appointment(
             customer_name="Jane", customer_phone="+15551230000",
-            when="today", at="10am",
+            customer_email="jane@example.com", when=TUESDAY.isoformat(), at="10am",
         )
+        # The provider must actually have been reached, or this assertion proves nothing.
+        assert result["outcome"] == "FAILED"
         blob = json.dumps(result).lower()
         assert "google" not in blob
         assert "401" not in blob
@@ -787,17 +820,26 @@ class TestVoiceTools:
         assert "forward" in result["message"]
 
     async def test_reschedule_and_cancel_by_phone(self, db, tenant, tools):
+        from app.integrations.calendar.tools import SchedulingTools
+
         await book(db, tenant, 10)
 
-        moved = await tools.reschedule_appointment(
-            customer_phone="+1 (555) 123-0000", when="today", at="2pm"
+        # P13: the new day and the phone must be read back and confirmed first.
+        confirmed = SchedulingTools(
+            db, tenant, None, now=ny(TUESDAY, 6),
+            entity_ledger=_confirmed_ledger("+1 (555) 123-0000", "jane@example.com", f"{TUESDAY.isoformat()}T14:00"),
+        )
+        moved = await confirmed.reschedule_appointment(
+            customer_phone="+1 (555) 123-0000", when=TUESDAY.isoformat(), at="2pm"
         )
         assert moved["outcome"] == "RESCHEDULED"
 
+        _confirm_phone_on(tools, "+15551230000")
         cancelled = await tools.cancel_appointment(customer_phone="+15551230000")
         assert cancelled["outcome"] == "CANCELLED"
 
     async def test_an_unknown_caller_gets_not_found(self, tools):
+        _confirm_phone_on(tools, "+15559998888")
         result = await tools.cancel_appointment(customer_phone="+15559998888")
         assert result["outcome"] == "NOT_FOUND"
 
@@ -824,6 +866,7 @@ class TestVoiceTools:
 
         await book(db, tenant, 10)
         tools_for_b = SchedulingTools(db, other, None, now=ny(TUESDAY, 6))
+        _confirm_phone_on(tools_for_b, "+15551230000")
         result = await tools_for_b.cancel_appointment(customer_phone="+15551230000")
         assert result["outcome"] == "NOT_FOUND"
 

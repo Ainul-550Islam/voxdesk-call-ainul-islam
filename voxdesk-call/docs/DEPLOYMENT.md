@@ -104,11 +104,6 @@ Three environments, strictly separated:
 | DB/Redis/volumes | local | `*_staging` (separate) | `pgdata`/`redisdata` |
 | Secrets | dev placeholders | **its own** (`secrets-staging/`) | `secrets/` |
 | Stripe | — | test-mode keys only | live keys |
-
-For production start from `.env.production.example`, not `.env.example`. The API refuses to
-start in production until every `REPLACE_WITH_*` value is set (secrets, encryption key rings,
-a cloud KMS, provider keys, SMTP, trusted hosts). `tests/test_production_env_example.py`
-fails if that file ever omits something the startup validation needs.
 | E2E guard (Step 5) | allowed | allowed (default off) | **refused at boot** |
 | Failure injection | allowed | allowed | refused |
 | Host ports | `5432`, `8000`, `5173`, `8080` | `8001`, `3001`, `8080/8443` | `8000`, `3000`, `80/443` |
@@ -204,7 +199,7 @@ silently skips migrations: the entrypoint runs `migrate.py` and exits on
 failure, so the container never serves with a stale schema.
 
 Migration chain (`alembic/versions/`): a single linear head at
-`0096_lead_phone_e164` with no gaps back to `0001_baseline`
+`0097_knowledge_source_sync` with no gaps back to `0001_baseline`
 (enforced by `tests/test_deployment.py`). `0018` adds membership, invitation
 and quota tables and backfills one active membership per existing user without
 rewriting user or tenant ids. `0017` adds `organizations`,

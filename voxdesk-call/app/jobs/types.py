@@ -97,6 +97,19 @@ class JobType:
     EVALUATION = "evaluation"
     WORKFLOW_EXECUTION = "workflow.execution"
 
+    # PART-1 / P0: knowledge-collection source sync (URL, Drive, Notion,
+    # OneDrive). Enqueued by `app/api/knowledge_base_routes.add_source` and by
+    # `reindex_collection`, executed by `app.knowledge.sync_jobs`.
+    KNOWLEDGE_SOURCE_SYNC = "knowledge.source_sync"
+
+    # PART-2/3 trust layer. Enqueued by `app.trust.promises.enqueue_extraction`,
+    # `app.trust.promises.enqueue_breach_scan` and
+    # `app.trust.receipts.enqueue_receipt_send`; executed by `app.trust.jobs`,
+    # which `app.jobs.registry.bootstrap()` imports.
+    PROMISE_EXTRACT = "promise.extract"
+    PROMISE_BREACH_SCAN = "promise.breach_scan"
+    RECEIPT_SEND = "receipt.send"
+
     # BATCH04:contact_center_v2_job_types
     # Contact-center v2 (Batch 04) durable jobs. These exact strings are also
     # enqueued by ``app.contact_center_v2.dialer.dialer_service`` (start/tick)
@@ -141,6 +154,10 @@ class JobType:
             DEPLOYMENT,
             EVALUATION,
             WORKFLOW_EXECUTION,
+            KNOWLEDGE_SOURCE_SYNC,
+            PROMISE_EXTRACT,
+            PROMISE_BREACH_SCAN,
+            RECEIPT_SEND,
             CC2_DIALER_START,
             CC2_DIALER_TICK,
             CC2_ASSIST_TURN,

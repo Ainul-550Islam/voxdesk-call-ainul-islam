@@ -21,6 +21,7 @@ const AGENT_FACTORY_LINKS = [
   { href: "/dashboard/specialized-agents", label: "Specialized Agents", badge: "P0-02" },
   { href: "/dashboard/workflows", label: "Workflow Builder", badge: "P0-03" },
   { href: "/dashboard/voice", label: "Voice Agent", badge: "P0-04" },
+  { href: "/dashboard/languages", label: "Languages", badge: "P31/P32" },
   { href: "/dashboard/agent", label: "Agent Settings" },
 ];
 
@@ -80,7 +81,7 @@ export default function ShellNav() {
         VoxDesk
         <span className="brand-subtitle">Agent Factory</span>
       </div>
-      
+
       <div className="nav-section">
         <div className="nav-section-title">Core</div>
         <ul>

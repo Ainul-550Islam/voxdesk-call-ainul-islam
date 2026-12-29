@@ -25,7 +25,6 @@ silence is already a problem, so the tool returns a safe fallback rather than
 waiting for a provider that has stopped answering.
 """
 from __future__ import annotations
-from app.core.timefmt import portable_strftime
 
 import asyncio
 from datetime import date, datetime, timedelta
@@ -33,6 +32,8 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent.date_resolution import resolve_caller_day
+from app.agent.entity_confirmation import EntityConfirmationLedger, check_write_gate
 from app.core.config import settings
 from app.core.logging import log
 from app.db.models import Appointment, AppointmentStatus, Tenant
@@ -87,15 +88,39 @@ class SchedulingTools:
         call=None,
         *,
         now: datetime | None = None,
+        entity_ledger: EntityConfirmationLedger | None = None,
     ):
         self.session = session
         self.tenant = tenant
         self.call = call
+        # P13: the read-back ledger for this call. With no ledger the gate starts
+        # empty, so a booking is refused rather than allowed through (fails closed).
+        self.entity_ledger = entity_ledger if entity_ledger is not None else EntityConfirmationLedger()
         self.zone = get_zone(tenant.timezone or "UTC")
         self._now = now
 
     def _clock(self) -> datetime:
         return self._now or now_utc()
+
+    def _slot_key(self, start: datetime) -> str:
+        """The confirmed value for a slot: business-local ``YYYY-MM-DDTHH:MM``."""
+        local = start.astimezone(self.zone) if start.tzinfo else start.replace(tzinfo=self.zone)
+        return local.strftime("%Y-%m-%dT%H:%M")
+
+    def _normalize_when(self, when: str, at: str) -> tuple[str, str]:
+        """P13: turn the caller's day into one absolute local date, on the server.
+
+        A day such as "tomorrow" or "Monday" becomes YYYY-MM-DD in the business
+        timezone. An ISO datetime is split into its day and its time. Anything
+        that cannot be resolved is returned unchanged, so the existing
+        clarification path asks the caller again.
+        """
+        resolved = resolve_caller_day(when, timezone_name=str(self.zone), now=self._clock())
+        if resolved is None:
+            return when, at
+        if resolved.at is not None and not (at or "").strip():
+            at = resolved.at.strftime("%H:%M")
+        return resolved.day.isoformat(), at
 
     # ------------------------------------------------------------ resolving ---
 
@@ -151,7 +176,7 @@ class SchedulingTools:
         except NonexistentTimeError as exc:
             question = (
                 f"The clocks go forward that morning — we jump from "
-                f"{portable_strftime(exc.gap_start, '%-I:%M %p')} straight to {portable_strftime(exc.gap_end, '%-I:%M %p')}. "
+                f"{exc.gap_start:%-I:%M %p} straight to {exc.gap_end:%-I:%M %p}. "
                 f"Shall I look at another time?"
             )
             return None, None, parsed.part_of_day, BookingResult(
@@ -222,6 +247,7 @@ class SchedulingTools:
         if invalid is not None:
             return invalid.as_tool_payload()
 
+        when, at = self._normalize_when(when, at)
         day, start, _, early = self._resolve_when(when, at=at or None)
         if early is not None:
             return early.as_tool_payload()
@@ -231,6 +257,18 @@ class SchedulingTools:
                 outcome=BookingOutcome.NEEDS_CLARIFICATION,
                 message=question, clarification=question,
             ).as_tool_payload()
+
+        # P13: phone, email and the day AND time must be read back and confirmed.
+        # Clarifications above come first; nothing below runs until the gate passes.
+        refusal = check_write_gate(
+            self.entity_ledger,
+            phone=customer_phone,
+            email=customer_email,
+            when=self._slot_key(start),
+            require_all=True,
+        )
+        if refusal is not None:
+            return refusal
 
         request = service.BookingRequest(
             tenant_id=self.tenant.id,
@@ -268,6 +306,7 @@ class SchedulingTools:
                 message="I can't find an upcoming appointment for that number.",
             ).as_tool_payload()
 
+        when, at = self._normalize_when(when, at)
         day, start, _, early = self._resolve_when(when, at=at or None)
         if early is not None:
             return early.as_tool_payload()
@@ -277,6 +316,16 @@ class SchedulingTools:
                 outcome=BookingOutcome.NEEDS_CLARIFICATION,
                 message=question, clarification=question,
             ).as_tool_payload()
+
+        # P13: the new day and time and the phone number must have been read back and confirmed.
+        refusal = check_write_gate(
+            self.entity_ledger,
+            phone=customer_phone,
+            when=self._slot_key(start),
+            require_all=False,
+        )
+        if refusal is not None:
+            return refusal
 
         result = await _bounded(
             service.reschedule(
@@ -298,6 +347,16 @@ class SchedulingTools:
     # ---------------------------------------------------------- tool: cancel ---
 
     async def cancel_appointment(self, customer_phone: str, reason: str = "") -> dict:
+        # P13: the phone is the lookup key for a destructive write. A number that was
+        # never read back could cancel someone else's booking, so the gate runs first,
+        # before any lookup. Nothing is searched or cancelled until the caller confirms it.
+        refusal = check_write_gate(
+            self.entity_ledger,
+            phone=customer_phone,
+            require_all=False,
+        )
+        if refusal is not None:
+            return refusal
         appointment = await self._find_upcoming(customer_phone)
         if appointment is None:
             return BookingResult(

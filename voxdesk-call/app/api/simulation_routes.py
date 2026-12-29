@@ -28,7 +28,11 @@ from app.domain.evaluation_models import (
     TestSuiteResponse,
     TestSuiteUpdateRequest,
 )
-from app.services import regression_from_calls, simulation_service
+from app.auth.identity.events import scrub
+from app.auth.service import record_audit
+from app.db.models import AuditAction
+from app.services import audio_simulation_service, regression_from_calls, simulation_service
+from app.services.agent_service import resolve_pinned_agent_version_async
 
 router = APIRouter(prefix="/api/v1/testing", tags=["testing-simulation"])
 
@@ -500,3 +504,251 @@ async def cancel_run_endpoint(
     except AppError as exc:
         await session.rollback()
         _raise_http(exc)
+
+
+# ------------------------------------------------------- audio simulation (P1)
+#
+# "Run audio simulation" and "run ASR transcription test" both exercise the
+# recognition path rather than the text path, so both go through
+# `audio_simulation_service`: real TTS audio, real background noise mixed at a
+# measured SNR, real ASR, WER per noise level. With no recogniser configured
+# the service refuses (503) instead of reporting a number it never measured.
+
+
+class UtteranceRequest(BaseModel):
+    """One caller line: the reference text and the voice that should say it."""
+
+    text: str = Field(..., min_length=1, max_length=600)
+    language: str = Field(default="en-US", max_length=16)
+    voice: str = Field(default="", max_length=64)
+    accent: str = Field(default="default", max_length=32)
+
+
+class NoiseLevelRequest(BaseModel):
+    kind: str = Field(default=audio_simulation_service.NoiseKind.CLEAN, max_length=32)
+    snr_db: float | None = Field(default=None, ge=-5.0, le=60.0)
+
+
+class AudioSimulationRequest(BaseModel):
+    agent_id: str = Field(..., min_length=1, max_length=128)
+    agent_kind: AgentKind = AgentKind.VOICE
+    agent_version_number: int = Field(..., ge=1)
+    utterances: list[UtteranceRequest] = Field(..., min_length=1, max_length=50)
+    levels: list[NoiseLevelRequest] = Field(default_factory=list, max_length=12)
+    sample_rate: int = Field(default=audio_simulation_service.DEFAULT_SAMPLE_RATE)
+    max_wer: float = Field(default=audio_simulation_service.DEFAULT_MAX_WER, gt=0, le=1)
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
+
+
+class AsrTranscriptionRequest(BaseModel):
+    """The "ASR transcription test": one uploaded WAV, optionally scored."""
+
+    agent_id: str = Field(..., min_length=1, max_length=128)
+    agent_kind: AgentKind = AgentKind.VOICE
+    agent_version_number: int = Field(..., ge=1)
+    audio_b64: str = Field(..., min_length=8)
+    language: str = Field(default="en-US", max_length=16)
+    reference: str = Field(default="", max_length=2000)
+    max_wer: float = Field(default=audio_simulation_service.DEFAULT_MAX_WER, gt=0, le=1)
+
+
+class AudioSimulationResponse(BaseModel):
+    run: TestRunResponse
+    report: dict[str, Any]
+
+
+def _adapters():
+    """Resolve the configured TTS/ASR pair, or refuse with 503."""
+
+    return audio_simulation_service.resolve_adapters()
+
+
+@router.post("/audio-simulations/run", response_model=AudioSimulationResponse)
+async def run_audio_simulation_endpoint(
+    payload: AudioSimulationRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_UPDATE)),
+    session: AsyncSession = Depends(get_session),
+) -> AudioSimulationResponse:
+    try:
+        adapters = _adapters()
+        pinned = await resolve_pinned_agent_version_async(
+            session,
+            ctx.tenant_id,
+            payload.agent_id,
+            payload.agent_version_number,
+            agent_kind=payload.agent_kind.value,
+        )
+        levels = [
+            audio_simulation_service.NoiseLevel(kind=level.kind, snr_db=level.snr_db)
+            for level in payload.levels
+        ] or list(audio_simulation_service.DEFAULT_LEVELS)
+        runner = audio_simulation_service.AudioSimulationRunner(
+            adapters,
+            sample_rate=payload.sample_rate,
+            max_wer=payload.max_wer,
+            seed=payload.seed,
+        )
+        report = await runner.run(
+            [
+                audio_simulation_service.Utterance(
+                    text=line.text,
+                    language=line.language,
+                    voice=line.voice,
+                    accent=line.accent,
+                )
+                for line in payload.utterances
+            ],
+            levels=levels,
+        )
+        run = await audio_simulation_service.persist_audio_simulation_run(
+            session,
+            tenant_id=ctx.tenant_id,
+            pinned=pinned,
+            report=report,
+            actor_user_id=ctx.user_id,
+            seed=payload.seed,
+            is_mock_provider=bool(getattr(adapters, "mock", False)),
+        )
+        await record_audit(
+            session,
+            action=AuditAction.INTEGRATION_TESTED,
+            tenant_id=ctx.tenant_id,
+            actor_user_id=ctx.user_id,
+            actor_email=ctx.user.email,
+            detail=scrub(
+                {
+                    "operation": "audio_simulation.run",
+                    "run_id": str(run.id),
+                    "levels": [level.level.label() for level in report.levels],
+                    "worst_mean_wer": report.as_dict()["worst_mean_wer"],
+                    "providers": [report.synthesizer, report.transcriber],
+                }
+            ),
+        )
+        await session.commit()
+        return AudioSimulationResponse(
+            run=TestRunResponse.model_validate(run), report=report.as_dict()
+        )
+    except AppError as exc:
+        await session.rollback()
+        _raise_http(exc)
+    except ValueError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/audio-simulations/transcription-check", response_model=AudioSimulationResponse)
+async def run_asr_transcription_check_endpoint(
+    payload: AsrTranscriptionRequest,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_UPDATE)),
+    session: AsyncSession = Depends(get_session),
+) -> AudioSimulationResponse:
+    import base64
+    import binascii
+
+    try:
+        adapters = _adapters()
+        try:
+            wav = base64.b64decode(payload.audio_b64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="audio_b64 is not valid base64") from exc
+        check = await audio_simulation_service.check_transcription(
+            wav,
+            language=payload.language,
+            reference=payload.reference,
+            max_wer=payload.max_wer,
+            adapters=adapters,
+        )
+        pinned = await resolve_pinned_agent_version_async(
+            session,
+            ctx.tenant_id,
+            payload.agent_id,
+            payload.agent_version_number,
+            agent_kind=payload.agent_kind.value,
+        )
+        report = audio_simulation_service.AudioSimulationReport(
+            sample_rate=check.sample_rate,
+            max_wer=payload.max_wer,
+            levels=[],
+            synthesizer="uploaded_audio",
+            transcriber=getattr(adapters.transcriber, "name", "unknown"),
+        )
+        run = await audio_simulation_service.persist_audio_simulation_run(
+            session,
+            tenant_id=ctx.tenant_id,
+            pinned=pinned,
+            report=report,
+            actor_user_id=ctx.user_id,
+            is_mock_provider=bool(getattr(adapters, "mock", False)),
+        )
+        # The check's own verdict travels in final_output; the run row keeps the
+        # same shape as every other quality run.
+        result = check.as_dict()
+        run.mode = audio_simulation_service.MODE_ASR_CHECK
+        run.final_output = result
+        run.status = (
+            "passed"
+            if check.passed is True
+            else ("failed" if check.passed is False else run.status)
+        )
+        run.scorecard_summary = {
+            "ok": check.passed,
+            "wer": None if check.wer is None else round(check.wer.wer, 4),
+        }
+        await record_audit(
+            session,
+            action=AuditAction.INTEGRATION_TESTED,
+            tenant_id=ctx.tenant_id,
+            actor_user_id=ctx.user_id,
+            actor_email=ctx.user.email,
+            detail=scrub(
+                {
+                    "operation": "audio_simulation.transcription_check",
+                    "run_id": str(run.id),
+                    "language": payload.language,
+                    "scored": check.wer is not None,
+                }
+            ),
+        )
+        await session.commit()
+        return AudioSimulationResponse(
+            run=TestRunResponse.model_validate(run), report=result
+        )
+    except AppError as exc:
+        await session.rollback()
+        _raise_http(exc)
+    except ValueError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/audio-simulations/{run_id}", response_model=AudioSimulationResponse)
+async def get_audio_simulation_endpoint(
+    run_id: UUID,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
+    session: AsyncSession = Depends(get_session),
+) -> AudioSimulationResponse:
+    """Results of one audio simulation, tenant-scoped."""
+    from sqlalchemy import select
+
+    from app.db.retell_models import TestRun
+
+    row = (
+        await session.execute(
+            select(TestRun).where(
+                TestRun.id == run_id,
+                TestRun.tenant_id == ctx.tenant_id,
+                TestRun.mode.in_(
+                    (
+                        audio_simulation_service.MODE_AUDIO_SIMULATION,
+                        audio_simulation_service.MODE_ASR_CHECK,
+                    )
+                ),
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="audio simulation run not found")
+    return AudioSimulationResponse(
+        run=TestRunResponse.model_validate(row), report=dict(row.final_output or {})
+    )

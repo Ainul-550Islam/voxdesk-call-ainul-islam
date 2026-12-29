@@ -28,7 +28,7 @@ PRESETS: dict[str, tuple[str, str]] = {
 }
 
 #: Mirror of ``llm_factory.SUPPORTED_PROVIDERS``.
-SUPPORTED_PROVIDERS = ("openai", "anthropic", "google")
+SUPPORTED_PROVIDERS = ("openai", "anthropic", "google", "custom_ws")
 
 #: Mirror of ``llm_factory.FALLBACK_ORDER`` — the order providers are tried
 #: when the requested one has no key.

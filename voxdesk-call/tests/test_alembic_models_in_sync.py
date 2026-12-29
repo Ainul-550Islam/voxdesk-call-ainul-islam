@@ -150,7 +150,8 @@ def _registered_tables() -> frozenset[str]:
 
 def test_there_is_exactly_one_head():
     heads = _script_directory().get_heads()
-    assert heads == ["0096_lead_phone_e164"], heads
+    # 0098-0101 are the trust layer (promises, receipts, claim checks, payments).
+    assert heads == ["0103_call_channel"], heads
 
 
 def test_the_history_is_a_single_linear_chain():
@@ -242,7 +243,7 @@ def test_autogenerate_reports_no_difference():
             capture_output=True,
             text=True,
             timeout=300,
-            env={**os.environ, "DATABASE_URL": url}, encoding="utf-8", errors="replace"
+            env={**os.environ, "DATABASE_URL": url},
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr
         return

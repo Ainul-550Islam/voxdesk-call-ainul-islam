@@ -184,6 +184,24 @@ class Settings(BaseSettings):
     aws_region: str = "us-east-1"
     custom_openai_api_key: str = ""
     custom_openai_base_url: str = ""
+    # PART-1 / P0: the customer-hosted LLM WebSocket. The customer runs the
+    # model; we run the call and speak their documented frame protocol
+    # (app/agent/providers/custom_llm_ws.py). The URL is deployment
+    # configuration, never tenant data, and it is validated as an outbound
+    # destination before a socket is opened.
+    custom_llm_ws_url: str = ""
+    custom_llm_ws_secret: str = ""          # HMAC key for inbound frames
+    custom_llm_ws_model: str = "customer-model"
+    custom_llm_ws_first_token_timeout_s: float = 2.0
+
+    # PART-1 / P0: deployment-level provider tokens for knowledge sources.
+    # A multi-tenant install stores each tenant's OAuth credential in the
+    # secret store behind a `connectors` row; these exist for a single-tenant
+    # install that has not connected the provider through OAuth yet, and they
+    # are read only by `app.knowledge.sync_jobs.load_credentials`.
+    gdrive_access_token: str = ""
+    notion_access_token: str = ""
+    onedrive_access_token: str = ""
     default_llm_preset: str = "natural"   # fast | natural | cheap | smart
 
     # ElevenLabs & multi-provider STT/TTS (2C)
@@ -221,6 +239,13 @@ class Settings(BaseSettings):
     # Channels
     whatsapp_enabled: bool = False
     twilio_whatsapp_number: str = ""      # e.g. whatsapp:+14155238886 (sandbox)
+    # P12 WhatsApp Business Calling. The SIDs are Twilio **Content** template
+    # SIDs (`HX...`) created from the approved WhatsApp templates:
+    #  • voice call button  -> kind `twilio/card` with an action of type VOICE_CALL
+    #  • call permission    -> kind `twilio/call-to-action` with VOICE_CALL_REQUEST
+    # See https://www.twilio.com/docs/voice/whatsapp-business-calling
+    twilio_whatsapp_voice_template_sid: str = ""
+    twilio_whatsapp_call_request_template_sid: str = ""
     telnyx_messaging_profile_id: str = ""
     telnyx_from_number: str = ""
     vonage_from_number: str = ""

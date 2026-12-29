@@ -54,6 +54,20 @@ WHAT YOU KNOW ABOUT THIS BUSINESS (use only these facts)
 {extra}
 """
 
+#: WhatsApp কলের জন্য আলাদা নিয়ম (P12)। Meta-র প্ল্যাটফর্ম WhatsApp কলকে PSTN-এ
+#: যুক্ত করতে দেয় না — তাই এজেন্টকে নম্বর দেওয়ার প্রতিশ্রুতি দিতে বারণ করা হয়,
+#: নাহলে সে এমন ট্রান্সফারের কথা বলবে যা কখনোই ঘটবে না।
+WHATSAPP_CLAUSE = """
+THIS CALL IS ON WHATSAPP (voice), not a normal phone line.
+- You may offer to connect the caller to a colleague on the team's own app, but
+  NEVER promise to transfer them to an outside phone number: WhatsApp does not
+  allow that, and the transfer will be refused.
+- If they need a phone call, take their number and promise a callback instead:
+  "I'll have someone call you right back on this number."
+- Do not ask them to call a different number; they are already in the chat app
+  they trust.
+"""
+
 # provider-specific nudges -- একই প্রম্পটে তিন AI একরকম আচরণ করে না
 PROVIDER_TUNING = {
     "openai": (
@@ -75,6 +89,7 @@ def build_system_prompt(
     tenant: Tenant,
     provider: str = "openai",
     knowledge_context: str = "",
+    channel: str | None = None,
 ) -> str:
     """
     Build the call's system prompt.
@@ -83,6 +98,12 @@ def build_system_prompt(
     `app.knowledge.context.build_context()` -- retrieved chunks only, never a
     whole document. It is appended after the tenant's configured facts and
     before the provider tuning, and it arrives pre-fenced and pre-neutralised.
+
+    `channel` is the call's own channel (``phone`` | ``web`` | ``whatsapp``,
+    `app.db.models.CALL_CHANNELS`). It only adds constraints — for WhatsApp the
+    agent is told not to promise a phone-number transfer, because Meta's
+    platform refuses that leg and the caller would hear an apology after being
+    told "connecting you".
 
     Note what is *not* here: uploaded document text. `tenant.knowledge_base`
     is a handful of one-line facts an operator typed in, so inlining it costs
@@ -116,10 +137,15 @@ def build_system_prompt(
     if knowledge_context:
         prompt = f"{prompt}\n\n{knowledge_context}\n"
 
+    if (channel or "").strip().lower() == "whatsapp":
+        prompt = f"{prompt}\n{WHATSAPP_CLAUSE}"
+
     return prompt + PROVIDER_TUNING.get(provider, "")
 
 
-def governed_view(tenant: Tenant, provider: str = "openai") -> dict:
+def governed_view(
+    tenant: Tenant, provider: str = "openai", channel: str | None = None
+) -> dict:
     """Metadata for the code prompt. The body is not a secret and is not logged by the runtime."""
     return {
         "prompt_key": "agent.system",
@@ -128,6 +154,6 @@ def governed_view(tenant: Tenant, provider: str = "openai") -> dict:
         "rollout_state": "code",
         "source": "app.agent.prompts",
         "status": "published",
-        "body": build_system_prompt(tenant, provider=provider),
+        "body": build_system_prompt(tenant, provider=provider, channel=channel),
         "mutable": False,
     }

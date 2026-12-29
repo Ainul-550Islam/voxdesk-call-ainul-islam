@@ -89,6 +89,30 @@ def _coerce_bool(val: Any, default: bool = False) -> bool:
     return bool(val)
 
 
+async def _merge_vocabulary_terms(
+    session: AsyncSession,
+    tenant: Any,
+    boosted: list[tuple[str, float]],
+) -> list[tuple[str, float]]:
+    """Add the tenant's vocabulary terms to the agent's boosted keywords (P13).
+
+    An agent's own keyword wins over a vocabulary term with the same spelling.
+    The combined list is capped at the vocabulary limit.
+    """
+    if tenant is None or getattr(tenant, "id", None) is None:
+        return list(boosted)
+    from app.services.vocabulary_service import MAX_TERMS_PER_TENANT, boost_terms_for_tenant
+
+    merged = list(boosted)
+    seen = {word.casefold() for word, _ in merged}
+    for word, boost in await boost_terms_for_tenant(session, tenant.id):
+        if word.casefold() in seen:
+            continue
+        seen.add(word.casefold())
+        merged.append((word, boost))
+    return merged[:MAX_TERMS_PER_TENANT]
+
+
 def _parse_boosted_keywords(raw: Any) -> list[tuple[str, float]]:
     if not raw or not isinstance(raw, list):
         return []
@@ -1222,6 +1246,8 @@ async def resolve_runtime_config(
         or stt_block.get("boosted_keywords")
         or turn_block.get("boosted_keywords")
     )
+    # P13: the tenant's own product and person names are boost terms as well.
+    boosted_keywords = await _merge_vocabulary_terms(session, tenant, boosted_keywords)
     filler_trigger_ms = _coerce_int(
         merged_snapshot.get(
             "filler_trigger_ms",

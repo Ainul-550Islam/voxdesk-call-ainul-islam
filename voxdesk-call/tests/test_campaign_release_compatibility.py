@@ -22,8 +22,8 @@ from tests.test_release_gate import CHECKLIST, FROZEN, LIVE, TODAY
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VERSIONS_DIR = REPO_ROOT / "alembic" / "versions"
-HEAD = "0096_lead_phone_e164"
-PREVIOUS_HEAD = "0092_postgres_model_alignment"
+HEAD = "0103_call_channel"
+PREVIOUS_HEAD = "0102_call_links"
 
 
 # ------------------------------------------------------------------ facts ---
@@ -31,7 +31,7 @@ PREVIOUS_HEAD = "0092_postgres_model_alignment"
 
 def test_migration_heads_reports_exactly_the_current_head():
     heads = facts.migration_heads(VERSIONS_DIR)
-    assert heads == ("0096_lead_phone_e164",)
+    assert heads == (HEAD,)
 
 
 def test_migration_file_declares_the_correct_chain():

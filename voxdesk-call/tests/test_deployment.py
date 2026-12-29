@@ -151,8 +151,8 @@ def test_secure_cookie_is_scheme_driven():
 
 
 def test_main_defines_liveness_and_readiness():
-    src = (REPO / "app" / "main.py").read_text(encoding="utf-8")
-    routes = (REPO / "app" / "api" / "health_routes.py").read_text(encoding="utf-8")
+    src = (REPO / "app" / "main.py").read_text()
+    routes = (REPO / "app" / "api" / "health_routes.py").read_text()
     assert "from app.api.health_routes import router as health_router" in src
     assert "app.include_router(health_router)" in src
     assert '@router.get("/health")' in routes
@@ -161,7 +161,7 @@ def test_main_defines_liveness_and_readiness():
 
 
 def test_staging_does_not_run_create_all():
-    src = (REPO / "app" / "main.py").read_text(encoding="utf-8")
+    src = (REPO / "app" / "main.py").read_text()
     # The dev/test-only schema bootstrap must exclude staging.
     assert '"development", "test"' in src
 
@@ -170,7 +170,7 @@ def test_staging_does_not_run_create_all():
 
 
 def test_caddy_preserves_websocket_and_adds_security():
-    text = (REPO / "Caddyfile").read_text(encoding="utf-8")
+    text = (REPO / "Caddyfile").read_text()
     assert "reverse_proxy api:8000" in text
     assert "admin off" in text
     assert "Strict-Transport-Security" in text
@@ -180,13 +180,13 @@ def test_caddy_preserves_websocket_and_adds_security():
 
 
 def test_entrypoint_trusts_proxy_headers():
-    text = (REPO / "scripts" / "entrypoint.sh").read_text(encoding="utf-8")
+    text = (REPO / "scripts" / "entrypoint.sh").read_text()
     assert "--proxy-headers" in text
     assert "scripts/migrate.py" in text
 
 
 def test_entrypoint_honors_compose_command_after_migration():
-    text = (REPO / "scripts" / "entrypoint.sh").read_text(encoding="utf-8")
+    text = (REPO / "scripts" / "entrypoint.sh").read_text()
     migrate = text.index("python scripts/migrate.py")
     override = text.index('exec "$@"')
     default_server = text.index("exec uvicorn app.main:app")
@@ -194,7 +194,7 @@ def test_entrypoint_honors_compose_command_after_migration():
 
 
 def test_development_compose_and_proxy_cover_the_full_stack():
-    compose = yaml.safe_load((REPO / "docker-compose.yml").read_text(encoding="utf-8"))
+    compose = yaml.safe_load((REPO / "docker-compose.yml").read_text())
     assert set(compose["services"]) == {"db", "redis", "api", "scheduler", "web", "nginx"}
     for service in ("api", "scheduler"):
         # Validation must also work from a clean checkout, before .env exists.
@@ -215,7 +215,7 @@ def test_development_compose_and_proxy_cover_the_full_stack():
     assert not (REPO / "dashboard").exists()
     assert (REPO / "dashboard-next" / "vite-port" / "src").is_dir()
 
-    text = (REPO / "deploy" / "nginx.conf").read_text(encoding="utf-8")
+    text = (REPO / "deploy" / "nginx.conf").read_text()
     groups = re.findall(r"location\s+~\s+\^/\(\?:([^)]+)\)", text)
     prefixes = {
         item.replace(r"\.", ".")
@@ -248,7 +248,7 @@ def test_migration_chain_is_linear_with_no_gaps():
     versions = sorted(p for p in (REPO / "alembic" / "versions").iterdir() if p.suffix == ".py")
     ids: dict[str, str | None] = {}
     for path in versions:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text()
         # Migrations declare their identity in two ways: the plain form
         # (`revision = "0001_baseline"`) and the type-annotated form used by
         # newer revisions (`revision: str = "0039_conductor_control_plane"`).
@@ -265,7 +265,7 @@ def test_migration_chain_is_linear_with_no_gaps():
     assert ids, "no migrations found"
     # Exactly one head: the revision nobody points down_revision at.
     heads = [r for r in ids if r not in {d for d in ids.values() if d}]
-    assert heads == ["0096_lead_phone_e164"]
+    assert heads == ["0103_call_channel"]
     # Exactly one base (down_revision None), and a single linear walk.
     bases = [r for r, d in ids.items() if d is None]
     assert bases == ["0001_baseline"]
@@ -282,16 +282,16 @@ def test_migration_chain_is_linear_with_no_gaps():
 
 def test_backup_scripts_use_environment_not_hardcoded_secrets():
     for name in ("backup.sh", "restore.sh", "backup_verify.sh"):
-        text = (REPO / "scripts" / name).read_text(encoding="utf-8")
+        text = (REPO / "scripts" / name).read_text()
         for marker in ("sk_live_", "AKIA", "-----BEGIN", "password=voxdesk"):
             assert marker not in text, f"{name} contains {marker!r}"
-    backup = (REPO / "scripts" / "backup.sh").read_text(encoding="utf-8")
+    backup = (REPO / "scripts" / "backup.sh").read_text()
     assert "POSTGRES_USER" in backup and "PGHOST" in backup
     assert "pg_restore --list" in backup  # integrity check before retention
 
 
 def test_restore_refuses_overwrite_and_supports_drill():
-    text = (REPO / "scripts" / "restore.sh").read_text(encoding="utf-8")
+    text = (REPO / "scripts" / "restore.sh").read_text()
     assert "RESTORE_TARGET_DB" in text  # drill restores into a scratch DB
     assert "RESTORE_ALLOW_OVERWRITE" in text  # never silently clobber a live DB
     assert "pg_restore --list" in text  # verify before writing
@@ -301,23 +301,23 @@ def test_restore_refuses_overwrite_and_supports_drill():
 
 
 def test_gitignore_covers_secrets_and_dumps():
-    text = (REPO / ".gitignore").read_text(encoding="utf-8")
+    text = (REPO / ".gitignore").read_text()
     for entry in (".env", "secrets/", "backups/", "*.dump", "*.pem", "*.key", ".netrc"):
         assert entry in text
 
 
 def test_dockerignore_excludes_secrets_and_dumps():
-    text = (REPO / ".dockerignore").read_text(encoding="utf-8")
+    text = (REPO / ".dockerignore").read_text()
     for entry in (".env", "secrets/", "backups/", "*.dump", "*.pem", "*.key"):
         assert entry in text
 
 
 def test_env_examples_contain_only_placeholder_credentials():
     for name in (".env.example", ".env.staging.example"):
-        text = (REPO / name).read_text(encoding="utf-8")
+        text = (REPO / name).read_text()
         for marker in ("sk_live_", "AKIA", "BEGIN RSA", "BEGIN PRIVATE"):
             assert marker not in text, f"{name} contains {marker!r}"
-    example = (REPO / ".env.example").read_text(encoding="utf-8")
+    example = (REPO / ".env.example").read_text()
     assert "sk-xxxxxxxx" in example
     assert "change-me" in example
 
@@ -326,7 +326,7 @@ def test_env_examples_contain_only_placeholder_credentials():
 
 
 def test_dockerfile_runs_non_root_and_healthchecks():
-    text = (REPO / "Dockerfile").read_text(encoding="utf-8")
+    text = (REPO / "Dockerfile").read_text()
     assert "USER appuser" in text
     assert "HEALTHCHECK" in text
     assert "python:3.12-slim-bookworm" in text
@@ -334,7 +334,7 @@ def test_dockerfile_runs_non_root_and_healthchecks():
 
 
 def test_prod_compose_keeps_datastores_off_the_host():
-    prod = yaml.safe_load((REPO / "docker-compose.prod.yml").read_text(encoding="utf-8"))
+    prod = yaml.safe_load((REPO / "docker-compose.prod.yml").read_text())
     assert "ports" not in prod["services"]["db"]
     assert "ports" not in prod["services"]["redis"]
     api_ports = [str(p) for p in prod["services"]["api"]["ports"]]
@@ -345,7 +345,7 @@ def test_prod_compose_keeps_datastores_off_the_host():
 
 
 def test_staging_compose_is_isolated_from_production():
-    st = yaml.safe_load((REPO / "docker-compose.staging.yml").read_text(encoding="utf-8"))
+    st = yaml.safe_load((REPO / "docker-compose.staging.yml").read_text())
     assert st["services"]["api"]["environment"]["APP_ENV"] == "staging"
     assert "pgdata_staging" in st.get("volumes", {})
     api_vols = " ".join(str(v) for v in st["services"]["api"]["volumes"])
@@ -360,15 +360,15 @@ def test_staging_compose_is_isolated_from_production():
 
 
 def test_ci_workflow_gates_and_separates_real_providers():
-    ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    ci = (REPO / ".github" / "workflows" / "ci.yml").read_text()
     assert "alembic upgrade head" in ci
     assert "npm ci" in ci
     assert "not real_provider" in ci
     assert "docker build ." in ci
     assert "npm audit --omit=dev" in ci
-    real = (REPO / ".github" / "workflows" / "real-integrations.yml").read_text(encoding="utf-8")
+    real = (REPO / ".github" / "workflows" / "real-integrations.yml").read_text()
     assert "workflow_dispatch" in real
-    sec = (REPO / ".github" / "workflows" / "security-scan.yml").read_text(encoding="utf-8")
+    sec = (REPO / ".github" / "workflows" / "security-scan.yml").read_text()
     assert "bandit" in sec and "pip-audit" in sec and "gitleaks" in sec
 
 
@@ -376,13 +376,13 @@ def test_ci_workflow_gates_and_separates_real_providers():
 
 
 def test_metrics_endpoint_is_token_gated_when_configured():
-    src = (REPO / "app" / "core" / "metrics.py").read_text(encoding="utf-8")
+    src = (REPO / "app" / "core" / "metrics.py").read_text()
     assert "_scrape_authorized" in src
     assert "METRICS_TOKEN" in src
 
 
 def test_caddy_does_not_expose_metrics_as_a_separate_route():
-    text = (REPO / "Caddyfile").read_text(encoding="utf-8")
+    text = (REPO / "Caddyfile").read_text()
     assert "/metrics" not in text
 
 
@@ -425,7 +425,7 @@ async def test_memory_cache_ping_reports_reachable():
 
 
 def test_rollback_checks_out_and_redeploys_without_pull():
-    text = (REPO / "scripts" / "rollback.sh").read_text(encoding="utf-8")
+    text = (REPO / "scripts" / "rollback.sh").read_text()
     assert "git checkout" in text
     assert "deploy.sh --no-pull" in text
 
@@ -433,7 +433,7 @@ def test_rollback_checks_out_and_redeploys_without_pull():
 def test_rollback_never_executes_alembic_downgrade():
     """The downgrade command may appear only in comments/documentation; the
     script must never run it. Database downgrades are operator-only."""
-    for line in (REPO / "scripts" / "rollback.sh").read_text(encoding="utf-8").splitlines():
+    for line in (REPO / "scripts" / "rollback.sh").read_text().splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
@@ -442,7 +442,7 @@ def test_rollback_never_executes_alembic_downgrade():
 
 
 def test_deploy_script_backs_up_before_migrating():
-    text = (REPO / "scripts" / "deploy.sh").read_text(encoding="utf-8")
+    text = (REPO / "scripts" / "deploy.sh").read_text()
     assert "pg_dump" in text
     assert "pg_restore --list" in text  # integrity check
     assert "scripts/migrate.py" in text  # advisory-locked migration

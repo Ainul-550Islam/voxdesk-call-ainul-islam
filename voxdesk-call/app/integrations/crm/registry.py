@@ -16,6 +16,7 @@ from __future__ import annotations
 from app.db.models import CrmProviderType
 from app.integrations.crm.base import Capability, CrmProvider, ProviderContext
 from app.integrations.crm.providers import (
+    ActiveCampaignProvider,
     GoHighLevelProvider,
     HubSpotProvider,
     JobberProvider,
@@ -28,6 +29,7 @@ PROVIDERS: dict[CrmProviderType, type[CrmProvider]] = {
     CrmProviderType.HUBSPOT: HubSpotProvider,
     CrmProviderType.JOBBER: JobberProvider,
     CrmProviderType.SALESFORCE: SalesforceProvider,
+    CrmProviderType.ACTIVE_CAMPAIGN: ActiveCampaignProvider,
     CrmProviderType.WEBHOOK: WebhookProvider,
 }
 

@@ -4,8 +4,8 @@ Generated automatically by `scripts/generate_feature_matrix.py` from the
 nightly real-provider integration ledger (`tests/real/`). Do not edit by hand.
 
 - **Latest Run Date (UTC)**: `2026-11-07`
-- **Freshness Status**: NO PROVIDER RAN (`14` entries, `0` PASS; run date `2026-11-07`)
-- **Reference Date Used**: `2026-12-15` (the age above is measured to this date, not to the day you are reading this file)
+- **Freshness Status**: NO PROVIDER RAN (`14` entries, `0` PASS, all skipped for missing credentials; run date `2026-11-07`)
+- **Reference Date Used**: `2026-12-28` (the age above is measured to this date, not to the day you are reading this file)
 - **`provider_fakes`**: `false` (enforced across every `tests/real/` suite)
 - **Evidence JSON**: [`evidence/real-integrations/2026-11-07/real_integrations.json`](../evidence/real-integrations/2026-11-07/real_integrations.json)
 - **JUnit XML**: [`evidence/real-integrations/2026-11-07/junit.xml`](../evidence/real-integrations/2026-11-07/junit.xml)
