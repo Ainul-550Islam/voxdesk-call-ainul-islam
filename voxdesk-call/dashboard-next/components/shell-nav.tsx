@@ -27,13 +27,16 @@ const AGENT_FACTORY_LINKS = [
 const OPERATIONS_LINKS = [
   { href: "/dashboard/live", label: "Live Monitor", badge: "P15" },
   { href: "/dashboard/appointments", label: "Appointments" },
+  { href: "/dashboard/menu", label: "Menu", badge: "P25" },
+  { href: "/dashboard/orders", label: "Orders", badge: "P25" },
+  { href: "/dashboard/waitlist", label: "Waitlist", badge: "P28" },
+  { href: "/dashboard/golive", label: "Go-live Check", badge: "P27" },
+  { href: "/dashboard/failsafe", label: "Call Failsafe", badge: "P26" },
+  { href: "/dashboard/dues", label: "Dues", badge: "P29" },
+  { href: "/dashboard/languages", label: "Languages", badge: "P31" },
   { href: "/dashboard/campaigns", label: "Campaigns" },
   { href: "/dashboard/leads", label: "Leads" },
   { href: "/dashboard/knowledge", label: "Knowledge" },
-  { href: "/dashboard/setup", label: "Website Setup", badge: "P18" },
-  { href: "/dashboard/spam", label: "Spam Shield", badge: "P20" },
-  { href: "/dashboard/digest", label: "Call Summaries", badge: "P21" },
-  { href: "/dashboard/vocabulary", label: "Vocabulary" },
   { href: "/dashboard/integrations", label: "Integrations" },
 ];
 

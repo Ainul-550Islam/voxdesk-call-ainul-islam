@@ -124,7 +124,9 @@ def test_cpu_benchmark_measures_the_real_filter_and_the_off_baseline() -> None:
 
     frames = [array("h", [0] * 160).tobytes() for _ in range(10)]
     on = measure_denoise_cpu_ms(frames=frames, mode="noise")
-    off = measure_denoise_cpu_ms(frames=frames, mode="off")
+    # "off" runs no filter. A constant clock makes the baseline exactly zero: the loop's own
+    # timer overhead would otherwise produce a few microseconds and fail on a fast or busy host.
+    off = measure_denoise_cpu_ms(frames=frames, mode="off", clock=lambda: 0.0)
 
     assert on["frames"] == 10 and on["filter_declared"] is True
     assert off["filter_declared"] is False and off["cpu_ms_per_frame"] == 0.0

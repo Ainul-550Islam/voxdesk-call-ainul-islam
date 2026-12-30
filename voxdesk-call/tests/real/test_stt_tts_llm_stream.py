@@ -126,7 +126,7 @@ async def test_cartesia_streaming_tts_ttfb(
     evidence_writer: RealEvidenceWriter,
 ) -> None:
     env = require_provider_env("cartesia", request=request, evidence_writer=evidence_writer)
-    model_id = os.environ.get("CARTESIA_MODEL_ID", "sonic-english").strip()
+    model_id = os.environ.get("CARTESIA_MODEL_ID", "sonic-3").strip()
     voice_id = os.environ.get("CARTESIA_VOICE_ID", "a0e99841-438c-4a64-b679-ae501e7d6091").strip()
     t0 = time.perf_counter()
     first_chunk_ms: float | None = None

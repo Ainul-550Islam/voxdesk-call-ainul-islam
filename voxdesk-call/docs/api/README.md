@@ -5,9 +5,9 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 ## Summary Metrics
 
 - **OpenAPI Version**: `3.1.0`
-- **Total Unique Paths**: `1381`
-- **Total HTTP Operations**: `1656`
-- **Total Tag Groups**: `176`
+- **Total Unique Paths**: `1385`
+- **Total HTTP Operations**: `1660`
+- **Total Tag Groups**: `177`
 - **Machine-Readable Schema**: [`openapi.json`](openapi.json) (linked to [`../../contracts/openapi.json`](../../contracts/openapi.json))
 - **Static HTML Reference (Redoc / Scalar + Offline Explorer)**: [`index.html`](index.html)
 
@@ -16,9 +16,9 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | HTTP Method | Operation Count |
 |---|---:|
 | `DELETE` | 83 |
-| `GET` | 713 |
-| `PATCH` | 65 |
-| `POST` | 764 |
+| `GET` | 714 |
+| `PATCH` | 66 |
+| `POST` | 766 |
 | `PUT` | 31 |
 
 ## Tag Inventory
@@ -30,7 +30,7 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | `Telephony Webhooks` | 4 | `POST /api/v1/telephony/webhooks/{provider}/dtmf`, `POST /api/v1/telephony/webhooks/{provider}/inbound`, `POST /api/v1/telephony/webhooks/{provider}/recording` (+1 more) |
 | `ab-testing` | 68 | `GET /api/ab-testing/experiments`, `GET /api/ab-testing/experiments`, `POST /api/ab-testing/experiments` (+65 more) |
 | `agent-builder` | 11 | `GET /api/v1/agents`, `POST /api/v1/agents`, `GET /api/v1/agents/{agent_id}` (+8 more) |
-| `agent-catalog` | 3 | `GET /api/agents/models`, `GET /api/agents/tools/catalog`, `GET /api/agents/voices` |
+| `agent-catalog` | 7 | `GET /api/agents/languages`, `POST /api/agents/languages/{code}/enable`, `DELETE /api/agents/languages/{code}/enable` (+4 more) |
 | `agent-flow` | 6 | `GET /api/agents/flow/schema`, `GET /api/agents/{agent_id}/flow`, `PUT /api/agents/{agent_id}/flow` (+3 more) |
 | `agent-folders` | 5 | `GET /api/agent-folders`, `POST /api/agent-folders`, `PATCH /api/agent-folders/{folder_id}` (+2 more) |
 | `agent-lifecycle` | 7 | `POST /api/v1/agents/import`, `GET /api/v1/agents/lifecycle/health`, `DELETE /api/v1/agents/{agent_id}` (+4 more) |
@@ -98,7 +98,7 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | `custom-roles` | 9 | `GET /api/auth/custom-roles`, `POST /api/auth/custom-roles`, `PATCH /api/auth/custom-roles/{role_id}` (+6 more) |
 | `deployment` | 13 | `GET /api/deployment/revisions/{revision_id}`, `POST /api/deployment/revisions/{revision_id}/approve`, `POST /api/deployment/revisions/{revision_id}/deploy` (+10 more) |
 | `deployment-runtime` | 6 | `POST /api/deployment/revisions/{revision_id}/apply`, `POST /api/deployment/revisions/{revision_id}/preflight`, `GET /api/deployment/revisions/{revision_id}/status` (+3 more) |
-| `digest` | 5 | `GET /api/digest/preferences`, `POST /api/digest/preferences`, `DELETE /api/digest/preferences/{pref_id}` (+2 more) |
+| `dues` | 6 | `GET /api/dues`, `POST /api/dues`, `POST /api/dues/{balance_id}/dispute` (+3 more) |
 | `enterprise-security` | 1 | `GET /api/v1/enterprise-security/posture` |
 | `enterprise-security-compatibility` | 1 | `GET /api/enterprise-security/posture` |
 | `environment-access` | 8 | `GET /api/tenants/{tenant_id}/access/current`, `POST /api/tenants/{tenant_id}/access/current`, `GET /api/tenants/{tenant_id}/access/environments` (+5 more) |
@@ -110,6 +110,8 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | `flow-components` | 8 | `GET /api/flow-components`, `POST /api/flow-components`, `GET /api/flow-components/stats` (+5 more) |
 | `forecasting` | 4 | `GET /api/forecast`, `POST /api/forecast`, `POST /api/forecast/backtest` (+1 more) |
 | `gdpr` | 3 | `POST /api/gdpr/erasure`, `GET /api/gdpr/export`, `GET /api/gdpr/status` |
+| `golive` | 2 | `GET /api/golive/last-report`, `POST /api/golive/run` |
+| `golive-public` | 1 | `POST /telephony/golive/gather` |
 | `governance` | 16 | `POST /api/governance/evaluate`, `GET /api/governance/policies`, `POST /api/governance/policies` (+13 more) |
 | `health` | 3 | `GET /health`, `GET /health/dependencies`, `GET /health/ready` |
 | `helpdesk-v2` | 7 | `POST /api/v1/helpdesk/calls/log`, `GET /api/v1/helpdesk/requesters/lookup`, `POST /api/v1/helpdesk/tickets` (+4 more) |
@@ -137,6 +139,7 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | `multichannel` | 14 | `GET /api/channels`, `POST /api/channels`, `GET /api/channels/adapters` (+11 more) |
 | `notifications` | 13 | `GET /api/notifications`, `POST /api/notifications`, `POST /api/notifications/preferences/check` (+10 more) |
 | `number-trust` | 4 | `GET /api/phone-numbers/{number_id}/trust-profile`, `POST /api/phone-numbers/{number_id}/trust-profile/refresh`, `GET /api/v1/telephony/phone-numbers/{number_id}/trust-profile` (+1 more) |
+| `orders` | 7 | `GET /api/orders`, `GET /api/orders/menu`, `POST /api/orders/menu` (+4 more) |
 | `organization-membership` | 11 | `POST /api/organizations/{organization_id}/invitations`, `POST /api/organizations/{organization_id}/invitations/accept`, `POST /api/organizations/{organization_id}/invitations/{invitation_id}/resend` (+8 more) |
 | `organizations` | 9 | `GET /api/organizations`, `POST /api/organizations`, `GET /api/organizations/{organization_id}` (+6 more) |
 | `outbox` | 5 | `GET /api/outbox`, `POST /api/outbox/test`, `GET /api/outbox/{event_id}` (+2 more) |
@@ -165,13 +168,11 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | `scim` | 15 | `GET /scim/v2/{connection_id}/Groups`, `POST /scim/v2/{connection_id}/Groups`, `GET /scim/v2/{connection_id}/Groups/{group_id}` (+12 more) |
 | `security` | 7 | `GET /api/security/approvals`, `POST /api/security/approvals`, `POST /api/security/approvals/{approval_id}/decision` (+4 more) |
 | `share-links` | 6 | `GET /api/share-links`, `POST /api/share-links`, `DELETE /api/share-links/{link_id}` (+3 more) |
-| `site-setup` | 7 | `GET /api/site-setup/drafts`, `POST /api/site-setup/drafts`, `GET /api/site-setup/drafts/{draft_id}` (+4 more) |
 | `skills` | 8 | `GET /api/skills`, `POST /api/skills`, `PATCH /api/skills/{skill_id}` (+5 more) |
-| `spam` | 5 | `GET /api/spam/entries`, `POST /api/spam/entries`, `POST /api/spam/entries/{entry_id}/remove` (+2 more) |
 | `specialized-agents` | 4 | `GET /api/specialized-agents`, `GET /api/specialized-agents/{agent_type}`, `POST /api/specialized-agents/{agent_type}/execute` (+1 more) |
 | `supervisor` | 8 | `POST /api/supervisor/agents/{user_id}/state`, `POST /api/supervisor/assignments/{assignment_id}/reassign`, `POST /api/supervisor/assignments/{assignment_id}/release` (+5 more) |
 | `team` | 6 | `GET /api/team/audit`, `GET /api/team/users`, `POST /api/team/users` (+3 more) |
-| `telephony` | 11 | `POST /telephony/ivr`, `POST /telephony/outbound-answer`, `POST /telephony/status` (+8 more) |
+| `telephony` | 12 | `GET /api/telephony/failsafe`, `POST /telephony/ivr`, `POST /telephony/outbound-answer` (+9 more) |
 | `telephony-concurrency` | 4 | `GET /api/concurrency`, `PUT /api/concurrency/limits`, `POST /api/concurrency/sample` (+1 more) |
 | `telephony-countries` | 3 | `GET /api/telephony/countries`, `PUT /api/telephony/countries`, `POST /api/telephony/countries/dry-run` |
 | `telephony-trunks` | 8 | `GET /api/telephony/trunks`, `POST /api/telephony/trunks`, `GET /api/telephony/trunks/health` (+5 more) |
@@ -187,10 +188,10 @@ Generated deterministically by `scripts/build_api_docs.sh` from `app.main:app.op
 | `tool-registry` | 8 | `GET /api/agents/{agent_id}/tools`, `POST /api/agents/{agent_id}/tools`, `GET /api/agents/{agent_id}/tools/{tool_id}` (+5 more) |
 | `transfer-control` | 24 | `GET /api/calls/transfers/analytics/summary`, `POST /api/calls/transfers/bulk`, `DELETE /api/calls/transfers/cache` (+21 more) |
 | `translation-agent` | 4 | `GET /api/translation/jobs`, `POST /api/translation/jobs`, `GET /api/translation/jobs/{execution_id}` (+1 more) |
-| `vocabulary` | 4 | `GET /api/vocabulary/terms`, `POST /api/vocabulary/terms`, `POST /api/vocabulary/terms/import` (+1 more) |
 | `voice-catalog` | 3 | `GET /api/voices/catalog`, `POST /api/voices/clone`, `GET /api/voices/providers` |
 | `voice-profiles` | 6 | `GET /api/agent/voice-profiles`, `POST /api/agent/voice-profiles`, `GET /api/agent/voice-profiles/{profile_id}` (+3 more) |
 | `vonage-voice` | 3 | `GET /telephony/vonage/answer`, `POST /telephony/vonage/answer`, `POST /telephony/vonage/events` |
+| `waitlist` | 4 | `GET /api/waitlist`, `POST /api/waitlist`, `DELETE /api/waitlist/{entry_id}` (+1 more) |
 | `web-call-transport` | 1 | `POST /telephony/web/offer` |
 | `web-calls-live` | 6 | `POST /api/public/web-calls`, `POST /api/web-calls`, `GET /api/web-calls/{call_id}` (+3 more) |
 | `webhooks-lifecycle` | 33 | `GET /api/webhooks`, `POST /api/webhooks`, `POST /api/webhooks/bulk/delete` (+30 more) |

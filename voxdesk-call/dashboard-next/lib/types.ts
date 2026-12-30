@@ -453,131 +453,220 @@ export interface LlmPreset {
   notes: string;
 }
 
-// ---- speech-to-text vocabulary (P13) ----
+// ---- Part 6: business actions (P25), go-live (P27), waitlist (P28), dues (P29)
 
-export type VocabularyKind = "product" | "person" | "place" | "other";
-
-export interface VocabularyTerm {
+/** Mirrors app.api.order_routes.MenuItemOut. Money is integer cents from the DB. */
+export interface MenuItem {
   id: string;
-  term: string;
-  kind: VocabularyKind;
-  boost: number;
-  created_at: string;
+  name: string;
+  price_cents: number;
+  category: string;
+  in_stock: boolean;
 }
 
-// ---- website instant setup (P18) ----
-export type SiteSetupStatus = "queued" | "crawling" | "draft" | "approved" | "published" | "failed";
-
-export interface SiteSetupFact {
-  index: number;
-  kind: string;
-  key: string;
-  value: string;
-  source_url: string;
-  quote: string;
+export interface MenuItemIn {
+  name: string;
+  price_cents: number;
+  category?: string;
+  in_stock?: boolean;
 }
 
-export interface SiteSetupDraft {
+/** One snapshot line on an order (name/price frozen at order time). */
+export interface OrderLineOut {
+  name: string;
+  quantity: number;
+  unit_price_cents: number;
+  line_total_cents: number;
+}
+
+/** Mirrors app.api.order_routes.OrderOut. */
+export interface OrderOut {
   id: string;
-  source_url: string;
-  status: SiteSetupStatus;
-  error: string;
-  pages_visited: string[];
-  facts: SiteSetupFact[];
-  approved_facts: number[];
+  status: string;
+  total_cents: number;
+  customer_name: string;
+  customer_phone: string;
   created_at: string;
-  published_at: string | null;
+  lines: OrderLineOut[];
 }
 
-export interface SiteSetupPublished extends SiteSetupDraft {
-  published_keys: string[];
+/** Mirrors app.api.order_routes.ReservationOut. */
+export interface ReservationOut {
+  id: string;
+  customer_name: string;
+  customer_phone: string;
+  party_size: number;
+  starts_at: string;
+  table_label: string;
+  status: string;
 }
 
-// ---- website setup self-test (P19) ----
-export interface SelftestItem {
-  fact_index: number;
-  question: string;
-  expected: string;
-  source_url: string;
-  reply: string;
+/** One row of the go-live report (app.golive.checks.CheckResult.as_dict). */
+export interface GoliveCheckResult {
+  name: string;
   passed: boolean;
-  reason: string;
-}
-
-export interface SelftestRun {
-  id: string;
-  draft_id: string;
-  agent_id: string;
-  agent_version_number: number;
-  status: "queued" | "running" | "done" | "failed";
-  total: number;
-  passed: number;
-  error: string;
-  created_at: string;
-  finished_at: string | null;
-  items: SelftestItem[];
-}
-
-export interface SelftestInput {
-  agent_id: string;
-  agent_version_number: number;
-  agent_kind: "voice" | "chat";
-}
-
-// ---- spam shield (P20) ----
-export interface SpamEntry {
-  id: string;
-  phone: string;
-  list_kind: "allow" | "block";
-  reason: string;
-  source: string;
-  created_at: string;
-  removed_at: string | null;
-}
-
-export interface SpamEntryInput {
-  phone: string;
-  list_kind: "allow" | "block";
-  reason: string;
-}
-
-export interface SpamEvent {
-  id: string;
-  call_sid: string;
-  from_number: string;
-  decision: "blocked" | "flagged";
-  rule: string;
   detail: string;
-  reversed: boolean;
-  created_at: string;
+  live_verified?: boolean;
+  [key: string]: unknown;
 }
 
-// ---- owner call digest (P21) ----
-export type DigestChannel = "sms" | "whatsapp" | "email";
+/** Mirrors the report document recorded by app.golive.jobs. */
+export interface GoliveReport {
+  tenant_id?: string;
+  checks: GoliveCheckResult[];
+  passed: boolean;
+  failed: string[];
+  owner_number?: string;
+  test_call?: {
+    provider_configured?: boolean;
+    status?: string;
+    from_number?: string;
+    provider_call_sid?: string;
+    provider_status?: string;
+    note?: string;
+    reason?: string;
+    error?: string;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
 
-export interface DigestPreference {
+/** Mirrors app.api.golive_routes.GoliveRunOut. */
+export interface GoliveRunOut {
+  job_id: string;
+  created: boolean;
+  owner_number: string;
+}
+
+/** Mirrors app.api.failsafe_routes (Part 6 P26). */
+export interface FailsafeRescueOut {
+  created_at: string;
+  reason: string;
+  mode: string;
+  call_id: string | null;
+}
+
+export interface FailsafeStatusOut {
+  twilio_number: string;
+  fallback_configured: boolean;
+  fallback_url: string | null;
+  fallback_method: string;
+  expected_script_mode: "transfer" | "voicemail";
+  staff_transfer_configured: boolean;
+  rescues_last_24h: number;
+  recent_rescues: FailsafeRescueOut[];
+}
+
+/** Mirrors app.api.dues_routes.BalanceOut (Part 6 P29). */
+export interface DuesBalanceOut {
   id: string;
-  channel: DigestChannel;
-  destination: string;
-  enabled: boolean;
-  verified: boolean;
-  verified_at: string | null;
+  customer_name: string;
+  customer_phone: string;
+  amount_cents: number;
+  currency: string;
+  due_date: string;
+  status: "open" | "promised" | "disputed" | "paid" | "opted_out";
+  promise_date: string | null;
+  attempts: number;
+  last_attempt_at: string | null;
+  opted_out: boolean;
   created_at: string;
 }
 
-export interface DigestPreferenceAdded extends DigestPreference {
-  code_sent: boolean;
+export interface DuesBalanceIn {
+  customer_name: string;
+  customer_phone: string;
+  amount_cents: number;
+  due_date: string;
+  currency?: string;
 }
 
-export interface VocabularyTermInput {
-  term: string;
-  kind?: VocabularyKind;
-  boost?: number;
+/** Mirrors app.api.waitlist_routes.WaitlistOut (Part 6 P28). */
+export interface WaitlistOut {
+  id: string;
+  customer_name: string;
+  customer_phone: string;
+  service: string;
+  preferred_start: string | null;
+  preferred_end: string | null;
+  status: "waiting" | "offered" | "booked" | "expired" | "removed";
+  offered_start: string | null;
+  offered_end: string | null;
+  offer_expires_at: string | null;
+  appointment_id: string | null;
+  created_at: string;
 }
 
-export interface VocabularyImportResult {
-  added: string[];
-  skipped: string[];
-  errors: string[];
+/** Mirrors app.api.waitlist_routes.WaitlistIn (Part 6 P28). */
+export interface WaitlistIn {
+  customer_name: string;
+  customer_phone: string;
+  service?: string;
+  preferred_start?: string | null;
+  preferred_end?: string | null;
+}
+
+/** Mirrors app.api.agent_catalog_routes.LanguageOut (Part 7 P31). */
+export interface Language {
+  code: string;
+  name: string;
+  rtl: boolean;
+  /** "tested" only after a passing round-trip; otherwise "untested". */
+  status: "tested" | "untested";
+  stt_providers: string[];
+  tts_providers: string[];
+  selected_stt: string | null;
+  selected_tts: string | null;
+  routable: boolean;
+  reason: string;
+  /** True when the language has every safety phrase it needs to be enabled (P32). */
+  phrases_ready: boolean;
+  /** Missing safety phrase fields, e.g. "human_request". Empty when phrases_ready. */
+  missing_phrases: string[];
+  /** True once an owner has enabled the language. */
+  enabled: boolean;
+}
+
+/** Mirrors app.api.agent_catalog_routes.LanguageEnablementOut (Part 7 P32). */
+export interface LanguageEnablement {
+  code: string;
+  enabled: boolean;
+  phrases_ready: boolean;
+  missing_phrases: string[];
+}
+
+/** Mirrors app.api.agent_catalog_routes.ProviderStatusOut (Part 7 P31). */
+export interface ProviderStatus {
+  category: "stt" | "tts";
+  provider: string;
+  configured: boolean;
+  selectable: boolean;
+  reason: string;
+}
+
+/** Mirrors app.api.agent_catalog_routes.LanguagesCatalogOut (Part 7 P31). */
+export interface LanguagesCatalog {
+  languages: Language[];
+  providers: ProviderStatus[];
+  distinct_languages: number;
+  tested_count: number;
+  untested_count: number;
+  routable_count: number;
+  generated_at: string;
+  notes: string[];
+}
+
+/** Mirrors app.api.agent_catalog_routes.RoundtripOut (Part 7 P31). */
+export interface LanguageRoundtrip {
+  code: string;
+  stt_provider: string;
+  tts_provider: string;
+  expected: string;
+  heard: string;
+  score: number;
+  passed: boolean;
+  status: "tested" | "untested";
+  checked_at: string;
+  threshold_note: string;
 }
 

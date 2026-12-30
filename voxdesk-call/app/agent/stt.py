@@ -97,7 +97,7 @@ def build_stt(tenant) -> DeepgramSTTService:
         api_key=settings.deepgram_api_key,
         sample_rate=8000,
         live_options=live_options_class(
-            encoding="mulaw",
+            encoding="linear16",  # the transports pass 8 kHz PCM16 to STT, not mu-law
             sample_rate=8000,
             punctuate=stt_opts["punctuate"],
             interim_results=True,     # দ্রুত turn detection-এর জন্য বাধ্যতামূলক

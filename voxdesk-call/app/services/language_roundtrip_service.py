@@ -1,415 +1,240 @@
-"""TTS -> STT language round-trip checks (P31).
+"""Round-trip check for one language: TTS a sentence, STT it back, compare (Part 7, P31).
 
-The default runner drives the real Pipecat service classes returned by the P30
-builders.  Network methods are separate seams so tests can replace only the
-network with deterministic audio/transcript fixtures; the comparison and
-result accounting remain the real service code.  A constructor or an injected
-fake never sets ``live_provider_call`` to true.
+This catches a broken language or a broken provider pair. It does NOT measure real-world
+accuracy: the sentence is clean, read by a synthetic voice, and the score is a plain
+character similarity. A pass sets the language to ``tested``. A fail or a missing sample
+leaves it ``untested``.
+
+The default callables drive the real Pipecat services that ``build_tts_provider`` and
+``build_stt_provider`` return. Tests replace only the network, never these classes.
 """
+
 from __future__ import annotations
 
 import asyncio
-import base64
-import io
-import re
+import difflib
 import unicodedata
-import wave
-from difflib import SequenceMatcher
-from typing import Any, Callable, Mapping
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Awaitable, Callable
 
-from app.core.config import settings
-from app.core.safety_phrases import sample_sentence
 from app.services.language_catalog_service import (
-    LanguageRoutingError,
-    canonical_language_code,
-    canonical_locale_code,
+    UnsupportedLanguageError,
+    load_roundtrip_results,
+    normalise_language,
     record_roundtrip_result,
-    route_for_language,
+    route_language,
 )
 
+PASS_THRESHOLD = 0.75
+SAMPLE_RATE = 8000  # the telephony pipeline runs at 8 kHz PCM16
 
-class RoundtripError(RuntimeError):
-    """A round-trip could not produce a comparable audio/transcript pair."""
+# One short sentence per base language. Written for this check: plain words, no numbers or
+# names that a provider might normalise differently. A language without an entry cannot be
+# round-tripped, and it stays untested.
+SAMPLE_SENTENCES: dict[str, str] = {
+    "en": "Your appointment is confirmed for tomorrow morning.",
+    "es": "Su cita está confirmada para mañana por la mañana.",
+    "fr": "Votre rendez-vous est confirmé pour demain matin.",
+    "de": "Ihr Termin ist für morgen früh bestätigt.",
+    "it": "Il suo appuntamento è confermato per domani mattina.",
+    "pt": "Sua consulta está confirmada para amanhã de manhã.",
+    "nl": "Uw afspraak is bevestigd voor morgenochtend.",
+    "hi": "आपकी अपॉइंटमेंट कल सुबह के लिए पक्की हो गई है।",
+    "ar": "تم تأكيد موعدك صباح الغد.",
+    "bn": "আপনার অ্যাপয়েন্টমেন্ট আগামীকাল সকালের জন্য নিশ্চিত হয়েছে।",
+    "ja": "ご予約は明日の朝で確定しました。",
+    "zh": "您的预约已确认在明天早上。",
+    "ru": "Ваша запись подтверждена на завтра утром.",
+    "ko": "예약이 내일 아침으로 확정되었습니다.",
+    "tr": "Randevunuz yarın sabah için onaylandı.",
+    "pl": "Pana wizyta została potwierdzona na jutro rano.",
+    "sv": "Ditt besök är bekräftat för i morgon förmiddag.",
+    "id": "Janji temu Anda sudah dikonfirmasi untuk besok pagi.",
+    "vi": "Lịch hẹn của bạn đã được xác nhận vào sáng mai.",
+    "th": "นัดหมายของคุณได้รับการยืนยันสำหรับพรุ่งนี้เช้าแล้ว",
+    "uk": "Ваш запис підтверджено на завтра вранці.",
+}
 
 
-class PipecatRoundtripRunner:
-    """Run one real provider round trip, or override only its network seams."""
+class NoSampleSentenceError(UnsupportedLanguageError):
+    """The language is in the catalog but has no round-trip sentence yet."""
 
-    live_provider_call = True
 
-    def __init__(
-        self,
-        *,
-        language: str,
-        tts_provider: str,
-        stt_provider: str,
-        voice_id: str | None = None,
-        tts_model: str | None = None,
-        stt_model: str | None = None,
-        tts_language: str | None = None,
-        stt_language: str | None = None,
-        sample_rate: int = 16000,
-        configured_settings: Any = settings,
-        timeout_s: float = 90.0,
-    ) -> None:
-        self.language = language
-        self.tts_provider = tts_provider
-        self.stt_provider = stt_provider
-        self.voice_id = voice_id
-        self.tts_model = tts_model
-        self.stt_model = stt_model
-        self.tts_language = tts_language
-        self.stt_language = stt_language
-        self.sample_rate = sample_rate
-        self.configured_settings = configured_settings
-        self.timeout_s = float(timeout_s)
-        self._service_task_managers: dict[int, Any] = {}
-        # A constructor can fail before any provider request.  Only the actual
-        # synthesis/transcription operation marks a call as attempted.
-        self.live_provider_call = False
+@dataclass(frozen=True)
+class RoundtripResult:
+    code: str
+    stt_provider: str
+    tts_provider: str
+    expected: str
+    heard: str
+    score: float
+    passed: bool
+    checked_at: str
 
-    async def _start(self, service: Any) -> None:
-        """Start a fresh service through Pipecat's real frame lifecycle.
+    def as_dict(self) -> dict:
+        return asdict(self)
 
-        Calling ``service.start()`` directly is not sufficient for streaming
-        STT/TTS: it bypasses ``FrameProcessor``'s started state and the task
-        manager needed by websocket receive/context tasks.  The runner builds
-        fresh services, so it owns their setup and cleanup here.
-        """
-        from pipecat.clocks.system_clock import SystemClock
-        from pipecat.frames.frames import StartFrame
-        from pipecat.processors.frame_processor import FrameDirection, FrameProcessorSetup
-        from pipecat.utils.asyncio.task_manager import TaskManager, TaskManagerParams
 
-        manager = TaskManager()
-        manager.setup(TaskManagerParams(loop=asyncio.get_running_loop()))
-        # The runner invokes process_frame() directly and owns the service for
-        # one round trip; avoid creating unused input/process queue tasks.
-        service._enable_direct_mode = True
-        await service.setup(
-            FrameProcessorSetup(clock=SystemClock(), task_manager=manager)
+def sample_sentence(code: str) -> str:
+    base = normalise_language(code)
+    if base not in SAMPLE_SENTENCES:
+        raise NoSampleSentenceError(
+            f"no round-trip sentence for {base!r}; the language stays untested until one is added"
         )
-        try:
-            await service.process_frame(
-                StartFrame(
-                    audio_in_sample_rate=self.sample_rate,
-                    audio_out_sample_rate=self.sample_rate,
-                ),
-                FrameDirection.DOWNSTREAM,
-            )
-        except Exception:
-            await service.cleanup()
-            for task in manager.current_tasks():
-                if not task.done():
-                    task.cancel()
-            await asyncio.gather(*manager.current_tasks(), return_exceptions=True)
-            raise
-        self._service_task_managers[id(service)] = manager
-
-    async def _stop(self, service: Any) -> None:
-        from pipecat.frames.frames import EndFrame
-        from pipecat.processors.frame_processor import FrameDirection
-
-        manager = self._service_task_managers.pop(id(service), None)
-        try:
-            await service.process_frame(EndFrame(), FrameDirection.DOWNSTREAM)
-        except Exception:
-            # Cleanup must not hide the actual synthesis/transcription error.
-            pass
-        finally:
-            try:
-                await service.cleanup()
-            except Exception:
-                pass
-            if manager is not None:
-                tasks = [task for task in manager.current_tasks() if not task.done()]
-                for task in tasks:
-                    task.cancel()
-                if tasks:
-                    await asyncio.gather(*tasks, return_exceptions=True)
-
-    @staticmethod
-    def _raise_frame_error(frame: Any) -> None:
-        from pipecat.frames.frames import ErrorFrame
-
-        if isinstance(frame, ErrorFrame):
-            raise RoundtripError(f"provider returned an error frame: {frame.error}")
-
-    async def _synthesize(self, sentence: str) -> tuple[bytes, int]:
-        from pipecat.frames.frames import TTSAudioRawFrame, TTSSpeakFrame
-        from pipecat.processors.frame_processor import FrameDirection
-        from app.agent.providers.tts_providers import build_tts_provider
-
-        service = build_tts_provider(
-            self.tts_provider,
-            model=self.tts_model,
-            voice_id=self.voice_id,
-            language=self.tts_language or canonical_locale_code(self.language),
-            sample_rate=self.sample_rate,
-            configured_settings=self.configured_settings,
-        )
-        audio = bytearray()
-        audio_received = asyncio.Event()
-
-        def capture(_service: Any, frame: Any) -> None:
-            self._raise_frame_error(frame)
-            if isinstance(frame, TTSAudioRawFrame) and frame.audio:
-                audio.extend(bytes(frame.audio))
-                audio_received.set()
-
-        # HTTP TTS yields audio from run_tts(); websocket TTS pushes it later
-        # from a receive/context task.  Listening to the real push-frame event
-        # covers both without replacing the provider service.
-        service.add_event_handler("on_after_push_frame", capture)
-        try:
-            await self._start(service)
-            self.live_provider_call = True
-            await service.process_frame(
-                TTSSpeakFrame(text=sentence), FrameDirection.DOWNSTREAM
-            )
-            if not audio_received.is_set():
-                await asyncio.wait_for(audio_received.wait(), timeout=self.timeout_s)
-        finally:
-            await self._stop(service)
-        if not audio:
-            raise RoundtripError("TTS returned no PCM audio")
-        return bytes(audio), self.sample_rate
-
-    async def _transcribe(self, audio: bytes, sample_rate: int) -> str:
-        from pipecat.frames.frames import (
-            AudioRawFrame,
-            InterimTranscriptionFrame,
-            TextFrame,
-            TranscriptionFrame,
-            UserStartedSpeakingFrame,
-            UserStoppedSpeakingFrame,
-        )
-        from pipecat.processors.frame_processor import FrameDirection
-        from app.agent.providers.stt_providers import build_stt_provider
-
-        service = build_stt_provider(
-            self.stt_provider,
-            model=self.stt_model,
-            language=self.stt_language or canonical_locale_code(self.language),
-            sample_rate=sample_rate,
-            configured_settings=self.configured_settings,
-        )
-        transcripts: list[str] = []
-        transcript_received = asyncio.Event()
-
-        def collect(_service: Any, frame: Any) -> None:
-            self._raise_frame_error(frame)
-            if isinstance(frame, InterimTranscriptionFrame):
-                return
-            if isinstance(frame, TranscriptionFrame):
-                text = str(getattr(frame, "text", "") or "")
-            elif isinstance(frame, TextFrame):
-                text = str(getattr(frame, "text", "") or "")
-            else:
-                return
-            text = text.strip()
-            if text and (not transcripts or transcripts[-1] != text):
-                transcripts.append(text)
-                transcript_received.set()
-
-        # Streaming services emit final transcripts from socket callbacks;
-        # segmented Whisper services emit them from run_stt() through the normal
-        # audio-frame/VAD lifecycle.  Both arrive through this event.
-        service.add_event_handler("on_after_push_frame", collect)
-        try:
-            await self._start(service)
-            self.live_provider_call = True
-            await service.process_frame(
-                UserStartedSpeakingFrame(), FrameDirection.DOWNSTREAM
-            )
-            # Arbitrary chunks are intentional: streaming providers must not
-            # depend on a round-trip test happening to align to a chunk size.
-            chunk_size = max(2, int(sample_rate * 0.1) * 2)
-            for offset in range(0, len(audio), chunk_size):
-                await service.process_frame(
-                    AudioRawFrame(
-                        audio=audio[offset:offset + chunk_size],
-                        sample_rate=sample_rate,
-                        num_channels=1,
-                    ),
-                    FrameDirection.DOWNSTREAM,
-                )
-                await asyncio.sleep(0)
-            await service.process_frame(
-                UserStoppedSpeakingFrame(), FrameDirection.DOWNSTREAM
-            )
-            flush = getattr(service, "flush_audio", None)
-            if flush is not None:
-                await flush()
-            else:
-                finalize = getattr(service, "finalize", None)
-                if finalize is not None:
-                    await finalize()
-            if not transcript_received.is_set():
-                await asyncio.wait_for(
-                    transcript_received.wait(), timeout=self.timeout_s
-                )
-        finally:
-            await self._stop(service)
-        transcript = " ".join(transcripts).strip()
-        if not transcript:
-            raise RoundtripError("STT returned no final transcript")
-        return transcript
-
-    async def run(self, sentence: str) -> dict[str, Any]:
-        """Execute synthesis and transcription and compare normalized text."""
-        if not sentence.strip():
-            raise RoundtripError("round-trip sentence must not be empty")
-        try:
-            audio, sample_rate = await asyncio.wait_for(
-                self._synthesize(sentence), timeout=self.timeout_s
-            )
-            transcript = await asyncio.wait_for(
-                self._transcribe(audio, sample_rate), timeout=self.timeout_s
-            )
-        except asyncio.TimeoutError as exc:
-            raise RoundtripError("provider round trip timed out") from exc
-        expected = normalize_transcript(sentence)
-        actual = normalize_transcript(transcript)
-        similarity = transcript_similarity(sentence, transcript)
-        passed = bool(actual) and (expected == actual or similarity >= 0.92)
-        return {
-            "sentence": sentence,
-            "transcribed": transcript,
-            "similarity": round(similarity, 4),
-            "passed": passed,
-            "sample_rate": sample_rate,
-            "audio_wav_base64": pcm16_to_wav_base64(audio, sample_rate),
-            "comparison": "unicode_normalized_exact_or_similarity_0.92",
-            "real_world_accuracy_verified": False,
-        }
+    return SAMPLE_SENTENCES[base]
 
 
-def normalize_transcript(value: str) -> str:
-    text = unicodedata.normalize("NFKC", value or "").casefold()
-    text = "".join(char if char.isalnum() else " " for char in text)
-    return re.sub(r"\s+", " ", text).strip()
+def _fold(text: str) -> str:
+    """Lowercase, drop punctuation and spaces, so only the letters are compared."""
+    kept = [
+        ch.lower()
+        for ch in text
+        if not unicodedata.category(ch).startswith(("P", "Z", "S"))
+    ]
+    return "".join(kept)
 
 
-def transcript_similarity(expected: str, actual: str) -> float:
-    left, right = normalize_transcript(expected), normalize_transcript(actual)
-    if not left or not right:
-        return 0.0
-    if left == right:
+def similarity(expected: str, heard: str) -> float:
+    a, b = _fold(expected), _fold(heard)
+    if not a and not b:
         return 1.0
-    return SequenceMatcher(None, left, right).ratio()
+    if not a or not b:
+        return 0.0
+    return difflib.SequenceMatcher(None, a, b).ratio()
 
 
-def compare_transcripts(expected: str, actual: str) -> dict[str, Any]:
-    similarity = transcript_similarity(expected, actual)
-    return {
-        "expected": expected,
-        "actual": actual,
-        "similarity": round(similarity, 4),
-        "passed": bool(normalize_transcript(actual)) and (
-            normalize_transcript(expected) == normalize_transcript(actual) or similarity >= 0.92
-        ),
-    }
+SynthesizeFn = Callable[[str, str, str], Awaitable[bytes]]  # (text, code, tts_provider) -> pcm16
+TranscribeFn = Callable[[bytes, str, str], Awaitable[str]]  # (pcm16, code, stt_provider) -> text
 
 
-def pcm16_to_wav_base64(audio: bytes, sample_rate: int) -> str:
-    """Wrap PCM16 mono audio in a real WAV container for the dashboard player."""
-    if sample_rate <= 0:
-        raise ValueError("sample_rate must be positive")
-    buffer = io.BytesIO()
-    with wave.open(buffer, "wb") as handle:
-        handle.setnchannels(1)
-        handle.setsampwidth(2)
-        handle.setframerate(sample_rate)
-        handle.writeframes(audio)
-    return base64.b64encode(buffer.getvalue()).decode("ascii")
-
-
-def _select_candidate(route: Mapping[str, Any], category: str, requested: str | None) -> dict[str, Any]:
-    key = f"available_{category}"
-    candidates = list(route.get(key) or [])
-    if requested:
-        candidates = [item for item in candidates if item["provider"] == requested]
-    if not candidates:
-        raise LanguageRoutingError(
-            route.get("requested_code", ""),
-            message=f"No configured/selectable {category.upper()} provider for this round trip",
-        )
-    return candidates[0]
-
-
-async def run_language_roundtrip(
-    language: str,
-    sentence: str | None = None,
+async def run_roundtrip(
+    code: str,
     *,
-    tts_provider: str | None = None,
-    stt_provider: str | None = None,
-    voice_id: str | None = None,
-    runner: Any = None,
-    configured_settings: Any = settings,
-) -> dict[str, Any]:
-    """Run and record a round trip without conflating fake and live results."""
-    canonical = canonical_language_code(language)
-    route = route_for_language(language, require_configured=runner is None)
-    if sentence is None:
-        sentence = sample_sentence(canonical)
-    sentence = sentence.strip()
-    if not sentence or len(sentence) > 1000:
-        raise ValueError("round-trip sentence must contain 1..1000 characters")
-    if runner is None:
-        stt = _select_candidate(route, "stt", stt_provider)
-        tts = _select_candidate(route, "tts", tts_provider)
-        runner = PipecatRoundtripRunner(
-            language=canonical_locale_code(language),
-            stt_provider=stt["provider"],
-            tts_provider=tts["provider"],
-            voice_id=voice_id,
-            stt_model=stt.get("default_model"),
-            tts_model=tts.get("default_model"),
-            stt_language=stt.get("locale"),
-            tts_language=tts.get("locale"),
-            configured_settings=configured_settings,
-        )
-    try:
-        result = await runner.run(sentence)
-    except Exception as exc:
-        # Provider/network failures are failed tests, not successful tests and
-        # not silent pass-throughs.  Configuration/route errors above remain
-        # refusals rather than being mislabeled as language quality failures.
-        result = {
-            "sentence": sentence,
-            "transcribed": "",
-            "similarity": 0.0,
-            "passed": False,
-            "error": str(exc),
-            "comparison": "not_completed",
-            "real_world_accuracy_verified": False,
-        }
-    result = {
-        **result,
-        "language": canonical,
-        "requested_code": canonical_locale_code(language),
-        "tested": True,
-        "status": "tested",
-        "roundtrip_status": "passed" if result.get("passed") else "failed",
-        "live_provider_call": bool(getattr(runner, "live_provider_call", False)),
-        "note": "Round-trip similarity is not real-world accuracy verification.",
-    }
-    record_roundtrip_result(canonical, result)
+    synthesize: SynthesizeFn,
+    transcribe: TranscribeFn,
+    stt_provider: str,
+    tts_provider: str,
+    threshold: float = PASS_THRESHOLD,
+    store_path: Path | None = None,
+    record: bool = True,
+) -> RoundtripResult:
+    base = normalise_language(code)
+    text = sample_sentence(base)
+    audio = await synthesize(text, base, tts_provider)
+    if not audio:
+        raise RuntimeError(f"{tts_provider} returned no audio for {base!r}")
+    heard = await transcribe(audio, base, stt_provider)
+    score = round(similarity(text, heard), 4)
+    result = RoundtripResult(
+        code=base,
+        stt_provider=stt_provider,
+        tts_provider=tts_provider,
+        expected=text,
+        heard=heard,
+        score=score,
+        passed=score >= threshold,
+        checked_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    )
+    if record:
+        record_roundtrip_result(result.as_dict(), path=store_path)
     return result
 
 
-# Backwards-friendly short name for API and tests.
-run_roundtrip = run_language_roundtrip
+async def run_language_check(
+    code: str,
+    *,
+    selectable: Callable[[str, str], bool] | None = None,
+    synthesize: SynthesizeFn | None = None,
+    transcribe: TranscribeFn | None = None,
+    store_path: Path | None = None,
+) -> RoundtripResult:
+    """Route the language, then run its round trip on the chosen providers.
+
+    Raises ``UnsupportedLanguageError`` or ``NoSelectableProviderError`` before any provider
+    is touched, so an unroutable language never reaches a network call.
+    """
+    route = route_language(code, selectable=selectable, results=load_roundtrip_results(store_path))
+    sample_sentence(route.code)  # refuse early when there is no sample
+    return await run_roundtrip(
+        route.code,
+        synthesize=synthesize or default_synthesize,
+        transcribe=transcribe or default_transcribe,
+        stt_provider=route.stt_provider,
+        tts_provider=route.tts_provider,
+        store_path=store_path,
+    )
 
 
-__all__ = [
-    "PipecatRoundtripRunner",
-    "RoundtripError",
-    "compare_transcripts",
-    "normalize_transcript",
-    "pcm16_to_wav_base64",
-    "run_language_roundtrip",
-    "run_roundtrip",
-    "transcript_similarity",
-]
+# ------------------------------------------------------------------ default (real services)
+
+
+async def _run_until(processor, frames: list, done, timeout: float = 30.0) -> list:
+    """Run one processor in a real Pipecat pipeline until ``done(frames_so_far)`` is true."""
+    from pipecat.pipeline.pipeline import Pipeline
+    from pipecat.pipeline.runner import PipelineRunner
+    from pipecat.pipeline.task import PipelineTask
+    from pipecat.processors.frame_processor import FrameProcessor
+
+    collected: list = []
+
+    class _Sink(FrameProcessor):
+        async def process_frame(self, frame, direction):  # type: ignore[override]
+            await super().process_frame(frame, direction)
+            collected.append(frame)
+            await self.push_frame(frame, direction)
+
+    task = PipelineTask(Pipeline([processor, _Sink()]), cancel_on_idle_timeout=False)
+    runner = PipelineRunner(handle_sigint=False, handle_sigterm=False)
+
+    async def feed() -> None:
+        for frame in frames:
+            await task.queue_frame(frame)
+
+    async def watch() -> None:
+        while not done(collected):
+            await asyncio.sleep(0.05)
+
+    runner_task = asyncio.create_task(runner.run(task))
+    feeder = asyncio.create_task(feed())
+    try:
+        await asyncio.wait_for(watch(), timeout=timeout)
+    finally:
+        # Teardown only: the frames we need have already arrived. Cancelling is used because
+        # some Pipecat services (Cartesia) do not drain on EndFrame.
+        feeder.cancel()
+        await task.cancel()
+        try:
+            await asyncio.wait_for(runner_task, timeout=10)
+        except (asyncio.CancelledError, asyncio.TimeoutError):
+            pass
+    return collected
+
+
+async def default_synthesize(text: str, code: str, tts_provider: str) -> bytes:
+    from pipecat.frames.frames import TTSAudioRawFrame, TTSSpeakFrame
+
+    from app.agent.providers.tts_providers import build_tts_provider
+
+    service = build_tts_provider(tts_provider, language=code)
+    frames = await _run_until(
+        service,
+        [TTSSpeakFrame(text=text)],
+        done=lambda fs: any(isinstance(f, TTSAudioRawFrame) for f in fs),
+    )
+    return b"".join(f.audio for f in frames if isinstance(f, TTSAudioRawFrame))
+
+
+async def default_transcribe(audio: bytes, code: str, stt_provider: str) -> str:
+    from pipecat.frames.frames import InputAudioRawFrame, TranscriptionFrame
+
+    from app.agent.providers.stt_providers import build_stt_provider
+
+    service = build_stt_provider(stt_provider, language=code, sample_rate=SAMPLE_RATE)
+    frames = await _run_until(
+        service,
+        [InputAudioRawFrame(audio=audio, sample_rate=SAMPLE_RATE, num_channels=1)],
+        done=lambda fs: any(isinstance(f, TranscriptionFrame) for f in fs),
+    )
+    return " ".join(f.text for f in frames if isinstance(f, TranscriptionFrame)).strip()

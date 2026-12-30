@@ -9,37 +9,17 @@ from pipecat.processors.frame_processor import FrameProcessor
 from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 
 from app.agent.providers.registry import (
+    ProviderNotConfigured,
+    check_model_offered,
     get_provider_credential,
+    pipecat_language,
     require_provider_configured,
+    require_service_account_file,
 )
-from app.agent.errors import ProviderConfigurationError
 from app.agent.tts import SpeedAwareElevenLabsTTSService
 from app.agent.voice_settings import map_voice_settings, normalize_speech_speed
 from app.core.config import settings
 from app.core.i18n import elevenlabs_options
-from app.providers.compatibility import (
-    load_service_class,
-    pipecat_language,
-    require_credentials_file,
-)
-
-
-def _azure_rate(speed: Any) -> str:
-    """Azure SSML `rate` is a multiplier string ("1.05"), not ElevenLabs' 0.5-2.0 float."""
-    try:
-        value = float(speed)
-    except (TypeError, ValueError):
-        value = 1.0
-    return f"{min(max(value, 0.5), 2.0):.2f}"
-
-
-def _azure_volume(volume: Any) -> str:
-    """Azure SSML `volume` is a relative percentage ("+20%"); 1.0 means unchanged."""
-    try:
-        value = float(volume)
-    except (TypeError, ValueError):
-        value = 1.0
-    return f"{min(max(round((value - 1.0) * 100), -50), 50):+d}%"
 
 
 def build_tts_provider(
@@ -93,114 +73,88 @@ def build_tts_provider(
         return svc
 
     if spec.provider == "openai":
-        api_key = get_provider_credential(
-            "OPENAI_API_KEY", "openai_api_key", configured_settings
-        )
-        resolved_voice = voice_id or "alloy"
-        try:
-            from pipecat.services.openai.tts import OpenAITTSService
+        from pipecat.services.openai.tts import OpenAITTSService
 
-            svc = OpenAITTSService(
-                api_key=api_key,
-                voice=resolved_voice,
-                model=resolved_model,
-                sample_rate=sample_rate,
-            )
-            setattr(svc, "provider", "openai")
-            setattr(svc, "mapped_settings", mapped)
-            return svc
-        except Exception as exc:  # noqa: BLE001 - re-raised as a typed provider error
-            raise ProviderConfigurationError(
-                f"OpenAI TTS service could not be constructed: {type(exc).__name__}",
-                provider="openai",
-            ) from exc
+        api_key = get_provider_credential("OPENAI_API_KEY", "openai_api_key", configured_settings)
+        svc = OpenAITTSService(
+            api_key=api_key,
+            voice=voice_id or "alloy",
+            model=resolved_model,
+            sample_rate=sample_rate,
+        )
+        setattr(svc, "provider", "openai")
+        setattr(svc, "mapped_settings", mapped)
+        return svc
 
     if spec.provider == "deepgram":
-        api_key = get_provider_credential(
-            "DEEPGRAM_API_KEY", "deepgram_api_key", configured_settings
-        )
-        resolved_voice = voice_id or resolved_model or "aura-asteria-en"
-        try:
-            from pipecat.services.deepgram.tts import DeepgramTTSService
+        from pipecat.services.deepgram.tts import DeepgramTTSService
 
-            svc = DeepgramTTSService(
-                api_key=api_key,
-                voice=resolved_voice,
-                sample_rate=sample_rate,
-            )
-            setattr(svc, "provider", "deepgram")
-            setattr(svc, "mapped_settings", mapped)
-            return svc
-        except Exception as exc:  # noqa: BLE001 - re-raised as a typed provider error
-            raise ProviderConfigurationError(
-                f"Deepgram TTS service could not be constructed: {type(exc).__name__}",
-                provider="deepgram",
-            ) from exc
+        api_key = get_provider_credential("DEEPGRAM_API_KEY", "deepgram_api_key", configured_settings)
+        svc = DeepgramTTSService(
+            api_key=api_key,
+            voice=voice_id or resolved_model or "aura-asteria-en",
+            sample_rate=sample_rate,
+        )
+        setattr(svc, "provider", "deepgram")
+        setattr(svc, "mapped_settings", mapped)
+        return svc
+
+    if spec.provider == "cartesia":
+        from pipecat.services.cartesia.tts import CartesiaTTSService
+
+        api_key = get_provider_credential("CARTESIA_API_KEY", "cartesia_api_key", configured_settings)
+        check_model_offered(spec, resolved_model)
+        svc = CartesiaTTSService(
+            api_key=api_key,
+            voice_id=voice_id or "a0e99841-438c-4a64-b679-ae501e7d6091",
+            model=resolved_model,
+            sample_rate=sample_rate,
+        )
+        setattr(svc, "provider", "cartesia")
+        setattr(svc, "mapped_settings", mapped)
+        return svc
 
     if spec.provider == "azure":
-        api_key = get_provider_credential(
-            "AZURE_SPEECH_KEY", "azure_speech_key", configured_settings
-        )
-        region = get_provider_credential(
-            "AZURE_SPEECH_REGION", "azure_speech_region", configured_settings
-        )
-        azure_tts_class = load_service_class(
-            "azure",
-            "pipecat.services.azure.tts",
-            "AzureTTSService",
-            required_module="azure.cognitiveservices.speech",
-        )
-        # Bengali has no ElevenLabs voice, so bn-BD is voiced here: the locale
-        # catalogue stores `bn-BD-NabanitaNeural`, and Azure wants that exact name.
-        resolved_voice = voice_id or resolved_model or "en-US-SaraNeural"
-        params_class = getattr(azure_tts_class, "InputParams", None)
-        params_kwargs: dict[str, Any] = {}
-        if params_class is not None:
-            language_code = str(getattr(configured_settings, "tts_language", "") or "")
-            if language_code:
-                params_kwargs["language"] = pipecat_language(language_code)
-            params_kwargs["rate"] = _azure_rate(mapped.get("speed", 1.0))
-            params_kwargs["volume"] = _azure_volume(mapped.get("volume", 1.0))
-        svc = azure_tts_class(
+        from pipecat.services.azure.tts import AzureTTSService
+
+        api_key = get_provider_credential("AZURE_SPEECH_KEY", "azure_speech_key", configured_settings)
+        region = get_provider_credential("AZURE_SPEECH_REGION", "azure_speech_region", configured_settings)
+        svc = AzureTTSService(
             api_key=api_key,
             region=region,
-            voice=resolved_voice,
+            voice=voice_id or resolved_model,
             sample_rate=sample_rate,
-            params=params_class(**params_kwargs) if params_class is not None else None,
         )
         setattr(svc, "provider", "azure")
         setattr(svc, "mapped_settings", mapped)
         return svc
 
     if spec.provider == "google":
-        # Service-account credentials, not the GOOGLE_API_KEY Gemini uses.
-        credentials_path = str(
-            getattr(configured_settings, "google_credentials_json", "") or ""
-        ).strip()
-        if not credentials_path:
-            raise ProviderConfigurationError(
-                "Google TTS needs GOOGLE_CREDENTIALS_JSON (a service-account file)",
-                provider="google",
-            )
-        google_tts_class = load_service_class(
-            "google", "pipecat.services.google.tts", "GoogleHttpTTSService"
+        from pipecat.services.google.tts import GoogleTTSService
+
+        creds_path = get_provider_credential(
+            "GOOGLE_APPLICATION_CREDENTIALS", "google_application_credentials", configured_settings
         )
-        params_class = getattr(google_tts_class, "InputParams")
-        svc = google_tts_class(
-            credentials_path=require_credentials_file(credentials_path, "google"),
-            voice_id=voice_id or resolved_model or "en-US-Chirp3-HD-Charon",
+        require_service_account_file(spec, creds_path)
+        svc = GoogleTTSService(
+            credentials_path=creds_path,
+            voice_id=voice_id or resolved_model,
             sample_rate=sample_rate,
-            params=params_class(speaking_rate=float(mapped.get("speed", 1.0))),
+            params=GoogleTTSService.InputParams(language=pipecat_language(language)),
         )
         setattr(svc, "provider", "google")
         setattr(svc, "mapped_settings", mapped)
         return svc
 
-    raise ProviderConfigurationError(
-        f"{spec.display_name} ({spec.category}:{spec.provider}) has no TTS adapter; "
-        "the registry should have hidden it",
+    # Every spec in the catalog has a branch above or an `unavailable_reason`, which the
+    # `require_provider_configured` call already refused. Reaching this line means the catalog and
+    # this builder disagree, so fail rather than return a stand-in.
+    raise ProviderNotConfigured(
+        f"no TTS builder for provider {spec.provider!r}",
         provider=spec.provider,
+        category=spec.category,
     )
+
 
 # ---------------------------------------------------------------------------
 # PART 12 (P12-09) — MiniMax, Fish Audio, ElevenLabs v3, Cartesia Sonic-3
@@ -444,7 +398,7 @@ def build_tts_request(
         )
 
     if key == "cartesia":
-        resolved_model = model or "sonic-3"
+        resolved_model = model or "sonic-3.6-2026-08-27"
         payload = {
             "model_id": resolved_model,
             "transcript": spoken,

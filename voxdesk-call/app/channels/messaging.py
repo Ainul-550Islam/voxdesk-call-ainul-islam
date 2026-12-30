@@ -11,7 +11,6 @@ differ only in the `whatsapp:` address prefix and the reply length budget.
 """
 from __future__ import annotations
 
-import re
 from datetime import datetime, timedelta, timezone
 
 import structlog
@@ -30,11 +29,6 @@ from app.agent.provider_observability import record_provider_error
 from app.agent.text_agent import TextAgent
 from app.core.correlation import correlation_scope
 from app.core.metrics import record_side_effect
-from app.core.safety_phrases import (
-    keyword_action as safety_keyword_action,
-    localized_reply,
-    normalize_keyword as normalize_safety_keyword,
-)
 from app.db.models import (
     Call, CallDirection, CallStatus, Lead, LeadStatus, MessageWebhookReceipt,
     Speaker, Tenant, Turn,
@@ -51,9 +45,15 @@ MAX_HISTORY_TURNS = 20
 
 # Carrier-level keywords. These are legally significant: STOP must always work,
 # and must work before the LLM ever sees the message.
-STOP_WORDS = {"stop", "stopall", "unsubscribe", "cancel", "end", "quit", "revoke", "optout"}
-START_WORDS = {"start", "unstop", "yes", "subscribe", "optin"}
-HELP_WORDS = {"help", "info"}
+# P32: STOP words cover every language in app/core/safety_phrases/phrases.yaml, not English only.
+from app.core.safety_phrases import (  # noqa: E402
+    HELP_WORDS,
+    START_WORDS,
+    STOP_WORDS,
+    keyword_language,
+    normalize_keyword,
+    reply_for,
+)
 
 
 # ---------------------------------------------------------------- helpers ---
@@ -67,24 +67,6 @@ def detect_channel(address: str) -> str:
     return "whatsapp" if address.startswith(WHATSAPP_PREFIX) else "sms"
 
 
-def normalize_keyword(body: str) -> str:
-    return normalize_safety_keyword(body)
-
-
-def stop_words_for(language: str | None = None) -> frozenset[str]:
-    """English carrier commands plus the selected language's opt-out words."""
-    from app.core.safety_phrases import opt_out_words
-
-    words = set(STOP_WORDS)
-    try:
-        words.update(normalize_safety_keyword(word) for word in opt_out_words(language or "en-US"))
-    except ValueError:
-        # An old tenant with an unready language still gets the carrier's
-        # English STOP commands; new enablement is blocked separately.
-        pass
-    return frozenset(words)
-
-
 def twiml_reply(message: str | None) -> str:
     """Empty <Response/> means 'received, say nothing' -- valid and silent."""
     from twilio.twiml.messaging_response import MessagingResponse
@@ -95,15 +77,17 @@ def twiml_reply(message: str | None) -> str:
 
 
 def opt_out_confirmation(business: str, language: str | None = None) -> str:
-    return localized_reply(language or "en-US", "opt_out", business, fallback=True)
-
-
-def opt_in_confirmation(business: str, language: str | None = None) -> str:
-    return localized_reply(language or "en-US", "opt_in", business, fallback=True)
+    """The STOP reply, in ``language`` when the phrases file has it, otherwise English."""
+    localized = reply_for("opt_out", business, language) if language else None
+    return localized or f"You've been unsubscribed from {business}. Reply START to opt back in."
 
 
 def help_text(business: str, language: str | None = None) -> str:
-    return localized_reply(language or "en-US", "help", business, fallback=True)
+    localized = reply_for("help", business, language) if language else None
+    return localized or (
+        f"{business}: reply with your question and our assistant will help. "
+        f"Reply STOP to unsubscribe."
+    )
 
 
 # ------------------------------------------------------------- thread state ---
@@ -356,28 +340,22 @@ async def inbound_message(
 
     keyword = normalize_keyword(Body)
 
-    # 1) Compliance keywords are handled before the LLM, always.  Match the
-    # tenant language's complete phrases first, then normalized carrier words.
-    # This check remains before lead lookup, history, and FunctionHandlers.
-    language = getattr(tenant, "language", "en-US") or "en-US"
-    action = safety_keyword_action(Body, language)
-    if action is None and keyword in stop_words_for(language):
-        action = "opt_out"
-    if action == "opt_out":
+    # 1) Compliance keywords are handled before the LLM, always.
+    if keyword in STOP_WORDS:
         await set_opt_out(session, tenant, customer, True)
         return PlainTextResponse(
-            twiml_reply(opt_out_confirmation(tenant.name, language)),
+            twiml_reply(opt_out_confirmation(tenant.name, keyword_language(keyword))),
             media_type="application/xml",
         )
-    if action == "opt_in":
+    if keyword in START_WORDS and len(keyword) > 2:
         await set_opt_out(session, tenant, customer, False)
         return PlainTextResponse(
-            twiml_reply(opt_in_confirmation(tenant.name, language)),
+            twiml_reply(f"You're subscribed to {tenant.name} again."),
             media_type="application/xml",
         )
-    if action == "help":
+    if keyword in HELP_WORDS:
         return PlainTextResponse(
-            twiml_reply(help_text(tenant.name, language)), media_type="application/xml"
+            twiml_reply(help_text(tenant.name)), media_type="application/xml"
         )
 
     # 2) Respect an existing opt-out even if they text something else.

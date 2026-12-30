@@ -67,8 +67,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
+import structlog
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agent.functions import TOOL_CONTRACTS, TOOL_SCHEMAS
@@ -76,27 +76,35 @@ from app.agent.llm_factory import PRESETS
 from app.auth.dependencies import TenantContext, require_permission
 from app.auth.permissions import Permission
 from app.core.config import settings
-from app.db.session import get_session
 from app.domain.agent_models import (
     ALLOWED_LLM_PROVIDERS,
     ALLOWED_TOOLS,
     ALLOWED_VOICE_PROVIDERS,
 )
 from app.providers.compatibility import distribution_state
+from app.agent.providers.registry import list_provider_catalog
+from app.services.language_catalog_service import (
+    NoSelectableProviderError,
+    UnsupportedLanguageError,
+    language_entries,
+    supported_base_languages,
+)
+from app.core.safety_phrases import (
+    LanguageNotReadyError,
+    disable_language,
+    enable_language,
+    enabled_languages,
+    missing_fields,
+)
+from app.services.language_roundtrip_service import run_language_check
 from app.providers.contracts import CAPABILITIES
 
 router = APIRouter(prefix="/api/agents", tags=["agent-catalog"])
+log = structlog.get_logger()
 
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", protected_namespaces=())
-
-
-class LanguageRoundtripIn(_Strict):
-    sentence: str | None = Field(default=None, max_length=1000)
-    tts_provider: str | None = None
-    stt_provider: str | None = None
-    voice_id: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -321,105 +329,6 @@ def _configured_voices() -> tuple[list[VoiceOut], str, str]:
 # ---------------------------------------------------------------------------
 
 
-def _language_error(exc: ValueError) -> HTTPException:
-    from app.services.language_catalog_service import LanguageRoutingError
-
-    if isinstance(exc, LanguageRoutingError):
-        return HTTPException(
-            status_code=409,
-            detail={
-                "code": "language_route_unavailable",
-                "message": str(exc),
-                "language": exc.code,
-            },
-        )
-    return HTTPException(
-        status_code=422,
-        detail={"code": "language_not_ready", "message": str(exc)},
-    )
-
-
-@router.get("/languages")
-async def list_languages(
-    refresh: bool = False,
-    ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
-) -> dict[str, Any]:
-    """Provider-backed language catalog; no network probe is performed."""
-    from app.services.language_catalog_service import language_catalog
-
-    return language_catalog(refresh=refresh)
-
-
-@router.get("/languages/{code}")
-async def language_status(
-    code: str,
-    ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
-) -> dict[str, Any]:
-    from app.services.language_catalog_service import get_language_status
-
-    try:
-        return get_language_status(code)
-    except ValueError as exc:
-        raise _language_error(exc) from exc
-
-
-@router.post("/languages/{code}/roundtrip")
-async def language_roundtrip(
-    code: str,
-    payload: LanguageRoundtripIn,
-    ctx: TenantContext = Depends(require_permission(Permission.TENANT_UPDATE)),
-) -> dict[str, Any]:
-    """Run TTS -> STT and return a tested/failed result, never a fake pass."""
-    from app.services.language_roundtrip_service import run_language_roundtrip
-
-    try:
-        return await run_language_roundtrip(
-            code,
-            payload.sentence,
-            tts_provider=payload.tts_provider,
-            stt_provider=payload.stt_provider,
-            voice_id=payload.voice_id,
-        )
-    except ValueError as exc:
-        raise _language_error(exc) from exc
-
-
-@router.post("/languages/{code}/enable")
-async def enable_language(
-    code: str,
-    ctx: TenantContext = Depends(require_permission(Permission.TENANT_UPDATE)),
-    session: AsyncSession = Depends(get_session),
-) -> dict[str, Any]:
-    """Validate and persist the tenant language only when P31 and P32 pass."""
-    from app.agent.language import resolve_language_config
-    from app.services.language_catalog_service import require_language_enableable
-
-    try:
-        decision = require_language_enableable(code)
-        profile = resolve_language_config(code)
-    except ValueError as exc:
-        raise _language_error(exc) from exc
-    # The authenticated tenant is authoritative; no client-supplied tenant ID
-    # is needed or trusted.  The selected route is returned for the runtime
-    # configuration audit, while the tenant row stores the canonical locale.
-    ctx.tenant.language = profile.code
-    await session.commit()
-    return {
-        "ok": True,
-        "enabled": True,
-        "language": profile.code,
-        "stt_provider": profile.stt_provider,
-        "stt_model": profile.stt_model,
-        "stt_language": profile.stt_language,
-        "tts_provider": profile.tts_provider,
-        "tts_model": profile.tts_model,
-        "tts_language": profile.tts_language,
-        "safety_ready": True,
-        "live_provider_call": False,
-        "note": "Enablement validates configuration; it is not a live provider test.",
-    }
-
-
 @router.get("/voices", response_model=VoicesCatalogOut)
 async def list_voice_providers(
     ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
@@ -593,3 +502,171 @@ async def list_tool_contracts(
             "These tools require an LLM provider that supports tool calling; see tool_calling_providers for the configured ones.",
         ],
     )
+
+
+# ---------------------------------------------------------------------------
+# P31: language catalog with tested | untested, and the round-trip check
+# ---------------------------------------------------------------------------
+
+
+class LanguageOut(_Strict):
+    code: str
+    name: str
+    rtl: bool
+    phrases_ready: bool = Field(description="True when the language has every safety phrase it needs to be enabled (P32).")
+    missing_phrases: list[str] = Field(default_factory=list)
+    enabled: bool = Field(description="True once an owner has enabled the language. Enabling needs phrases_ready.")
+    status: str = Field(description="'tested' only after a passing round-trip; otherwise 'untested'.")
+    stt_providers: list[str]
+    tts_providers: list[str]
+    selected_stt: str | None = None
+    selected_tts: str | None = None
+    routable: bool = Field(description="True when a configured STT and TTS provider both list this language.")
+    reason: str = ""
+
+
+class ProviderStatusOut(_Strict):
+    category: str
+    provider: str
+    configured: bool = Field(description="Credentials are present in deployment settings.")
+    selectable: bool = Field(description="Configured and not unavailable here. Only selectable providers take calls.")
+    reason: str = ""
+
+
+class LanguagesCatalogOut(_Strict):
+    languages: list[LanguageOut]
+    providers: list[ProviderStatusOut]
+    distinct_languages: int = Field(description="Distinct base languages across all provider lists (regional variants folded).")
+    tested_count: int
+    untested_count: int
+    routable_count: int
+    generated_at: str
+    notes: list[str]
+
+
+class LanguageEnablementOut(_Strict):
+    code: str
+    enabled: bool
+    phrases_ready: bool
+    missing_phrases: list[str]
+
+
+class RoundtripOut(_Strict):
+    code: str
+    stt_provider: str
+    tts_provider: str
+    expected: str
+    heard: str
+    score: float
+    passed: bool
+    status: str
+    checked_at: str
+    threshold_note: str
+
+
+@router.get("/languages", response_model=LanguagesCatalogOut)
+def languages_catalog(
+    q: str = Query(default="", max_length=64),
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_READ)),
+) -> LanguagesCatalogOut:
+    rows = language_entries(query=q)
+    enabled = enabled_languages()
+    for row in rows:
+        missing = missing_fields(row["code"])
+        row["phrases_ready"] = not missing
+        row["missing_phrases"] = missing
+        row["enabled"] = row["code"] in enabled
+    tested = sum(1 for r in rows if r["status"] == "tested")
+    routable = sum(1 for r in rows if r["routable"])
+    provider_rows = [
+        ProviderStatusOut(
+            category=item["category"],
+            provider=item["provider"],
+            configured=bool(item["configured"]),
+            selectable=bool(item["configured"]),
+            reason=str(item["unavailable_reason"] or ""),
+        )
+        for item in list_provider_catalog(None)
+        if item["category"] in {"stt", "tts"}
+    ]
+    return LanguagesCatalogOut(
+        languages=[LanguageOut(**r) for r in rows],
+        providers=provider_rows,
+        distinct_languages=len(supported_base_languages()),
+        tested_count=tested,
+        untested_count=len(rows) - tested,
+        routable_count=routable,
+        generated_at=_now_iso(),
+        notes=[
+            "Languages come from each provider's published list; see app/services/data/provider_languages.json.",
+            "'routable' means a configured STT and TTS provider both list the language. An unroutable language is never sent to a provider.",
+            "'tested' means a round-trip check passed (TTS a sentence, STT it back). It is not a measure of real-world accuracy.",
+        ],
+    )
+
+
+@router.post("/languages/{code}/roundtrip", response_model=RoundtripOut)
+async def languages_roundtrip(
+    code: str,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_UPDATE)),
+) -> RoundtripOut:
+    try:
+        result = await run_language_check(code)
+    except UnsupportedLanguageError as exc:
+        status = 409 if isinstance(exc, NoSelectableProviderError) else 422
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+    except Exception as exc:  # a provider failure is reported, never reported as a pass
+        log.exception("language_roundtrip_failed", code=code, error=type(exc).__name__)
+        # Structured on purpose: the app passes a 502 with a dict detail through unchanged.
+        # The raw provider message is not returned; it can echo request data.
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "code": "round_trip_provider_error",
+                "error": type(exc).__name__,
+                "message": "A speech provider failed during the check. The language stays untested.",
+            },
+        ) from exc
+    return RoundtripOut(
+        code=result.code,
+        stt_provider=result.stt_provider,
+        tts_provider=result.tts_provider,
+        expected=result.expected,
+        heard=result.heard,
+        score=result.score,
+        passed=result.passed,
+        status="tested" if result.passed else "untested",
+        checked_at=result.checked_at,
+        threshold_note="Pass threshold is a character similarity of 0.75 after removing punctuation and case.",
+    )
+
+
+@router.post("/languages/{code}/enable", response_model=LanguageEnablementOut)
+def languages_enable(
+    code: str,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_UPDATE)),
+) -> LanguageEnablementOut:
+    try:
+        base = enable_language(code)
+    except LanguageNotReadyError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "language_not_ready", "language": exc.code, "missing": exc.missing,
+                    "message": str(exc)},
+        ) from exc
+    except UnsupportedLanguageError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return LanguageEnablementOut(code=base, enabled=True, phrases_ready=True, missing_phrases=[])
+
+
+@router.delete("/languages/{code}/enable", response_model=LanguageEnablementOut)
+def languages_disable(
+    code: str,
+    ctx: TenantContext = Depends(require_permission(Permission.TENANT_UPDATE)),
+) -> LanguageEnablementOut:
+    try:
+        base = disable_language(code)
+    except UnsupportedLanguageError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    missing = missing_fields(base)
+    return LanguageEnablementOut(code=base, enabled=False, phrases_ready=not missing, missing_phrases=missing)

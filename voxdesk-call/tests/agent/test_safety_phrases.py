@@ -1,256 +1,268 @@
-"""Offline P32 safety-catalog and pre-LLM opt-out tests."""
+"""P32: a language cannot be enabled without its safety phrases, and STOP works per language.
+
+Covers the phrases file (validated at load), the keyword path that STOP and HELP take in both
+inbound handlers, the AI disclosure and "I want a person" checks, the enable gate, and the agent
+gate. The keyword functions are the same ones the inbound SMS handlers call.
+"""
+
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
-from pipecat.frames.frames import TranscriptionFrame, TTSSpeakFrame
-from pipecat.processors.frame_processor import FrameDirection
 
-from app.agent.live_voice_controls import SafetyPhraseGate
-from app.core.data_policy import ai_disclosure_compliant, ai_disclosure_present
+from app.agent.language import build_language_policy, resolve_language_config
+from app.channels import messaging
+from app.core import data_policy, safety_phrases
 from app.core.safety_phrases import (
     LanguageNotReadyError,
     SafetyPhraseError,
-    contains_complaint,
-    contains_human_request,
-    get_safety_phrases,
+    classify_keyword,
+    disable_language,
+    enable_language,
+    enabled_languages,
     is_language_ready,
-    keyword_action,
-    load_safety_phrases,
-    localized_reply,
+    keyword_language,
+    load_phrases,
+    missing_fields,
     normalize_keyword,
+    wants_human,
 )
-from app.services import language_catalog_service as catalog
+from app.messaging import sms
+from app.services.language_roundtrip_service import SAMPLE_SENTENCES
+from tests.conftest import auth_headers
+
+pytestmark = pytest.mark.asyncio
 
 
-def test_default_catalog_contains_complete_required_fields() -> None:
-    phrases = load_safety_phrases()
-    assert phrases
-    for code, record in phrases.items():
-        assert record.ai_disclosure.strip(), code
-        assert record.opt_out_words, code
-        assert record.human_request, code
-        assert record.complaint, code
-        assert record.opt_out_confirmation.strip(), code
-        assert record.opt_out_failed.strip(), code
-        assert record.opt_in_confirmation.strip(), code
-        assert record.help_reply.strip(), code
-        assert record.sample_sentence.strip(), code
+@pytest.fixture()
+def enablement_store(tmp_path, monkeypatch):
+    path = tmp_path / "language_enablement.json"
+    monkeypatch.setattr(safety_phrases, "ENABLEMENT_STORE_PATH", path)
+    return path
 
 
-def test_every_catalog_entry_supports_its_own_safety_contract() -> None:
-    """Exercise matching and replies for every localized record, not just YAML shape."""
-    for code, record in load_safety_phrases().items():
+# ------------------------------------------------------------- the phrases file
+
+
+def test_phrases_file_covers_exactly_the_languages_with_round_trip_sentences():
+    assert set(load_phrases()) == set(SAMPLE_SENTENCES)
+
+
+def test_every_shipped_language_has_all_required_fields():
+    for code in load_phrases():
+        assert missing_fields(code) == [], code
         assert is_language_ready(code), code
-        assert ai_disclosure_present(record.ai_disclosure, language=code), code
-        assert ai_disclosure_present(record.sample_sentence, language=code), code
-        assert contains_human_request(record.human_request[0], code), code
-        assert contains_complaint(record.complaint[0], code), code
-        for command in record.opt_out_words:
-            assert keyword_action(command, code) == "opt_out", (code, command)
-        for kind in ("opt_out", "opt_in", "help"):
-            assert "Acme" in localized_reply(code, kind, "Acme"), (code, kind)
-        assert localized_reply(code, "opt_out_failed", "Acme").strip(), code
 
 
-def test_phrase_codes_come_from_the_language_catalog() -> None:
-    known_codes = {row["code"] for row in catalog.language_catalog()["languages"]}
-    for code in load_safety_phrases():
-        assert code in known_codes or code.split("-", 1)[0] in known_codes, code
+def test_a_language_without_phrases_is_not_ready():
+    assert missing_fields("ta") == list(safety_phrases.ENABLE_REQUIRED)
+    assert is_language_ready("ta") is False
 
 
-def test_regional_and_unknown_language_readiness() -> None:
-    assert is_language_ready("en-US")
-    assert is_language_ready("es-MX")
-    assert is_language_ready("bn-BD")
-    assert not is_language_ready("xx-YY")
-    assert not is_language_ready("es-XX")
-    assert not is_language_ready("ast")
-    assert get_safety_phrases("es-MX").source_code == "es"
-    with pytest.raises(LanguageNotReadyError, match="cannot be enabled"):
-        get_safety_phrases("es-XX")
+def test_a_regional_tag_resolves_to_its_base_language():
+    assert is_language_ready("es-MX") is True
+    assert is_language_ready("pt-BR") is True
 
 
-def test_incomplete_yaml_is_rejected(tmp_path: Path) -> None:
+def _write(tmp_path, text: str):
     path = tmp_path / "phrases.yaml"
-    path.write_text(
-        "languages:\n  xx:\n    ai_disclosure: 'AI'\n",
-        encoding="utf-8",
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_loader_rejects_a_missing_field(tmp_path):
+    path = _write(
+        tmp_path,
+        'es:\n  ai_disclosure: "Soy IA."\n  ai_terms: ["ia"]\n  opt_out_words: ["parar"]\n',
     )
-    with pytest.raises(SafetyPhraseError, match="missing safety fields"):
-        load_safety_phrases(path)
+    with pytest.raises(SafetyPhraseError, match="missing fields"):
+        load_phrases(path)
+
+
+def test_loader_rejects_a_reply_without_the_business_placeholder(tmp_path):
+    fields = (
+        'ai_disclosure: "Soy IA."\n  ai_terms: ["ia"]\n  opt_out_words: ["parar"]\n'
+        '  human_request: ["persona"]\n  complaint: []\n'
+        '  opt_out_reply: "Adios"\n  help_reply: "Ayuda {business}"\n'
+    )
+    path = _write(tmp_path, "es:\n  " + fields)
+    with pytest.raises(SafetyPhraseError, match="business"):
+        load_phrases(path)
+
+
+def test_loader_rejects_an_opt_out_word_shared_by_two_languages(tmp_path):
+    body = (
+        'ai_disclosure: "x"\n  ai_terms: ["ia"]\n  opt_out_words: ["parar"]\n'
+        '  human_request: ["persona"]\n  complaint: []\n'
+        '  opt_out_reply: "{business}"\n  help_reply: "{business}"\n'
+    )
+    path = _write(tmp_path, "es:\n  " + body + "pt:\n  " + body.replace("parar", "PARAR"))
+    with pytest.raises(SafetyPhraseError, match="both"):
+        load_phrases(path)
+
+
+def test_loader_rejects_a_code_that_is_not_in_the_provider_catalog(tmp_path):
+    body = (
+        'ai_disclosure: "x"\n  ai_terms: ["ia"]\n  opt_out_words: ["zzz"]\n'
+        '  human_request: ["persona"]\n  complaint: []\n'
+        '  opt_out_reply: "{business}"\n  help_reply: "{business}"\n'
+    )
+    path = _write(tmp_path, "tlh:\n  " + body)
+    with pytest.raises(SafetyPhraseError, match="catalog"):
+        load_phrases(path)
+
+
+# ------------------------------------------------------------- STOP per language
 
 
 @pytest.mark.parametrize(
-    ("language", "command"),
+    "text, language",
     [
-        ("en-US", "STOP"),
-        ("es-MX", "PARAR"),
-        ("fr-FR", "ARRÊTER"),
-        ("de-DE", "abbestellen"),
-        ("pt-BR", "parar"),
-        ("it-IT", "fermati"),
-        ("nl-NL", "stoppen"),
-        ("hi-IN", "रुकें"),
-        ("ar-AE", "توقف"),
-        ("bn-BD", "স্টপ"),
+        ("PARAR", "es"),
+        ("ARRÊT", "fr"),
+        ("ÇIKIŞ", "tr"),
+        ("İPTAL", "tr"),
+        ("退订", "zh"),
+        ("配信停止", "ja"),
+        ("बंद करो", "hi"),
+        ("dừng", "vi"),
+        ("BERHENTI", "id"),
+        ("ОТПИСАТЬСЯ", "ru"),
+        ("수신거부", "ko"),
+        ("Stop!", "en"),
     ],
 )
-def test_localized_complete_opt_out_commands(language: str, command: str) -> None:
-    assert keyword_action(command, language) == "opt_out"
+def test_stop_word_is_recognised_in_its_language(text, language):
+    assert classify_keyword(text) == "stop"
+    assert keyword_language(normalize_keyword(text)) == language
 
 
-def test_opt_out_requires_a_complete_command_not_a_sentence() -> None:
-    assert keyword_action("please stop by at 3", "en-US") is None
-    assert keyword_action("I want to stop by the shop", "en-US") is None
-    assert keyword_action("", "en-US") is None
+def test_ordinary_sentences_are_not_stop_words():
+    for text in ("Quiero cancelar mi cita", "please stop by at 3", "Can I book for tomorrow?"):
+        assert classify_keyword(text) is None, text
 
 
-def test_multiword_opt_out_commands_require_the_complete_command() -> None:
-    """Behavioral contract only; this is not linguistic approval of the copy."""
-    checked = 0
-    for code in ("kk", "ky", "tg"):
-        record = get_safety_phrases(code)
-        commands = [word for word in record.opt_out_words if len(word.split()) > 1]
-        assert commands, code
-        for command in commands:
-            assert keyword_action(command, code) == "opt_out", (code, command)
-            assert keyword_action(f"please {command} now", code) is None, (code, command)
-            checked += 1
-    assert checked > 0
+def test_english_start_and_help_keep_working():
+    assert classify_keyword("START") == "start"
+    assert classify_keyword("Help") == "help"
 
 
-def test_localized_command_groups_do_not_overlap() -> None:
-    """An ambiguous command must never silently select a different action."""
-    for code, record in load_safety_phrases().items():
-        groups = {
-            action: {normalize_keyword(word) for word in words}
-            for action, words in (
-                ("opt_out", record.opt_out_words),
-                ("opt_in", record.opt_in_words),
-                ("help", record.help_words),
-            )
-        }
-        for left, right in (("opt_out", "opt_in"), ("opt_out", "help"), ("opt_in", "help")):
-            overlap = groups[left] & groups[right]
-            assert not overlap, (code, left, right, sorted(overlap))
+def test_normaliser_keeps_non_latin_letters_and_drops_punctuation():
+    assert normalize_keyword("¡ARRÊT!") == "arrêt"
+    assert normalize_keyword("退订。") == "退订"
 
 
-def test_localized_replies_and_disclosure_checks() -> None:
-    spanish = localized_reply("es-MX", "opt_out", "Acme")
-    assert "Acme" in spanish
-    assert "baja" in spanish
-    bengali = localized_reply("bn-BD", "opt_out", "Acme")
-    assert "Acme" in bengali
-    assert "আনসাবস্ক্রাইব" in bengali
-    bengali_failure = localized_reply("bn-BD", "opt_out_failed", "Acme")
-    assert "পারিনি" in bengali_failure
-
-    assert ai_disclosure_present("Hello, this is our virtual assistant.", language="en-US")
-    assert ai_disclosure_present("Estás hablando con un asistente de IA.", language="es-MX")
-    assert ai_disclosure_present("আপনি একটি এআই সহায়কের সঙ্গে কথা বলছেন।", language="bn-BD")
-    assert not ai_disclosure_present("Hello, this is Alex.", language="en-US")
-    assert ai_disclosure_compliant("Hello, this is Alex.", required=False, language="en-US")
-    assert not ai_disclosure_compliant("Hello, this is Alex.", required=True, language="en-US")
+def test_stop_confirmation_is_in_the_callers_language():
+    assert "dado de baja" in messaging.opt_out_confirmation("Acme", "es")
+    assert "désabonné" in messaging.opt_out_confirmation("Acme", "fr")
+    assert "配信を停止しました" in sms.opt_out_confirmation("Acme", "ja")
 
 
-def test_human_request_and_complaint_phrases_are_searchable() -> None:
-    assert contains_human_request("Quiero hablar con una persona", "es-MX")
-    assert contains_complaint("Quiero presentar una queja", "es-MX")
-    assert contains_human_request("আমি একজন ব্যক্তির সঙ্গে কথা বলতে চাই", "bn-BD")
-    assert not contains_human_request("Hello, how are you?", "en-US")
+def test_help_reply_is_in_the_callers_language():
+    assert "ARRÊT" in sms.help_text("Acme", "fr")
 
 
-def test_language_without_safety_phrases_cannot_be_enabled(monkeypatch) -> None:
-    def provider_route_must_not_run(*args, **kwargs):
-        raise AssertionError("safety refusal must happen before provider routing")
-
-    monkeypatch.setattr(catalog, "route_for_language", provider_route_must_not_run)
-    with pytest.raises(catalog.LanguageRoutingError, match="safety phrases"):
-        catalog.require_language_enableable("ast")
+def test_english_confirmations_are_unchanged_without_a_language():
+    assert "START" in messaging.opt_out_confirmation("Bright Smile Dental")
+    assert "Do-Not-Call" in sms.opt_out_confirmation("Acme")
 
 
-def test_ready_language_can_pass_the_safety_gate_with_a_valid_route(monkeypatch) -> None:
-    monkeypatch.setattr(
-        catalog,
-        "route_for_language",
-        lambda code, require_configured=False: {
-            "language": "en",
-            "requested_code": "en-US",
-            "stt": [],
-            "tts": [],
-            "available_stt": [],
-            "available_tts": [],
-            "routeable": True,
-        },
-    )
-    decision = catalog.require_language_enableable("en-US")
-    assert decision["enableable"] is True
-    assert decision["safety"]["ai_disclosure"]
+# ------------------------------------------------------------- disclosure and human request
 
 
-@pytest.mark.asyncio
-async def test_voice_opt_out_is_consumed_before_llm_and_replied_locally(monkeypatch) -> None:
-    calls: list[str] = []
-
-    async def opt_out(reason: str = "") -> dict:
-        calls.append(reason)
-        return {"ok": True}
-
-    gate = SafetyPhraseGate("es-MX", on_opt_out=opt_out, business="Acme")
-    emitted = []
-
-    async def capture(frame, direction):
-        emitted.append(frame)
-
-    monkeypatch.setattr(gate, "push_frame", capture)
-    frame = TranscriptionFrame(text="PARAR", user_id="caller", timestamp="now")
-    await gate.process_frame(frame, FrameDirection.DOWNSTREAM)
-
-    assert calls == ["localized_safety_phrase"]
-    assert len(emitted) == 1
-    assert isinstance(emitted[0], TTSSpeakFrame)
-    assert "Acme" in emitted[0].text
-    assert frame not in emitted
+def test_disclosure_is_checked_in_the_call_language():
+    assert data_policy.ai_disclosure_compliant("Hola, soy tu asistente virtual", required=True, language="es")
+    assert not data_policy.ai_disclosure_compliant("Hola, soy Ana", required=True, language="es")
 
 
-@pytest.mark.asyncio
-async def test_voice_opt_out_without_dnc_callback_fails_closed(monkeypatch) -> None:
-    gate = SafetyPhraseGate("en-US")
-    emitted = []
-
-    async def capture(frame, direction):
-        emitted.append(frame)
-
-    monkeypatch.setattr(gate, "push_frame", capture)
-    frame = TranscriptionFrame(text="STOP", user_id="caller", timestamp="now")
-    await gate.process_frame(frame, FrameDirection.DOWNSTREAM)
-    assert emitted == []
-    assert gate.last_action["persisted"] is False
+def test_an_english_greeting_does_not_disclose_for_a_spanish_call():
+    assert not data_policy.ai_disclosure_compliant("Hello, this is Ana", required=True, language="es")
 
 
-@pytest.mark.asyncio
-async def test_voice_opt_out_failure_uses_localized_failure_reply(monkeypatch) -> None:
-    async def fail_opt_out(reason: str = "") -> dict:
-        raise RuntimeError("DNC unavailable")
+def test_a_term_inside_another_word_does_not_count():
+    # "ia" is a Spanish AI term, but it must not match inside "familia".
+    assert not data_policy.ai_disclosure_compliant("Hola, mi familia", required=True, language="es")
 
-    gate = SafetyPhraseGate("bn-BD", on_opt_out=fail_opt_out, business="Acme")
-    emitted = []
 
-    async def capture(frame, direction):
-        emitted.append(frame)
+def test_disclosure_for_a_language_without_phrases_cannot_be_proven():
+    assert data_policy.ai_disclosure_compliant("Namaste, main assistant hoon", required=True, language="ta") is False
 
-    monkeypatch.setattr(gate, "push_frame", capture)
-    frame = TranscriptionFrame(text="স্টপ", user_id="caller", timestamp="now")
-    await gate.process_frame(frame, FrameDirection.DOWNSTREAM)
 
-    assert gate.last_action == {
-        "action": "opt_out",
-        "persisted": False,
-        "error": "RuntimeError",
-    }
-    assert len(emitted) == 1
-    assert isinstance(emitted[0], TTSSpeakFrame)
-    assert "পারিনি" in emitted[0].text
-    assert frame not in emitted
+def test_english_disclosure_is_unchanged_without_a_language():
+    assert data_policy.ai_disclosure_compliant("Hello, this is Alex.", required=True) is False
+    assert data_policy.ai_disclosure_compliant("Hello, our AI assistant.", required=True) is True
+
+
+def test_want_a_person_phrases_per_language():
+    assert wants_human("Quiero hablar con una persona, por favor", "es")
+    assert wants_human("我要找人工", "zh")
+    assert not wants_human("Quiero hablar con una persona", "fr")
+
+
+# ------------------------------------------------------------- the enable gate
+
+
+def test_enabling_a_language_without_phrases_is_refused(enablement_store):
+    with pytest.raises(LanguageNotReadyError) as exc:
+        enable_language("ta", path=enablement_store)
+    assert exc.value.code == "ta"
+    assert "opt_out_words" in exc.value.missing
+    assert enabled_languages(enablement_store) == frozenset()
+
+
+def test_enabling_a_ready_language_is_recorded_and_can_be_disabled(enablement_store):
+    assert enable_language("es-MX", path=enablement_store) == "es"
+    assert "es" in enabled_languages(enablement_store)
+    disable_language("es", path=enablement_store)
+    assert "es" not in enabled_languages(enablement_store)
+
+
+def test_an_agent_cannot_be_configured_in_a_language_without_phrases():
+    with pytest.raises(LanguageNotReadyError):
+        resolve_language_config("ta")
+    with pytest.raises(ValueError, match="not ready"):
+        build_language_policy(languages=["en-US", "ta"])
+
+
+def test_an_agent_can_be_configured_in_a_ready_language():
+    assert resolve_language_config("ko").code == "ko"
+    policy = build_language_policy(languages=["en-US", "ko"])
+    assert policy.allows("ko")
+
+
+# ------------------------------------------------------------- HTTP routes
+
+
+async def test_catalog_route_shows_readiness_and_enabled_state(client, viewer_a, enablement_store):
+    headers = await auth_headers(client, viewer_a)
+    rows = (await client.get("/api/agents/languages?q=tamil", headers=headers)).json()["languages"]
+    assert rows[0]["code"] == "ta"
+    assert rows[0]["phrases_ready"] is False
+    assert "human_request" in rows[0]["missing_phrases"]
+    assert rows[0]["enabled"] is False
+
+
+async def test_enable_route_refuses_a_language_without_phrases(client, owner_a, enablement_store):
+    headers = await auth_headers(client, owner_a)
+    resp = await client.post("/api/agents/languages/ta/enable", headers=headers)
+    assert resp.status_code == 409
+    detail = resp.json()["detail"]
+    assert detail["code"] == "language_not_ready"
+    assert "human_request" in detail["missing"]
+    assert enabled_languages(enablement_store) == frozenset()
+
+
+async def test_enable_and_disable_routes_for_a_ready_language(client, owner_a, enablement_store):
+    headers = await auth_headers(client, owner_a)
+    resp = await client.post("/api/agents/languages/es/enable", headers=headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"code": "es", "enabled": True, "phrases_ready": True, "missing_phrases": []}
+    listing = (await client.get("/api/agents/languages?q=spanish", headers=headers)).json()["languages"]
+    assert listing[0]["enabled"] is True
+    resp = await client.delete("/api/agents/languages/es/enable", headers=headers)
+    assert resp.status_code == 200 and resp.json()["enabled"] is False
+
+
+async def test_enable_route_requires_update_permission(client, viewer_a, enablement_store):
+    headers = await auth_headers(client, viewer_a)
+    resp = await client.post("/api/agents/languages/es/enable", headers=headers)
+    assert resp.status_code == 403

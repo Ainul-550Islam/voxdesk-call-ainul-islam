@@ -1,108 +1,120 @@
-"""PART 12 / P12-08 — Soniox request shape, endpoint tokens, medical vocabulary, presets."""
+"""PART 12 / P12-08 and P30 — Soniox configuration, auth, endpointing presets, medical vocabulary.
+
+The builder returns `VoxSonioxSTTService`, a subclass of Pipecat's `SonioxSTTService` that sends the
+key as `Authorization: Bearer <key>` and leaves `api_key` out of the start message. The wire test at
+the bottom of this module runs that subclass against a real local WebSocket server and reads the
+handshake header and the first frame. Audio in gives a transcript out in `test_providers_are_real.py`.
+"""
 
 from __future__ import annotations
 
-import base64
+import asyncio
 import json
 
 import pytest
+from pipecat.frames.frames import EndFrame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.runner import PipelineRunner
+from pipecat.pipeline.task import PipelineTask
+from pipecat.services.soniox.stt import SonioxInputParams, SonioxSTTService
+from websockets.asyncio.server import serve
 
+from app.agent.providers import ProviderNotConfigured, build_stt_provider
+from app.agent.providers.soniox_stt import (
+    VoxSonioxSTTService,
+    soniox_auth_headers,
+    soniox_start_message,
+)
 from app.agent.providers.stt_providers import (
     ENDPOINTING_PRESETS,
     MEDICAL_VOCABULARY_EN,
-    SonioxSessionConfig,
-    SonioxSTTProvider,
     endpointing_ms,
     medical_vocabulary,
     soniox_endpointing_preset,
 )
 
 
-def test_soniox_open_message_carries_what_the_service_needs() -> None:
-    provider = SonioxSTTProvider(api_key="sx-key", config=SonioxSessionConfig(language_hints=("en",)))
-    payload = json.loads(provider.open_message())
-    assert payload["api_key"] == "sx-key"
-    assert payload["model"] == "stt-rt-v3"
-    assert payload["audio_format"] == "mulaw"
-    assert payload["sample_rate"] == 8000
-    assert payload["num_channels"] == 1
-    assert payload["language_hints"] == ["en"]
-    assert payload["enable_endpoint_detection"] is True
+class _Settings:
+    soniox_api_key = "sx-test-key"
 
 
-def test_a_missing_key_fails_before_the_socket_opens() -> None:
-    provider = SonioxSTTProvider(api_key="")
-    with pytest.raises(ValueError, match="API key"):
-        provider.open_message()
+class _Cfg:
+    stt_provider = "soniox"
+    stt_model = None
+    stt_language = "en-US"
+    stt_endpointing_mode = None
+    stt_medical_vocabulary = False
+    stt_medical_terms = None
+    boosted_keywords = None
+    allowed_languages = ("en-US", "es-ES", "multi")
 
 
-def test_terms_are_sent_as_context_only_when_present() -> None:
-    bare = SonioxSessionConfig().to_wire(api_key="k")
-    assert "context" not in bare and "client_reference_id" not in bare
-
-    pinned = SonioxSessionConfig(terms=("metformin",), client_reference_id="call-1").to_wire(api_key="k")
-    assert pinned["context"] == {"terms": ["metformin"]}
-    assert pinned["client_reference_id"] == "call-1"
-
-
-@pytest.mark.parametrize("bad", [4000, 22050, 44100])
-def test_unsupported_sample_rates_are_refused(bad) -> None:
-    with pytest.raises(ValueError, match="8000 or 16000"):
-        SonioxSessionConfig(sample_rate=bad)
+def test_builder_configures_the_current_soniox_model_and_pcm_at_8khz() -> None:
+    svc = build_stt_provider("soniox", configured_settings=_Settings(), sample_rate=8000)
+    assert isinstance(svc, SonioxSTTService)
+    assert svc._params.model == "stt-rt-v6"
+    assert svc._params.audio_format == "pcm_s16le"
+    assert svc._params.num_channels == 1
+    # The 8 kHz rate is sent on the wire at start; test_providers_are_real.py checks it there.
 
 
-def test_endpoint_sensitivity_is_bounded() -> None:
-    with pytest.raises(ValueError, match="endpoint_sensitivity"):
-        SonioxSessionConfig(endpoint_sensitivity=1.5)
+def test_language_hints_come_from_allowed_languages_without_the_auto_marker() -> None:
+    svc = build_stt_provider("soniox", configured_settings=_Settings(), cfg=_Cfg())
+    hints = {str(h.value) for h in svc._params.language_hints}
+    assert hints == {"en-US", "es-ES"}
 
 
-async def test_audio_is_base64_encoded_and_the_session_opens_first() -> None:
-    sent: list[str] = []
-
-    async def send(message: str) -> None:
-        sent.append(message)
-
-    provider = SonioxSTTProvider(api_key="k", send=send)
-    await provider.push_audio(b"\x00\x01\x02")
-
-    assert provider.opened is True
-    assert json.loads(sent[0])["api_key"] == "k", "the session opens with a config message"
-    assert base64.b64decode(sent[1]) == b"\x00\x01\x02"
-
-
-async def test_audio_without_a_transport_is_an_error_not_a_silent_drop() -> None:
-    provider = SonioxSTTProvider(api_key="k")
-    with pytest.raises(RuntimeError, match="transport"):
-        await provider.push_audio(b"\x00")
-
-
-def test_final_tokens_accumulate_until_the_end_marker() -> None:
-    provider = SonioxSTTProvider(api_key="k")
-    first = provider.handle_message(
-        {"tokens": [{"text": "my ", "is_final": True}, {"text": "refill", "is_final": False}]}
+def test_medical_terms_go_to_context_terms_when_enabled() -> None:
+    svc = build_stt_provider(
+        "soniox",
+        configured_settings=_Settings(),
+        medical=True,
+        language="en-US",
     )
-    assert first == "my"
-    assert provider.utterances == 0
+    assert svc._params.context is not None
+    assert set(MEDICAL_VOCABULARY_EN) <= set(svc._params.context.terms)
 
-    second = provider.handle_message(
-        {"tokens": [{"text": "number ", "is_final": True}, {"text": "<end>", "is_final": True}]}
+
+def test_the_builder_returns_the_header_auth_subclass() -> None:
+    svc = build_stt_provider("soniox", configured_settings=_Settings(), sample_rate=8000)
+    assert isinstance(svc, VoxSonioxSTTService)
+    assert svc._api_key == "sx-test-key"
+
+
+def test_the_default_endpointing_preset_is_sent_to_the_service() -> None:
+    svc = build_stt_provider("soniox", configured_settings=_Settings(), sample_rate=8000)
+    msg = svc.start_message()
+    assert msg["endpoint_sensitivity"] == 0.7
+    assert msg["max_endpoint_delay_ms"] == 1000
+
+
+@pytest.mark.parametrize("mode", ["accuracy", "latency"])
+def test_a_non_default_endpointing_mode_reaches_the_start_message(mode) -> None:
+    svc = build_stt_provider(
+        "soniox", configured_settings=_Settings(), endpointing_mode=mode, sample_rate=8000
     )
-    assert second == "number"
-    assert provider.utterances == 1
-    assert provider.final_transcripts == ["my", "number"]
+    expected = soniox_endpointing_preset(mode)
+    msg = svc.start_message()
+    assert msg["endpoint_sensitivity"] == expected["endpoint_sensitivity"]
+    assert msg["max_endpoint_delay_ms"] == expected["max_endpoint_delay_ms"]
 
 
-def test_an_event_with_no_finals_produces_nothing() -> None:
-    provider = SonioxSTTProvider(api_key="k")
-    assert provider.handle_message({"tokens": [{"text": "he", "is_final": False}]}) == ""
-    assert provider.final_transcripts == []
+def test_an_unknown_endpointing_name_is_refused_for_soniox_too() -> None:
+    with pytest.raises(ValueError, match="unknown stt_endpointing_mode"):
+        build_stt_provider("soniox", configured_settings=_Settings(), endpointing_mode="turbo")
 
 
-def test_transcript_callback_sees_the_end_flag() -> None:
-    seen: list[tuple[str, bool]] = []
-    provider = SonioxSTTProvider(api_key="k", on_transcript=lambda text, ended: seen.append((text, ended)))
-    provider.handle_message({"tokens": [{"text": "hello", "is_final": True}, {"text": "<end>"}]})
-    assert seen == [("hello", True)]
+def test_the_retired_stt_rt_v3_model_is_not_accepted() -> None:
+    with pytest.raises(ProviderNotConfigured, match="does not offer model 'stt-rt-v3'"):
+        build_stt_provider("soniox", model="stt-rt-v3", configured_settings=_Settings())
+
+
+def test_a_missing_soniox_key_is_refused_before_construction() -> None:
+    class _Empty:
+        pass
+
+    with pytest.raises(ProviderNotConfigured):
+        build_stt_provider("soniox", configured_settings=_Empty())
 
 
 def test_medical_vocabulary_is_english_only_and_opt_in() -> None:
@@ -120,7 +132,11 @@ def test_medical_vocabulary_accepts_extra_terms_without_duplicates() -> None:
 
 
 def test_endpointing_presets_are_ordered_and_explicit() -> None:
-    assert ENDPOINTING_PRESETS["latency"] < ENDPOINTING_PRESETS["default"] < ENDPOINTING_PRESETS["accuracy"]
+    assert (
+        ENDPOINTING_PRESETS["latency"]
+        < ENDPOINTING_PRESETS["default"]
+        < ENDPOINTING_PRESETS["accuracy"]
+    )
     assert endpointing_ms(None) == ENDPOINTING_PRESETS["default"]
     assert endpointing_ms("ACCURACY") == ENDPOINTING_PRESETS["accuracy"]
 
@@ -139,3 +155,98 @@ def test_soniox_endpointing_preset_uses_the_shared_mode_names() -> None:
     assert latency["max_endpoint_delay_ms"] < default["max_endpoint_delay_ms"]
     with pytest.raises(ValueError, match="unknown stt_endpointing_mode"):
         soniox_endpointing_preset("turbo")
+
+
+# ---------------------------------------------------------------------------
+# Header auth: the key goes in the upgrade request, never in the start message.
+# ---------------------------------------------------------------------------
+
+
+def test_the_auth_header_is_a_bearer_token() -> None:
+    assert soniox_auth_headers("  sx-live-key ") == {"Authorization": "Bearer sx-live-key"}
+
+
+def test_an_empty_key_cannot_build_an_auth_header() -> None:
+    with pytest.raises(ValueError, match="empty"):
+        soniox_auth_headers("   ")
+
+
+def test_the_start_message_never_carries_the_key() -> None:
+    msg = soniox_start_message(
+        model="stt-rt-v6",
+        audio_format="pcm_s16le",
+        num_channels=1,
+        sample_rate=8000,
+        enable_endpoint_detection=True,
+        language_hints=None,
+        context=None,
+        enable_speaker_diarization=False,
+        enable_language_identification=False,
+        client_reference_id=None,
+        endpoint_sensitivity=0.7,
+        max_endpoint_delay_ms=1000,
+    )
+    assert "api_key" not in msg
+    assert msg["model"] == "stt-rt-v6"
+    assert msg["audio_format"] == "pcm_s16le"
+    assert msg["sample_rate"] == 8000
+    assert msg["num_channels"] == 1
+
+
+def test_endpoint_presets_are_left_out_when_endpoint_detection_is_off() -> None:
+    svc = VoxSonioxSTTService(
+        api_key="sx-test-key",
+        endpoint_sensitivity=0.7,
+        max_endpoint_delay_ms=1000,
+        sample_rate=8000,
+        params=SonioxInputParams(model="stt-rt-v6", audio_format="pcm_s16le", num_channels=1),
+        vad_force_turn_endpoint=True,
+    )
+    msg = svc.start_message()
+    assert msg["enable_endpoint_detection"] is False
+    assert "endpoint_sensitivity" not in msg
+    assert "max_endpoint_delay_ms" not in msg
+
+
+@pytest.mark.timeout(60)
+async def test_the_key_travels_in_the_upgrade_header_and_not_in_the_start_message() -> None:
+    """A real local WebSocket server reads what the service sends. Only the endpoint is local."""
+    seen: dict = {"messages": []}
+
+    async def handler(ws) -> None:
+        seen["auth"] = ws.request.headers.get("Authorization")
+        async for message in ws:
+            seen["messages"].append(message)
+            if message == "":  # the stop-recording message; closing here ends the session
+                break
+
+    async with serve(handler, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        svc = VoxSonioxSTTService(
+            api_key="sx-wire-key",
+            endpoint_sensitivity=0.7,
+            max_endpoint_delay_ms=1000,
+            url=f"ws://127.0.0.1:{port}/transcribe-websocket",
+            sample_rate=8000,
+            params=SonioxInputParams(model="stt-rt-v6", audio_format="pcm_s16le", num_channels=1),
+        )
+        sink_task = PipelineTask(Pipeline([svc]), cancel_on_idle_timeout=False)
+        feed = asyncio.create_task(_end_pipeline_after_start(sink_task))
+        await asyncio.wait_for(PipelineRunner().run(sink_task), timeout=20)
+        await feed
+
+    assert seen["auth"] == "Bearer sx-wire-key"
+    start = json.loads(seen["messages"][0])
+    assert "api_key" not in start
+    assert "sx-wire-key" not in seen["messages"][0]
+    assert start["model"] == "stt-rt-v6"
+    assert start["audio_format"] == "pcm_s16le"
+    assert start["sample_rate"] == 8000
+    assert start["num_channels"] == 1
+    assert start["endpoint_sensitivity"] == 0.7
+    assert start["max_endpoint_delay_ms"] == 1000
+
+
+async def _end_pipeline_after_start(task: PipelineTask) -> None:
+    await asyncio.sleep(0.5)
+    await task.queue_frame(EndFrame())

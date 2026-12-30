@@ -1,1216 +1,1020 @@
-"""P30: real Pipecat providers, fail-closed configuration, and audio codecs.
+"""P30 — every selectable speech provider is a real Pipecat service, and it round-trips.
 
-All provider traffic in this module is mocked.  These tests prove the service
-classes and wire/audio contracts without requiring credentials or network access.
+What is proven here:
+
+* Each selectable STT provider builds a Pipecat `STTService`, and each selectable TTS provider
+  builds a Pipecat `TTSService`. No stand-in class remains in the provider modules.
+* A provider that is discontinued, or whose package is missing, refuses to build and is not
+  reported as configured.
+* Audio in gives a transcript out (Soniox, AssemblyAI, OpenAI Whisper) and text in gives audio out
+  (Cartesia, OpenAI). The fakes replace only the network: a fake WebSocket or an `httpx` route. The
+  Pipecat service classes, their frame handling and their wire messages run for real.
+
+Azure and Google round trips replace the SDK client classes (`SpeechRecognizer`, `SpeechSynthesizer`,
+`SpeechAsyncClient`, `TextToSpeechAsyncClient`) and keep Pipecat's service classes.
+
+Deepgram STT and TTS and ElevenLabs TTS round trips replace only the SDK client, the httpx route, or
+the WebSocket, and keep Pipecat's service classes.
+
+Not covered here, and therefore not claimed: Local Whisper. It is unavailable in this environment
+(`faster_whisper` is not installed) and is proven only as refused. Real keys are needed for the rest.
 """
+
 from __future__ import annotations
 
 import asyncio
-import io
+import base64
+import importlib.util
 import json
-import struct
-import wave
 from types import SimpleNamespace
 
+import httpx
 import pytest
-from pipecat.frames.frames import StartFrame, TTSStoppedFrame, TTSAudioRawFrame
-from pipecat.processors.frame_processor import FrameProcessor
-from pipecat.services.openai.tts import OpenAITTSService
+import respx
+import websockets
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from pipecat.frames.frames import (
+    EndFrame,
+    InputAudioRawFrame,
+    InterimTranscriptionFrame,
+    TranscriptionFrame,
+    TTSAudioRawFrame,
+    TTSSpeakFrame,
+    TTSStoppedFrame,
+)
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.runner import PipelineRunner
+from pipecat.pipeline.task import PipelineTask
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.services.stt_service import STTService
+from pipecat.services.tts_service import TTSService
+from pipecat.tests.utils import SleepFrame
 from websockets.protocol import State
 
-from app.agent.errors import ProviderInvalidRequestError, UnsupportedProviderFeatureError
-from app.agent.providers import registry as registry_module
-from app.agent.providers.registry import (
+from app.agent.providers import (
     ProviderNotConfigured,
+    build_stt_provider,
+    build_tts_provider,
     list_provider_catalog,
-    require_provider_configured,
 )
-from app.agent.providers.stt_providers import build_stt_provider
-from app.agent.providers.tts_providers import build_tts_provider
-from app.core.config import settings
+from app.agent.providers import stt_providers, tts_providers
+
+STT_SELECTABLE = ("deepgram", "assemblyai", "openai_whisper", "azure", "google", "soniox")
+TTS_SELECTABLE = ("elevenlabs", "openai", "deepgram", "cartesia", "azure", "google")
 
 
-_PROVIDER_ENV = (
-    "DEEPGRAM_API_KEY",
-    "ASSEMBLYAI_API_KEY",
-    "OPENAI_API_KEY",
-    "AZURE_SPEECH_KEY",
-    "AZURE_SPEECH_REGION",
-    "SONIOX_API_KEY",
-    "ELEVENLABS_API_KEY",
-    "CARTESIA_API_KEY",
-    "MINIMAX_API_KEY",
-    "MINIMAX_GROUP_ID",
-    "FISH_AUDIO_API_KEY",
-    "FISH_AUDIO_REFERENCE_ID",
-    "GOOGLE_CREDENTIALS_JSON",
-    "GOOGLE_APPLICATION_CREDENTIALS",
-    "GOOGLE_API_KEY",
-    "PLAYHT_API_KEY",
-    "PLAYHT_USER_ID",
-    "WHISPER_LOCAL_ENABLED",
-)
-
-
-@pytest.fixture(autouse=True)
-def _clear_provider_environment(monkeypatch):
-    for name in _PROVIDER_ENV:
-        monkeypatch.delenv(name, raising=False)
-
-
-@pytest.fixture(scope="module")
-def google_credentials_json() -> str:
-    # Pipecat's Google clients require a service-account private key at
-    # construction time.  Generate a throwaway key; no token is requested.
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa
-
+@pytest.fixture
+def service_account_file(tmp_path) -> str:
+    """A real-format service-account file. Google parses it, so it must hold a real RSA key."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    private_key = key.private_bytes(
+    pem = key.private_bytes(
         serialization.Encoding.PEM,
         serialization.PrivateFormat.PKCS8,
         serialization.NoEncryption(),
     ).decode()
-    return json.dumps(
-        {
-            "type": "service_account",
-            "project_id": "voxdesk-test",
-            "private_key": private_key,
-            "client_email": "test@voxdesk-test.iam.gserviceaccount.com",
-            "client_id": "1",
-            "token_uri": "https://oauth2.googleapis.com/token",
-        }
-    )
+    info = {
+        "type": "service_account",
+        "project_id": "vd-test-project",
+        "private_key_id": "test-key-id",
+        "private_key": pem,
+        "client_email": "voxdesk-test@vd-test-project.iam.gserviceaccount.com",
+        "client_id": "100000000000000000000",
+        "token_uri": "https://oauth2.googleapis.com/token",
+    }
+    path = tmp_path / "service-account.json"
+    path.write_text(json.dumps(info))
+    return str(path)
 
 
-def _configured_settings(google_json: str) -> SimpleNamespace:
+@pytest.fixture
+def creds(service_account_file):
     return SimpleNamespace(
         deepgram_api_key="dg-test",
-        assemblyai_api_key="aa-test",
+        assemblyai_api_key="aai-test",
         openai_api_key="sk-test",
-        azure_speech_key="azure-test",
-        azure_speech_region="eastus",
+        google_application_credentials=service_account_file,
         soniox_api_key="sx-test",
+        azure_speech_key="az-test",
+        azure_speech_region="eastus",
+        cartesia_api_key="ca-test",
         elevenlabs_api_key="el-test",
-        elevenlabs_voice_id="el-voice",
-        cartesia_api_key="cartesia-test",
-        minimax_api_key="mm-test",
-        minimax_group_id="group-test",
-        fish_audio_api_key="fish-test",
-        fish_audio_reference_id="fish-reference",
-        google_credentials_json=google_json,
-        google_cloud_location="global",
+        elevenlabs_voice_id="21m00Tcm4TlvDq8ikWAM",
     )
 
 
-async def _start_service(service, *, sample_rate: int = 8000):
-    """Set up a real processor without replacing any provider method."""
-    from pipecat.clocks.system_clock import SystemClock
-    from pipecat.frames.frames import StartFrame
-    from pipecat.processors.frame_processor import FrameDirection, FrameProcessorSetup
-    from pipecat.utils.asyncio.task_manager import TaskManager, TaskManagerParams
-
-    manager = TaskManager()
-    manager.setup(TaskManagerParams(loop=asyncio.get_running_loop()))
-    service._enable_direct_mode = True
-    await service.setup(
-        FrameProcessorSetup(clock=SystemClock(), task_manager=manager)
-    )
-    await service.process_frame(
-        StartFrame(
-            audio_in_sample_rate=sample_rate,
-            audio_out_sample_rate=sample_rate,
-        ),
-        FrameDirection.DOWNSTREAM,
-    )
-    return manager
-
-
-async def _stop_service(service, manager) -> None:
-    from pipecat.frames.frames import EndFrame
-    from pipecat.processors.frame_processor import FrameDirection
-
-    try:
-        await service.process_frame(EndFrame(), FrameDirection.DOWNSTREAM)
-    finally:
-        await service.cleanup()
-        tasks = [task for task in manager.current_tasks() if not task.done()]
-        for task in tasks:
-            task.cancel()
-        if tasks:
-            await asyncio.gather(*tasks, return_exceptions=True)
-
-
-def _capture_frames(service) -> list:
-    """Observe real push-frame events; no provider method is replaced."""
-    frames = []
-
-    def capture(_service, frame):
-        frames.append(frame)
-    service.add_event_handler("on_after_push_frame", capture)
-    return frames
-
-
-async def _wait_for_frame(frames: list, frame_type, timeout: float = 2.0):
-    async def wait():
-        while True:
-            for frame in frames:
-                if isinstance(frame, frame_type):
-                    return frame
-            await asyncio.sleep(0.01)
-    return await asyncio.wait_for(wait(), timeout=timeout)
-
-
-def test_missing_credentials_and_disabled_providers_fail_closed(monkeypatch):
-    empty = SimpleNamespace()
-    for category, builder in (("stt", build_stt_provider), ("tts", build_tts_provider)):
-        for provider in (
-            "deepgram", "assemblyai", "openai_whisper", "azure", "google", "soniox"
-        ) if category == "stt" else (
-            "elevenlabs", "openai", "deepgram", "cartesia", "minimax", "fish_audio", "azure", "google"
-        ):
-            with pytest.raises(ProviderNotConfigured):
-                builder(provider, configured_settings=empty)
-
-    with pytest.raises(ProviderNotConfigured):
-        build_tts_provider("playht", configured_settings=empty)
-    with pytest.raises(ProviderNotConfigured):
-        build_stt_provider("whisper_local", configured_settings=empty)
-
-    # The Gemini key is not a Google Cloud Speech/TTS credential.
-    google_only = SimpleNamespace(google_api_key="gemini-key")
-    with pytest.raises(ProviderNotConfigured) as exc_info:
-        build_stt_provider("google", configured_settings=google_only)
-    assert exc_info.value.missing_env == ("GOOGLE_CREDENTIALS_JSON",)
-
-
-def test_missing_distribution_is_reported(monkeypatch):
-    configured = _configured_settings("{}")
-    original_version = registry_module.metadata.version
-
-    def missing_deepgram(name):
-        if name == "deepgram-sdk":
-            raise registry_module.metadata.PackageNotFoundError(name)
-        return original_version(name)
-
-    monkeypatch.setattr(registry_module.metadata, "version", missing_deepgram)
-    with pytest.raises(ProviderNotConfigured) as exc_info:
-        require_provider_configured(
-            "stt", "deepgram", configured_settings=configured
-        )
-    assert exc_info.value.missing_distributions == ("deepgram-sdk",)
-
-
-def test_catalog_marks_real_providers_and_playht_honestly(google_credentials_json):
-    configured = _configured_settings(google_credentials_json)
-    rows = {row["provider"]: row for row in list_provider_catalog("tts", configured_settings=configured)}
-    assert rows["playht"]["implemented"] is False
-    assert rows["playht"]["selectable"] is False
-    assert rows["playht"]["status"] == "unimplemented"
-    for provider in ("elevenlabs", "openai", "deepgram", "cartesia", "minimax", "fish_audio", "azure", "google"):
-        assert rows[provider]["selectable"] is True, rows[provider]
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "provider", ["deepgram", "assemblyai", "openai_whisper", "azure", "google", "soniox"]
-)
-async def test_stt_builders_return_real_pipecat_services(provider, google_credentials_json):
-    service = build_stt_provider(provider, configured_settings=_configured_settings(google_credentials_json))
-    assert isinstance(service, FrameProcessor)
-    assert type(service).__module__.startswith(("pipecat.", "app.agent.providers."))
-    if provider == "deepgram":
-        assert service._settings["encoding"] == "linear16"
-    if provider == "assemblyai":
-        assert service._connection_params.encoding == "pcm_s16le"
-        assert service._connection_params.sample_rate == 8000
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "provider", ["elevenlabs", "openai", "deepgram", "cartesia", "minimax", "fish_audio", "azure", "google"]
-)
-async def test_tts_builders_return_real_pipecat_services(provider, google_credentials_json):
-    service = build_tts_provider(provider, configured_settings=_configured_settings(google_credentials_json))
-    assert isinstance(service, FrameProcessor)
-    assert type(service).__module__.startswith(("pipecat.", "app.agent.providers.", "app.agent.tts"))
-    if provider == "minimax":
-        await service._session.close()
-
-
-@pytest.mark.asyncio
-async def test_openai_whisper_stt_audio_to_transcript_with_fake_sdk(monkeypatch, google_credentials_json):
-    from pipecat.frames.frames import TranscriptionFrame
-
-    service = build_stt_provider(
-        "openai_whisper", configured_settings=_configured_settings(google_credentials_json)
-    )
-    received = []
-
-    async def fake_create(**kwargs):
-        received.append(kwargs)
-        return SimpleNamespace(text="hello from Whisper")
-
-    # This is the SDK's network operation, not the Pipecat STT service method.
-    monkeypatch.setattr(service._client.audio.transcriptions, "create", fake_create)
-    audio = b"RIFF-test-audio"
-    frames = [frame async for frame in service.run_stt(audio)]
-    transcripts = [frame for frame in frames if isinstance(frame, TranscriptionFrame)]
-    assert [frame.text for frame in transcripts] == ["hello from Whisper"]
-    assert received[0]["file"][1] == audio
-
-
-@pytest.mark.asyncio
-async def test_elevenlabs_stt_audio_to_transcript_with_fake_http(monkeypatch, google_credentials_json):
-    from pipecat.frames.frames import TranscriptionFrame
-
-    service = build_stt_provider(
-        "elevenlabs", configured_settings=_configured_settings(google_credentials_json)
+def _pcm_frame(seconds: float = 0.5, rate: int = 8000) -> InputAudioRawFrame:
+    return InputAudioRawFrame(
+        audio=b"\x01\x00" * int(rate * seconds), sample_rate=rate, num_channels=1
     )
 
-    class Response:
-        status = 200
 
-        async def __aenter__(self):
-            return self
+class _Collector(FrameProcessor):
+    """Last stage of the test pipeline: keeps every downstream frame it sees."""
 
-        async def __aexit__(self, *args):
-            return None
+    def __init__(self) -> None:
+        super().__init__()
+        self.frames: list = []
 
-        async def json(self):
-            return {"text": "hello from ElevenLabs", "language_code": "eng"}
-
-        async def text(self):
-            return ""
-
-    def fake_post(url, **kwargs):
-        assert url.endswith("/v1/speech-to-text")
-        return Response()
-
-    monkeypatch.setattr(service._session, "post", fake_post)
-    try:
-        frames = [frame async for frame in service.run_stt(b"RIFF-test-audio")]
-        transcripts = [frame for frame in frames if isinstance(frame, TranscriptionFrame)]
-        assert [frame.text for frame in transcripts] == ["hello from ElevenLabs"]
-    finally:
-        await service._session.close()
+    async def process_frame(self, frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if direction == FrameDirection.DOWNSTREAM:
+            self.frames.append(frame)
+        await self.push_frame(frame, direction)
 
 
-@pytest.mark.asyncio
-async def test_deepgram_stt_audio_to_transcript_with_fake_websocket(monkeypatch, google_credentials_json):
-    from pipecat.frames.frames import AudioRawFrame, TranscriptionFrame
-    from pipecat.processors.frame_processor import FrameDirection
+async def _run_until(processor: FrameProcessor, frames: list, done, timeout: float = 10.0) -> list:
+    """Like `_run_through`, but stop as soon as `done(frames_so_far)` is true, then cancel.
 
-    service = build_stt_provider(
-        "deepgram", configured_settings=_configured_settings(google_credentials_json)
+    Used where a service's drain-on-EndFrame path is not what the test is about: the audio has
+    already arrived, and the test checks it, not how the pipeline shuts down.
+    """
+    sink = _Collector()
+    task = PipelineTask(Pipeline([processor, sink]), cancel_on_idle_timeout=False)
+
+    async def feed() -> None:
+        await asyncio.sleep(0.01)
+        for frame in frames:
+            await task.queue_frame(frame)
+
+    async def watch() -> None:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while not done(sink.frames) and loop.time() < deadline:
+            await asyncio.sleep(0.02)
+        await task.cancel()
+
+    await asyncio.gather(PipelineRunner().run(task), feed(), watch())
+    return sink.frames
+
+
+async def _run_through(processor: FrameProcessor, frames: list) -> list:
+    """Run `processor` in a real Pipecat pipeline and return the frames that come out.
+
+    `run_test` in Pipecat 0.0.94 only returns frames when the caller lists the expected types, so
+    this collects them directly. A `SleepFrame` in `frames` pauses the feed, which lets a reply
+    arrive before the end of the pipeline.
+    """
+    sink = _Collector()
+    task = PipelineTask(Pipeline([processor, sink]), cancel_on_idle_timeout=False)
+
+    async def feed() -> None:
+        await asyncio.sleep(0.01)
+        for frame in frames:
+            if isinstance(frame, SleepFrame):
+                await asyncio.sleep(frame.sleep)
+            else:
+                await task.queue_frame(frame)
+        await task.queue_frame(EndFrame())
+
+    await asyncio.gather(PipelineRunner().run(task), feed())
+    return sink.frames
+
+
+# ---------------------------------------------------------------------------
+# The stand-ins are gone, and every selectable provider builds a real service.
+# ---------------------------------------------------------------------------
+
+
+def test_the_pass_through_adapters_no_longer_exist() -> None:
+    assert not hasattr(stt_providers, "AdapterSTTService")
+    assert not hasattr(tts_providers, "AdapterTTSService")
+    assert not hasattr(stt_providers, "SonioxSTTProvider")
+
+
+@pytest.mark.parametrize("provider", STT_SELECTABLE)
+def test_every_selectable_stt_provider_builds_a_pipecat_service(provider, creds) -> None:
+    svc = build_stt_provider(provider, configured_settings=creds)
+    assert isinstance(svc, STTService), f"{provider} built {type(svc).__name__}"
+    assert getattr(svc, "provider", None) == provider
+
+
+@pytest.mark.parametrize("provider", TTS_SELECTABLE)
+def test_every_selectable_tts_provider_builds_a_pipecat_service(provider, creds) -> None:
+    svc = build_tts_provider(provider, configured_settings=creds)
+    assert isinstance(svc, TTSService), f"{provider} built {type(svc).__name__}"
+    assert getattr(svc, "provider", None) == provider
+
+
+def test_the_catalog_marks_exactly_the_buildable_providers_as_configured(creds) -> None:
+    rows = list_provider_catalog(configured_settings=creds)
+    configured = {(r["category"], r["provider"]) for r in rows if r["configured"]}
+    for provider in STT_SELECTABLE:
+        assert ("stt", provider) in configured, provider
+    for provider in TTS_SELECTABLE:
+        assert ("tts", provider) in configured, provider
+    assert ("tts", "playht") not in configured
+
+
+# ---------------------------------------------------------------------------
+# Providers that cannot be served refuse, and the catalog does not offer them.
+# ---------------------------------------------------------------------------
+
+
+def test_playht_is_refused_because_the_vendor_shut_the_service_down(creds) -> None:
+    with pytest.raises(ProviderNotConfigured, match="shut down"):
+        build_tts_provider("playht", configured_settings=creds)
+    row = next(
+        r for r in list_provider_catalog(configured_settings=creds) if r["provider"] == "playht"
     )
+    assert row["configured"] is False
+    assert row["unavailable_reason"]
 
-    class Connection:
-        def __init__(self):
-            self.callbacks = []
-            self.sent = []
-            self.connected = False
 
-        def on(self, _event, callback):
-            self.callbacks.append(callback)
+def test_a_missing_package_makes_the_provider_unselectable(creds, monkeypatch) -> None:
+    real_find_spec = importlib.util.find_spec
+    monkeypatch.setattr(
+        importlib.util,
+        "find_spec",
+        lambda name, *a, **k: None if name == "faster_whisper" else real_find_spec(name, *a, **k),
+    )
+    monkeypatch.setenv("WHISPER_LOCAL_ENABLED", "1")
+    with pytest.raises(ProviderNotConfigured, match="faster_whisper"):
+        build_stt_provider("whisper_local", configured_settings=creds)
+    row = next(
+        r
+        for r in list_provider_catalog(configured_settings=creds)
+        if r["provider"] == "whisper_local"
+    )
+    assert row["configured"] is False
 
-        async def start(self, **kwargs):
-            self.connected = True
-            return True
 
-        async def send(self, audio):
-            self.sent.append(audio)
-            result = SimpleNamespace(
-                is_final=True,
-                channel=SimpleNamespace(alternatives=[SimpleNamespace(
-                    transcript="hello Deepgram", languages=[]
-                )]),
+def test_deepgram_is_told_the_audio_is_8khz_pcm16_not_mulaw(creds, monkeypatch) -> None:
+    """The transports hand STT 8 kHz PCM16 (Twilio's mu-law is decoded before STT). Telling Deepgram
+    `mulaw` would misread every frame, so the encoding must be `linear16` on both builder paths."""
+    import app.agent.stt as stt_module
+
+    svc = build_stt_provider("deepgram", configured_settings=creds, sample_rate=8000)
+    assert svc._settings["encoding"] == "linear16"
+    assert svc._settings["sample_rate"] == 8000
+
+    # The default path for a tenant without a runtime STT override: `app.agent.stt.build_stt`.
+    monkeypatch.setattr(
+        stt_module,
+        "settings",
+        SimpleNamespace(deepgram_api_key="dg-test", deepgram_model="nova-3"),
+    )
+    legacy = stt_module.build_stt(SimpleNamespace(language="en-US"))
+    assert legacy._settings["encoding"] == "linear16"
+    assert legacy._settings["sample_rate"] == 8000
+
+
+def test_google_refuses_an_api_key_that_is_not_a_service_account_file(tmp_path) -> None:
+    settings = SimpleNamespace(google_application_credentials=str(tmp_path / "missing.json"))
+    with pytest.raises(ProviderNotConfigured, match="service-account JSON file"):
+        build_stt_provider("google", configured_settings=settings)
+    with pytest.raises(ProviderNotConfigured, match="service-account JSON file"):
+        build_tts_provider("google", configured_settings=settings)
+
+
+def test_the_cartesia_default_is_the_pinned_snapshot_and_reaches_the_service(creds) -> None:
+    svc = build_tts_provider("cartesia", configured_settings=creds, sample_rate=8000)
+    assert svc.model_name == "sonic-3.6-2026-08-27"
+    pinned = build_tts_provider(
+        "cartesia", model="sonic-3.6-2026-08-27", configured_settings=creds, sample_rate=8000
+    )
+    assert pinned.model_name == "sonic-3.6-2026-08-27"
+
+
+def test_a_retired_cartesia_model_is_refused(creds) -> None:
+    with pytest.raises(ProviderNotConfigured, match="does not offer model 'sonic-2'"):
+        build_tts_provider("cartesia", model="sonic-2", configured_settings=creds)
+
+
+def test_a_retired_assemblyai_model_name_is_refused(creds) -> None:
+    with pytest.raises(ProviderNotConfigured, match="does not offer model 'universal-2'"):
+        build_stt_provider("assemblyai", model="universal-2", configured_settings=creds)
+
+
+# ---------------------------------------------------------------------------
+# Audio in gives a transcript out. Only the WebSocket is replaced.
+# ---------------------------------------------------------------------------
+
+
+class _FakeSonioxSocket:
+    """Soniox answers each audio chunk with one finalized utterance, then the `<end>` marker."""
+
+    state = State.OPEN
+
+    def __init__(self) -> None:
+        self.sent: list[object] = []
+        self._inbox: asyncio.Queue = asyncio.Queue()
+
+    async def send(self, data) -> None:
+        self.sent.append(data)
+        if data == "":
+            # Stop recording: the server closes the connection after its last messages.
+            await self._inbox.put(None)
+        if isinstance(data, bytes):
+            await self._inbox.put(
+                json.dumps(
+                    {
+                        "tokens": [
+                            {"text": "Hello", "is_final": True},
+                            {"text": " there", "is_final": True},
+                            {"text": "<end>", "is_final": True},
+                        ]
+                    }
+                )
             )
-            await self.callbacks[0](result=result)
 
-        async def is_connected(self):
-            return self.connected
-
-        async def finish(self):
-            self.connected = False
-
-    connection = Connection()
-    service._client = SimpleNamespace(
-        listen=SimpleNamespace(asyncwebsocket=SimpleNamespace(v=lambda _version: connection))
-    )
-    frames = _capture_frames(service)
-    manager = await _start_service(service)
-    try:
-        audio = b"\x01\x00" * 800
-        await service.process_frame(
-            AudioRawFrame(audio=audio, sample_rate=8000, num_channels=1),
-            FrameDirection.DOWNSTREAM,
-        )
-        transcript = await _wait_for_frame(frames, TranscriptionFrame)
-        assert transcript.text == "hello Deepgram"
-        assert connection.sent == [audio]
-    finally:
-        await _stop_service(service, manager)
-
-
-@pytest.mark.asyncio
-async def test_assemblyai_stt_audio_to_transcript_with_fake_websocket(monkeypatch, google_credentials_json):
-    import json
-
-    from pipecat.frames.frames import AudioRawFrame, TranscriptionFrame
-    from pipecat.processors.frame_processor import FrameDirection
-    from websockets.protocol import State
-    import pipecat.services.assemblyai.stt as assemblyai_module
-
-    service = build_stt_provider(
-        "assemblyai", configured_settings=_configured_settings(google_credentials_json)
-    )
-
-    class Socket:
-        def __init__(self):
-            self.state = State.OPEN
-            self.sent = []
-            self.messages = asyncio.Queue()
-
-        async def send(self, value):
-            self.sent.append(value)
-            if isinstance(value, (bytes, bytearray)):
-                await self.messages.put(json.dumps({
-                    "type": "Turn",
-                    "turn_order": 1,
-                    "turn_is_formatted": True,
-                    "end_of_turn": True,
-                    "transcript": "hello AssemblyAI",
-                    "end_of_turn_confidence": 1.0,
-                    "words": [],
-                }))
-            elif isinstance(value, str) and "Terminate" in value:
-                await self.messages.put(json.dumps({
-                    "type": "Termination",
-                    "audio_duration_seconds": 0.1,
-                    "session_duration_seconds": 0.1,
-                }))
-
-        async def recv(self):
-            from websockets.exceptions import ConnectionClosedOK
-
-            value = await self.messages.get()
-            if value is None:
-                raise ConnectionClosedOK(None, None)
-            return value
-
-        def __aiter__(self):
-            return self
-
-        async def __anext__(self):
-            from websockets.exceptions import ConnectionClosedOK
-
-            try:
-                return await self.recv()
-            except ConnectionClosedOK:
-                raise StopAsyncIteration
-
-        async def close(self):
-            self.state = State.CLOSED
-            await self.messages.put(None)
-
-    socket = Socket()
-
-    async def fake_connect(*args, **kwargs):
-        return socket
-
-    monkeypatch.setattr(assemblyai_module, "websocket_connect", fake_connect)
-    frames = _capture_frames(service)
-    manager = await _start_service(service)
-    try:
-        audio = b"\x01\x00" * 400  # one 50 ms chunk at 8 kHz, PCM16 mono
-        await service.process_frame(
-            AudioRawFrame(audio=audio, sample_rate=8000, num_channels=1),
-            FrameDirection.DOWNSTREAM,
-        )
-        transcript = await _wait_for_frame(frames, TranscriptionFrame)
-        assert transcript.text == "hello AssemblyAI"
-        assert audio in socket.sent
-    finally:
-        await _stop_service(service, manager)
-
-
-@pytest.mark.asyncio
-async def test_soniox_stt_audio_to_transcript_with_fake_websocket(monkeypatch, google_credentials_json):
-    import json
-
-    from pipecat.frames.frames import AudioRawFrame, TranscriptionFrame
-    from pipecat.processors.frame_processor import FrameDirection
-    from websockets.protocol import State
-    import app.agent.providers.soniox_service as soniox_module
-
-    service = build_stt_provider(
-        "soniox", configured_settings=_configured_settings(google_credentials_json)
-    )
-
-    class Socket:
-        def __init__(self):
-            self.state = State.OPEN
-            self.sent = []
-            self.messages = asyncio.Queue()
-
-        async def send(self, value):
-            self.sent.append(value)
-            if isinstance(value, (bytes, bytearray)):
-                await self.messages.put(json.dumps({
-                    "tokens": [
-                        {"text": "hello ", "is_final": True},
-                        {"text": "Soniox", "is_final": True},
-                        {"text": "<end>", "is_final": True},
-                    ]
-                }))
-
-        def __aiter__(self):
-            return self
-
-        async def __anext__(self):
-            value = await self.messages.get()
-            if value is None:
-                raise StopAsyncIteration
-            return value
-
-        async def close(self):
-            self.state = State.CLOSED
-            await self.messages.put(None)
-
-    socket = Socket()
-
-    async def fake_connect(*args, **kwargs):
-        return socket
-
-    monkeypatch.setattr(soniox_module, "websocket_connect", fake_connect)
-    frames = _capture_frames(service)
-    manager = await _start_service(service)
-    try:
-        audio = b"\x01\x00" * 800
-        await service.process_frame(
-            AudioRawFrame(audio=audio, sample_rate=8000, num_channels=1),
-            FrameDirection.DOWNSTREAM,
-        )
-        transcript = await _wait_for_frame(frames, TranscriptionFrame)
-        assert transcript.text == "hello Soniox"
-        assert audio in socket.sent
-        config = json.loads(socket.sent[0])
-        assert config["model"] == "stt-rt-v6"
-        assert "api_key" not in config
-    finally:
-        await _stop_service(service, manager)
-        await socket.close()
-
-
-@pytest.mark.asyncio
-async def test_azure_stt_audio_to_transcript_with_fake_recognizer(monkeypatch, google_credentials_json):
-    from azure.cognitiveservices.speech import ResultReason
-    from pipecat.frames.frames import AudioRawFrame, TranscriptionFrame
-    from pipecat.processors.frame_processor import FrameDirection
-    import pipecat.services.azure.stt as azure_module
-
-    service = build_stt_provider(
-        "azure", configured_settings=_configured_settings(google_credentials_json)
-    )
-    recognizers = []
-
-    class Event:
-        def __init__(self):
-            self.handlers = []
-
-        def connect(self, handler):
-            self.handlers.append(handler)
-
-    class Recognizer:
-        def __init__(self, *, speech_config, audio_config):
-            self.speech_config = speech_config
-            self.audio_config = audio_config
-            self.recognizing = Event()
-            self.recognized = Event()
-            recognizers.append(self)
-
-        def start_continuous_recognition_async(self):
-            return None
-
-        def stop_continuous_recognition_async(self):
-            return None
-
-    monkeypatch.setattr(azure_module, "SpeechRecognizer", Recognizer)
-    frames = _capture_frames(service)
-    manager = await _start_service(service)
-    try:
-        from unittest.mock import Mock
-
-        recognizer = recognizers[0]
-        write = Mock(wraps=service._audio_stream.write)
-        monkeypatch.setattr(service._audio_stream, "write", write)
-        audio = b"\x01\x00" * 800
-        await service.process_frame(
-            AudioRawFrame(audio=audio, sample_rate=8000, num_channels=1),
-            FrameDirection.DOWNSTREAM,
-        )
-        assert write.call_count == 1
-        assert write.call_args.args == (audio,)
-        event = SimpleNamespace(result=SimpleNamespace(
-            reason=ResultReason.RecognizedSpeech,
-            text="hello Azure",
-            language="en-US",
-        ))
-        recognizer.recognized.handlers[0](event)
-        transcript = await _wait_for_frame(frames, TranscriptionFrame)
-        assert transcript.text == "hello Azure"
-    finally:
-        await _stop_service(service, manager)
-
-
-@pytest.mark.asyncio
-async def test_google_stt_audio_to_transcript_with_fake_streaming_client(monkeypatch, google_credentials_json):
-    from types import SimpleNamespace as NS
-    from pipecat.frames.frames import AudioRawFrame, TranscriptionFrame
-    from pipecat.processors.frame_processor import FrameDirection
-
-    service = build_stt_provider(
-        "google", configured_settings=_configured_settings(google_credentials_json)
-    )
-    requests_seen = []
-
-    class Client:
-        async def streaming_recognize(self, *, requests):
-            try:
-                config = await anext(requests)
-                audio_request = await anext(requests)
-                requests_seen.extend([config, audio_request])
-
-                async def responses():
-                    yield NS(results=[NS(
-                        alternatives=[NS(transcript="hello Google")],
-                        is_final=True,
-                    )])
-
-                return responses()
-            finally:
-                await requests.aclose()
-
-    service._client = Client()
-    frames = _capture_frames(service)
-    manager = await _start_service(service)
-    try:
-        audio = b"\x01\x00" * 800
-        await service.process_frame(
-            AudioRawFrame(audio=audio, sample_rate=8000, num_channels=1),
-            FrameDirection.DOWNSTREAM,
-        )
-        transcript = await _wait_for_frame(frames, TranscriptionFrame)
-        assert transcript.text == "hello Google"
-        assert requests_seen[1].audio == audio
-    finally:
-        await _stop_service(service, manager)
-
-
-class _Socket:
-    def __init__(self):
-        self.sent = []
-        self.state = State.OPEN
-
-    async def send(self, value):
-        self.sent.append(value)
-
-    async def close(self):
-        self.state = State.CLOSED
+    async def close(self) -> None:
+        await self._inbox.put(None)
 
     def __aiter__(self):
         return self
 
     async def __anext__(self):
-        raise StopAsyncIteration
+        item = await self._inbox.get()
+        if item is None:
+            raise StopAsyncIteration
+        return item
 
 
-@pytest.mark.asyncio
-async def test_soniox_uses_connection_auth_and_v6_pcm_config(monkeypatch, google_credentials_json):
-    import app.agent.providers.soniox_service as soniox_module
+async def test_soniox_audio_in_gives_a_transcript_out(monkeypatch, creds) -> None:
+    import pipecat.services.soniox.stt as soniox_module
 
-    socket = _Socket()
-    calls = []
+    sockets: list[_FakeSonioxSocket] = []
 
-    async def fake_connect(url, *, additional_headers=None, **kwargs):
-        calls.append((url, additional_headers, kwargs))
-        return socket
+    async def fake_connect(url, **_kwargs):
+        ws = _FakeSonioxSocket()
+        sockets.append(ws)
+        return ws
 
     monkeypatch.setattr(soniox_module, "websocket_connect", fake_connect)
-    service = build_stt_provider("soniox", configured_settings=_configured_settings(google_credentials_json))
-    # PipelineTask normally initializes this manager.  Use the event loop
-    # directly for this isolated service lifecycle test.
-    monkeypatch.setattr(
-        service,
-        "create_task",
-        lambda coro, name=None: asyncio.create_task(coro, name=name),
-    )
-    await service.start(StartFrame(audio_in_sample_rate=8000, audio_out_sample_rate=8000))
-    try:
-        assert calls[0][1] == {"Authorization": "Bearer sx-test"}
-        config = json.loads(socket.sent[0])
-        assert config["model"] == "stt-rt-v6"
-        assert config["audio_format"] == "pcm_s16le"
-        assert config["sample_rate"] == 8000
-        assert "api_key" not in config
-        assert config["endpoint_sensitivity"] == 0.7
-        assert config["max_endpoint_delay_ms"] == 1000
-    finally:
-        for task in (service._receive_task, service._keepalive_task):
-            if task is not None:
-                task.cancel()
-        await asyncio.gather(
-            *(task for task in (service._receive_task, service._keepalive_task) if task is not None),
-            return_exceptions=True,
-        )
-        await socket.close()
-
-
-@pytest.mark.asyncio
-async def test_cartesia_uses_header_auth_and_current_voice_wire(monkeypatch, google_credentials_json):
-    import app.agent.providers.cartesia_service as cartesia_module
-
-    socket = _Socket()
-    calls = []
-
-    async def fake_connect(url, *, additional_headers=None, **kwargs):
-        calls.append((url, additional_headers, kwargs))
-        return socket
-
-    monkeypatch.setattr(cartesia_module, "websocket_connect", fake_connect)
-    service = build_tts_provider(
-        "cartesia",
-        voice_settings={"emotion": "excited"},
-        configured_settings=_configured_settings(google_credentials_json),
-    )
-    await service._connect_websocket()
-    assert calls[0][0].endswith("cartesia_version=2026-08-14")
-    assert "cartesia-test" not in calls[0][0]
-    assert calls[0][1] == {"X-API-Key": "cartesia-test"}
-
-    service._sample_rate = 8000
-    service._settings["output_format"]["sample_rate"] = 8000
-    message = json.loads(service._build_msg("hello"))
-    assert message["voice"] == "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4"
-    assert message["generation_config"]["emotion"] == "excited"
-    assert message["output_format"]["encoding"] == "pcm_s16le"
-
-
-def _fake_openai_tts_network(monkeypatch, chunks):
-    """Replace only AsyncOpenAI's streaming speech response."""
-    import pipecat.services.openai.tts as openai_tts_module
-
-    class Response:
-        status_code = 200
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return None
-
-        async def iter_bytes(self, _chunk_size):
-            for chunk in chunks:
-                yield chunk
-
-        async def text(self):
-            return ""
-
-    class SpeechResource:
-        def __init__(self):
-            self.with_streaming_response = self
-
-        def create(self, **kwargs):
-            return Response()
-
-    class AudioResource:
-        def __init__(self):
-            self.speech = SpeechResource()
-
-    class Client:
-        def __init__(self, **kwargs):
-            self.audio = AudioResource()
-
-    monkeypatch.setattr(openai_tts_module, "AsyncOpenAI", lambda **kwargs: Client(**kwargs))
-
-
-@pytest.mark.asyncio
-async def test_elevenlabs_tts_text_to_audio_with_fake_websocket(monkeypatch, google_credentials_json):
-    import base64
-
-    from pipecat.frames.frames import TTSAudioRawFrame, TTSSpeakFrame
-    from pipecat.processors.frame_processor import FrameDirection
-    import pipecat.services.elevenlabs.tts as elevenlabs_module
-
-    service = build_tts_provider(
-        "elevenlabs",
-        configured_settings=_configured_settings(google_credentials_json),
-        voice_settings={"speed": 1.1},
-    )
-    payload = b"\x01\x00\x02\x00\x03\x00"
-
-    class Socket:
-        def __init__(self):
-            self.state = State.OPEN
-            self.sent = []
-            self.messages = asyncio.Queue()
-
-        async def send(self, value):
-            message = json.loads(value)
-            self.sent.append(message)
-            if message.get("text") == "hello ElevenLabs":
-                await self.messages.put(json.dumps({
-                    "contextId": message["context_id"],
-                    "audio": base64.b64encode(payload).decode("ascii"),
-                }))
-
-        def __aiter__(self):
-            return self
-
-        async def __anext__(self):
-            value = await self.messages.get()
-            if value is None:
-                raise StopAsyncIteration
-            return value
-
-        async def close(self):
-            self.state = State.CLOSED
-            await self.messages.put(None)
-
-    socket = Socket()
-
-    async def fake_connect(*args, **kwargs):
-        return socket
-
-    monkeypatch.setattr(elevenlabs_module, "websocket_connect", fake_connect)
-    frames = _capture_frames(service)
-    manager = await _start_service(service)
-    try:
-        await service.process_frame(
-            TTSSpeakFrame(text="hello ElevenLabs"), FrameDirection.DOWNSTREAM
-        )
-        audio_frame = await _wait_for_frame(frames, TTSAudioRawFrame)
-        assert audio_frame.audio == payload
-        text_messages = [item for item in socket.sent if item.get("text") == "hello ElevenLabs"]
-        assert len(text_messages) == 1
-        initial = next(item for item in socket.sent if item.get("text") == " ")
-        assert initial["voice_settings"]["speed"] == 1.1
-    finally:
-        await _stop_service(service, manager)
-        await socket.close()
-
-
-@pytest.mark.asyncio
-async def test_azure_tts_text_to_audio_with_fake_synthesizer(monkeypatch, google_credentials_json):
-    from types import SimpleNamespace as NS
-    from pipecat.frames.frames import TTSAudioRawFrame, TTSSpeakFrame
-    from pipecat.processors.frame_processor import FrameDirection
-    import pipecat.services.azure.tts as azure_tts_module
-
-    service = build_tts_provider(
-        "azure", configured_settings=_configured_settings(google_credentials_json)
-    )
-    payload = b"\x01\x00\x02\x00\x03\x00"
-    synthesizers = []
-
-    class Event:
-        def __init__(self):
-            self.handlers = []
-
-        def connect(self, handler):
-            self.handlers.append(handler)
-
-    class Synthesizer:
-        def __init__(self, *, speech_config, audio_config):
-            self.speech_config = speech_config
-            self.synthesizing = Event()
-            self.synthesis_completed = Event()
-            self.synthesis_canceled = Event()
-            self.ssml = None
-            synthesizers.append(self)
-
-        def speak_ssml_async(self, ssml):
-            self.ssml = ssml
-            self.synthesizing.handlers[0](NS(result=NS(audio_data=payload)))
-            self.synthesis_completed.handlers[0](NS(result=NS()))
-
-    monkeypatch.setattr(azure_tts_module, "SpeechSynthesizer", Synthesizer)
-    frames = _capture_frames(service)
-    manager = await _start_service(service)
-    try:
-        await service.process_frame(
-            TTSSpeakFrame(text="hello Azure TTS"), FrameDirection.DOWNSTREAM
-        )
-        audio_frame = await _wait_for_frame(frames, TTSAudioRawFrame)
-        assert audio_frame.audio == payload
-        assert "hello Azure TTS" in synthesizers[0].ssml
-    finally:
-        await _stop_service(service, manager)
-
-
-@pytest.mark.asyncio
-async def test_fish_audio_tts_text_to_audio_with_fake_websocket(monkeypatch, google_credentials_json):
-    import ormsgpack
-
-    from pipecat.frames.frames import TTSAudioRawFrame, TTSSpeakFrame
-    from pipecat.processors.frame_processor import FrameDirection
-    from websockets.protocol import State
-    import pipecat.services.fish.tts as fish_module
-
-    service = build_tts_provider(
-        "fish_audio", configured_settings=_configured_settings(google_credentials_json)
-    )
-    payload = (b"\x01\x00\x02\x00" * 300)[:1200]
-
-    class Socket:
-        def __init__(self):
-            self.state = State.OPEN
-            self.sent = []
-            self.messages = asyncio.Queue()
-
-        async def send(self, value):
-            self.sent.append(ormsgpack.unpackb(value))
-            message = ormsgpack.unpackb(value)
-            if message.get("event") == "text":
-                await self.messages.put(ormsgpack.packb({
-                    "event": "audio", "request_id": service._request_id,
-                    "audio": payload,
-                }))
-
-        def __aiter__(self):
-            return self
-
-        async def __anext__(self):
-            value = await self.messages.get()
-            if value is None:
-                raise StopAsyncIteration
-            return value
-
-        async def close(self):
-            self.state = State.CLOSED
-            await self.messages.put(None)
-
-    socket = Socket()
-
-    async def fake_connect(*args, **kwargs):
-        return socket
-
-    monkeypatch.setattr(fish_module, "websocket_connect", fake_connect)
-    frames = _capture_frames(service)
-    manager = await _start_service(service)
-    try:
-        await service.process_frame(
-            TTSSpeakFrame(text="hello Fish Audio"), FrameDirection.DOWNSTREAM
-        )
-        audio_frame = await _wait_for_frame(frames, TTSAudioRawFrame)
-        assert audio_frame.audio == payload
-        assert any(item.get("event") == "text" and item.get("text") == "hello Fish Audio"
-                   for item in socket.sent)
-    finally:
-        await _stop_service(service, manager)
-        await socket.close()
-
-
-@pytest.mark.asyncio
-async def test_cartesia_tts_text_to_audio_with_fake_websocket(monkeypatch, google_credentials_json):
-    import base64
-    import json
-
-    from pipecat.frames.frames import TTSAudioRawFrame, TTSSpeakFrame
-    from pipecat.processors.frame_processor import FrameDirection
-    from websockets.protocol import State
-    import app.agent.providers.cartesia_service as cartesia_module
-
-    service = build_tts_provider(
-        "cartesia", configured_settings=_configured_settings(google_credentials_json)
-    )
-    payload = b"\x01\x00\x02\x00\x03\x00"
-
-    class Socket:
-        def __init__(self):
-            self.state = State.OPEN
-            self.sent = []
-            self.messages = asyncio.Queue()
-
-        async def send(self, value):
-            self.sent.append(value)
-            message = json.loads(value)
-            text = message.get("transcript", message.get("text", ""))
-            if text.strip() and message.get("context_id"):
-                context_id = message["context_id"]
-                await self.messages.put(json.dumps({
-                    "type": "chunk",
-                    "context_id": context_id,
-                    "data": base64.b64encode(payload).decode("ascii"),
-                }))
-                await self.messages.put(json.dumps({
-                    "type": "done", "context_id": context_id,
-                }))
-
-        def __aiter__(self):
-            return self
-
-        async def __anext__(self):
-            value = await self.messages.get()
-            if value is None:
-                raise StopAsyncIteration
-            return value
-
-        async def close(self):
-            self.state = State.CLOSED
-            await self.messages.put(None)
-
-    socket = Socket()
-
-    async def fake_connect(*args, **kwargs):
-        return socket
-
-    monkeypatch.setattr(cartesia_module, "websocket_connect", fake_connect)
-    frames = _capture_frames(service)
-    manager = await _start_service(service)
-    try:
-        await service.process_frame(
-            TTSSpeakFrame(text="hello Cartesia"), FrameDirection.DOWNSTREAM
-        )
-        audio_frame = await _wait_for_frame(frames, TTSAudioRawFrame)
-        assert audio_frame.audio == payload
-        assert any("hello Cartesia" in str(item) for item in socket.sent)
-    finally:
-        await _stop_service(service, manager)
-        await socket.close()
-
-
-@pytest.mark.asyncio
-async def test_openai_tts_resamples_fixed_24khz_pcm(monkeypatch, google_credentials_json):
-    _fake_openai_tts_network(monkeypatch, [b"\x00\x00" * 24])
-    service = build_tts_provider("openai", configured_settings=_configured_settings(google_credentials_json))
-    await service.start(StartFrame(audio_in_sample_rate=8000, audio_out_sample_rate=8000))
-    frames = [frame async for frame in service.run_tts("hello")]
-    audio = [frame for frame in frames if isinstance(frame, TTSAudioRawFrame)]
-    assert len(audio) == 1
-    assert audio[0].sample_rate == 8000
-    assert len(audio[0].audio) == 16
-
-
-@pytest.mark.asyncio
-async def test_openai_tts_preserves_streaming_state_across_byte_chunks(monkeypatch, google_credentials_json):
-    from app.agent.s2s.s2s_audio import resample_pcm16
-
-    pcm = b"".join(struct.pack("<h", value) for value in range(24))
-    chunks = [pcm[:1], pcm[1:7], pcm[7:8], pcm[8:19], pcm[19:]]
-    _fake_openai_tts_network(monkeypatch, chunks)
-    service = build_tts_provider("openai", configured_settings=_configured_settings(google_credentials_json))
-    await service.start(StartFrame(audio_in_sample_rate=8000, audio_out_sample_rate=8000))
-    frames = [frame async for frame in service.run_tts("hello")]
-    audio = [frame for frame in frames if isinstance(frame, TTSAudioRawFrame)]
-    assert b"".join(frame.audio for frame in audio) == resample_pcm16(
-        pcm, source_rate=24000, target_rate=8000
-    )
-    assert all(frame.sample_rate == 8000 for frame in audio)
-    assert any(isinstance(frame, TTSStoppedFrame) for frame in frames)
-
-
-def test_streaming_pcm16_resampler_matches_batch_for_arbitrary_chunks():
-    from app.agent.providers.pcm16_resampler import PCM16Resampler
-    from app.agent.s2s.s2s_audio import resample_pcm16
-
-    pcm = b"".join(struct.pack("<h", value) for value in range(-30, 30))
-    for source_rate, target_rate in ((24000, 8000), (24000, 16000), (8000, 16000), (24000, 11025)):
-        expected = resample_pcm16(pcm, source_rate=source_rate, target_rate=target_rate)
-        for chunk_size in (1, 2, 3, 7, 32):
-            converter = PCM16Resampler(source_rate=source_rate, target_rate=target_rate)
-            actual = b"".join(
-                converter.convert(pcm[offset : offset + chunk_size])
-                for offset in range(0, len(pcm), chunk_size)
-            ) + converter.finish()
-            assert actual == expected, (source_rate, target_rate, chunk_size)
-
-
-def _wav_with_metadata(pcm: bytes, sample_rate: int = 8000) -> bytes:
-    fmt = struct.pack("<HHIIHH", 1, 1, sample_rate, sample_rate * 2, 2, 16)
-    chunks = (
-        b"fmt " + struct.pack("<I", len(fmt)) + fmt
-        + b"LIST" + struct.pack("<I", 4) + b"INFO"
-        + b"data" + struct.pack("<I", len(pcm)) + pcm
-    )
-    return b"RIFF" + struct.pack("<I", len(chunks) + 4) + b"WAVE" + chunks
-
-
-@pytest.mark.asyncio
-async def test_google_tts_removes_wav_container_and_preserves_pcm(monkeypatch, google_credentials_json):
-    from app.agent.providers.google_tts_service import _pcm_from_google_audio
-
-    pcm = b"\x01\x00\x02\x00\x03\x00\x04\x00"
-    payload = _wav_with_metadata(pcm)
-    assert _pcm_from_google_audio(payload, requested_rate=8000) == pcm
-
-    from app.agent.s2s.s2s_audio import resample_pcm16
-
-    source_pcm = b"".join(struct.pack("<h", value) for value in range(24))
-    source_wav = _wav_with_metadata(source_pcm, sample_rate=24000)
-    assert _pcm_from_google_audio(source_wav, requested_rate=8000) == resample_pcm16(
-        source_pcm, source_rate=24000, target_rate=8000
-    )
-
-    service = build_tts_provider("google", configured_settings=_configured_settings(google_credentials_json))
-
-    class Client:
-        def __init__(self):
-            self.request = None
-
-        async def synthesize_speech(self, *, request):
-            self.request = request
-            return SimpleNamespace(audio_content=payload)
-
-    client = Client()
-    service._client = client
-    await service.start(StartFrame(audio_in_sample_rate=8000, audio_out_sample_rate=8000))
-    frames = [frame async for frame in service.run_tts("hello")]
-    audio = [frame for frame in frames if isinstance(frame, TTSAudioRawFrame)]
-    assert b"".join(frame.audio for frame in audio) == pcm
-    assert client.request.audio_config.sample_rate_hertz == 8000
-
-
-def test_tts_language_defaults_are_provider_specific(google_credentials_json):
-    configured = _configured_settings(google_credentials_json)
-    multilingual = build_tts_provider(
-        "elevenlabs", language="multi", configured_settings=configured
-    )
-    assert multilingual.model_name == "eleven_multilingual_v2"
-
-    spanish = build_tts_provider(
-        "elevenlabs", language="es-MX", configured_settings=configured
-    )
-    assert spanish.model_name == "eleven_flash_v2_5"
-
-    with pytest.raises(UnsupportedProviderFeatureError):
-        build_tts_provider(
-            "elevenlabs",
-            model="eleven_turbo_v2_5",
-            language="es-MX",
-            configured_settings=configured,
-        )
-    with pytest.raises(UnsupportedProviderFeatureError):
-        build_tts_provider("cartesia", language="multi", configured_settings=configured)
-
-
-def test_assemblyai_current_and_legacy_wire_parameters(google_credentials_json):
-    from urllib.parse import parse_qs, urlsplit
-
-    configured = _configured_settings(google_credentials_json)
-    current = build_stt_provider(
-        "assemblyai", language="es-MX", configured_settings=configured
-    )
-    query = parse_qs(urlsplit(current._build_ws_url()).query)
-    assert query["speech_model"] == ["assemblyai-stt-3-7-realtime-agent"]
-    assert query["language_codes"] == ['["es"]']
-    assert query["min_turn_silence"] == ["128"]
-    assert query["max_turn_silence"] == ["1280"]
-    assert "formatted_finals" not in query
-    assert "end_of_turn_confidence_threshold" not in query
-
-    multilingual = build_stt_provider(
-        "assemblyai", language="multi", configured_settings=configured
-    )
-    multi_query = parse_qs(urlsplit(multilingual._build_ws_url()).query)
-    assert "language_codes" not in multi_query
-
-    legacy = build_stt_provider(
-        "assemblyai",
-        model="universal-streaming-multilingual",
-        language="es-ES",
-        configured_settings=configured,
-    )
-    legacy_query = parse_qs(urlsplit(legacy._build_ws_url()).query)
-    assert legacy_query["speech_model"] == ["universal-streaming-multilingual"]
-    assert legacy_query["formatted_finals"] == ["true"]
-    assert legacy_query["max_turn_silence"] == ["250"]
-    assert "language_codes" not in legacy_query
-
-    with pytest.raises(UnsupportedProviderFeatureError, match="does not support"):
-        build_stt_provider("assemblyai", language="bn-BD", configured_settings=configured)
-
-
-@pytest.mark.asyncio
-async def test_deepgram_tts_text_to_audio_with_fake_sdk(monkeypatch, google_credentials_json):
-    service = build_tts_provider(
-        "deepgram", configured_settings=_configured_settings(google_credentials_json)
-    )
-    calls = []
-    payload = b"\x01\x00\x02\x00\x03\x00"
-
-    class Response:
-        async def aiter_bytes(self):
-            yield payload[:3]
-            yield payload[3:]
-
-    class Endpoint:
-        async def stream_raw(self, body, options):
-            calls.append((body, options))
-            return Response()
-
-    class AsyncRest:
-        def v(self, _version):
-            return Endpoint()
-
-    class Client:
-        def __init__(self):
-            self.speak = SimpleNamespace(asyncrest=AsyncRest())
-
-    # Replace the Deepgram SDK client, not DeepgramTTSService.run_tts().
-    service._deepgram_client = Client()
-    await service.start(StartFrame(audio_in_sample_rate=8000, audio_out_sample_rate=8000))
-    frames = [frame async for frame in service.run_tts("hello Deepgram")]
-    audio = [frame for frame in frames if isinstance(frame, TTSAudioRawFrame)]
-    assert b"".join(frame.audio for frame in audio) == payload
-    assert calls[0][0] == {"text": "hello Deepgram"}
-    assert calls[0][1].sample_rate == 8000
-
-
-@pytest.mark.asyncio
-async def test_minimax_http_request_contains_pipeline_rate(monkeypatch, google_credentials_json):
-    service = build_tts_provider("minimax", configured_settings=_configured_settings(google_credentials_json))
-    await service._session.close()
-
-    class Content:
-        def __init__(self, payload):
-            self.payload = payload
-
-        async def iter_chunked(self, _size):
-            yield self.payload
-
-    class Response:
-        status = 200
-
-        def __init__(self, payload):
-            self.content = Content(payload)
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return None
-
-    class Session:
-        def __init__(self):
-            self.request = None
-
-        def post(self, url, *, headers, json):
-            self.request = (url, headers, json)
-            # Two blocks ensure the first audio block is parsed while the
-            # parent retains the final block in its buffer.
-            payload = (
-                b'data: {"data":{"audio":"0102"}}\n\n'
-                b'data: {"extra_info":{}}\n\n'
+    svc = build_stt_provider("soniox", configured_settings=creds, sample_rate=8000)
+
+    # A real stream delivers tokens while audio is still flowing. The pause lets the receive task
+    # read the reply before the pipeline closes, as it would on a live call.
+    frames = [_pcm_frame(), SleepFrame(sleep=0.2)]
+    down = await _run_through(svc, frames)
+
+    texts = [f.text for f in down if isinstance(f, TranscriptionFrame)]
+    assert texts == ["Hello there"]
+    config = json.loads(sockets[0].sent[0])
+    assert config["model"] == "stt-rt-v6"
+    assert config["audio_format"] == "pcm_s16le"
+    assert config["sample_rate"] == 8000
+
+
+class _FakeAssemblyAISocket:
+    """AssemblyAI answers audio with one end-of-turn Turn message and acknowledges Terminate."""
+
+    state = State.OPEN
+
+    def __init__(self) -> None:
+        self.sent: list[object] = []
+        self._inbox: asyncio.Queue = asyncio.Queue()
+        self._turn_sent = False
+
+    async def send(self, data) -> None:
+        self.sent.append(data)
+        if isinstance(data, bytes) and not self._turn_sent:
+            # One utterance: the first audio chunk ends the turn, later chunks add nothing.
+            self._turn_sent = True
+            await self._inbox.put(
+                json.dumps(
+                    {
+                        "type": "Turn",
+                        "turn_order": 0,
+                        "turn_is_formatted": True,
+                        "end_of_turn": True,
+                        "end_of_turn_confidence": 0.99,
+                        "transcript": "Book a cleaning for Tuesday.",
+                        "words": [],
+                    }
+                )
             )
-            return Response(payload)
+        elif isinstance(data, str) and "Terminate" in data:
+            await self._inbox.put(
+                json.dumps(
+                    {
+                        "type": "Termination",
+                        "audio_duration_seconds": 0.5,
+                        "session_duration_seconds": 0.6,
+                    }
+                )
+            )
+            await self._inbox.put(None)
 
-    session = Session()
-    service._session = session
-    service._owns_aiohttp_session = False
-    await service.start(StartFrame(audio_in_sample_rate=8000, audio_out_sample_rate=8000))
-    frames = [frame async for frame in service.run_tts("hello")]
-    audio = [frame for frame in frames if isinstance(frame, TTSAudioRawFrame)]
-    assert session.request[2]["audio_setting"]["sample_rate"] == 8000
-    assert b"".join(frame.audio for frame in audio) == b"\x01\x02"
+    async def recv(self):
+        item = await self._inbox.get()
+        if item is None:
+            raise websockets.exceptions.ConnectionClosedOK(None, None)
+        return item
+
+    async def close(self) -> None:
+        await self._inbox.put(None)
+
+
+async def test_assemblyai_audio_in_gives_a_transcript_out(monkeypatch, creds) -> None:
+    import pipecat.services.assemblyai.stt as aai_module
+
+    sockets: list[_FakeAssemblyAISocket] = []
+    urls: list[str] = []
+
+    async def fake_connect(url, **_kwargs):
+        urls.append(url)
+        ws = _FakeAssemblyAISocket()
+        sockets.append(ws)
+        return ws
+
+    monkeypatch.setattr(aai_module, "websocket_connect", fake_connect)
+    svc = build_stt_provider("assemblyai", configured_settings=creds, sample_rate=8000)
+
+    frames = [_pcm_frame(), SleepFrame(sleep=0.2)]
+    down = await _run_through(svc, frames)
+
+    texts = [f.text for f in down if isinstance(f, TranscriptionFrame)]
+    assert texts == ["Book a cleaning for Tuesday."]
+    # The URL is what goes on the wire: the current realtime model, PCM16, 8 kHz.
+    assert "speech_model=assemblyai-stt-3-7-realtime-agent" in urls[0]
+    assert "encoding=pcm_s16le" in urls[0]
+    assert "sample_rate=8000" in urls[0]
+
+
+@respx.mock(assert_all_called=True)
+async def test_openai_whisper_audio_in_gives_a_transcript_out(creds, respx_mock) -> None:
+    route = respx_mock.post("https://api.openai.com/v1/audio/transcriptions").mock(
+        return_value=httpx.Response(200, json={"text": "Good morning."})
+    )
+    svc = build_stt_provider("openai_whisper", configured_settings=creds, sample_rate=8000)
+
+    wav = b"RIFF" + b"\x00" * 40 + b"\x01\x00" * 800
+    frames = [f async for f in svc.run_stt(wav)]
+
+    assert route.called
+    texts = [f.text for f in frames if isinstance(f, TranscriptionFrame)]
+    assert texts == ["Good morning."]
+
+
+# ---------------------------------------------------------------------------
+# Text in gives audio out. Only the WebSocket or HTTP transport is replaced.
+# ---------------------------------------------------------------------------
+
+
+class _FakeCartesiaSocket:
+    """Cartesia answers each transcript with a PCM chunk for its context, then `done`."""
+
+    state = State.OPEN
+
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+        self._inbox: asyncio.Queue = asyncio.Queue()
+
+    async def send(self, data: str) -> None:
+        self.sent.append(data)
+        msg = json.loads(data)
+        context_id = msg["context_id"]
+        if msg.get("transcript"):
+            # The text: answer with one audio chunk for this context.
+            pcm = b"\x02\x00" * 800
+            await self._inbox.put(
+                json.dumps(
+                    {
+                        "type": "chunk",
+                        "context_id": context_id,
+                        "data": base64.b64encode(pcm).decode(),
+                        "status_code": 206,
+                        "done": False,
+                    }
+                )
+            )
+        if msg.get("continue") is False:
+            # The empty closing message ends the context: the server says `done`.
+            await self._inbox.put(
+                json.dumps(
+                    {"type": "done", "context_id": context_id, "status_code": 200, "done": True}
+                )
+            )
+
+    async def close(self) -> None:
+        await self._inbox.put(None)
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        item = await self._inbox.get()
+        if item is None:
+            raise StopAsyncIteration
+        return item
+
+
+async def test_cartesia_text_in_gives_audio_out(monkeypatch, creds) -> None:
+    import pipecat.services.cartesia.tts as cartesia_module
+
+    sockets: list[_FakeCartesiaSocket] = []
+
+    async def fake_connect(url, **_kwargs):
+        ws = _FakeCartesiaSocket()
+        sockets.append(ws)
+        return ws
+
+    monkeypatch.setattr(cartesia_module, "websocket_connect", fake_connect)
+    svc = build_tts_provider("cartesia", configured_settings=creds, sample_rate=8000)
+
+    down = await _run_until(
+        svc,
+        [TTSSpeakFrame(text="Your visit is confirmed.")],
+        done=lambda fs: any(isinstance(f, TTSAudioRawFrame) for f in fs),
+    )
+
+    audio = [f for f in down if isinstance(f, TTSAudioRawFrame)]
+    assert audio, "no audio frame came out of the Cartesia service"
+    # Pipecat appends its own silence after the provider's chunk, so check that the chunk is there.
+    assert b"\x02\x00" * 800 in b"".join(f.audio for f in audio)
+    texts = [json.loads(m) for m in sockets[0].sent]
+    text_msg = next(m for m in texts if m.get("transcript"))
+    assert text_msg["transcript"] == "Your visit is confirmed."
+    assert text_msg["model_id"] == "sonic-3.6-2026-08-27"
+
+
+@respx.mock(assert_all_called=True)
+async def test_openai_tts_text_in_gives_audio_out(creds, respx_mock) -> None:
+    pcm = b"\x03\x00" * 1200
+    route = respx_mock.post("https://api.openai.com/v1/audio/speech").mock(
+        return_value=httpx.Response(200, content=pcm, headers={"content-type": "audio/pcm"})
+    )
+    svc = build_tts_provider("openai", configured_settings=creds, sample_rate=24000)
+
+    down = await _run_through(svc, [TTSSpeakFrame(text="Hello.")])
+
+    assert route.called
+    audio = b"".join(f.audio for f in down if isinstance(f, TTSAudioRawFrame))
+    assert audio == pcm
+
+
+# ---------------------------------------------------------------------------
+# Azure and Google: the SDK client classes are replaced; Pipecat's service classes run for real.
+# ---------------------------------------------------------------------------
+
+
+class _Signal:
+    """Minimal stand-in for the Speech SDK's event signal: `connect(handler)` and `fire(event)`."""
+
+    def __init__(self) -> None:
+        self._handlers: list = []
+
+    def connect(self, handler) -> None:
+        self._handlers.append(handler)
+
+    def fire(self, event) -> None:
+        for handler in list(self._handlers):
+            handler(event)
+
+
+class _AzureAudioBus:
+    """Records the bytes Pipecat writes to the Speech SDK's push stream, and tells the recognizer."""
+
+    def __init__(self) -> None:
+        self.written = 0
+        self.recognizer = None
+
+
+def _make_azure_stream_class(bus: _AzureAudioBus):
+    from azure.cognitiveservices.speech.audio import PushAudioInputStream
+
+    class _RecordingPushStream(PushAudioInputStream):
+        """The real SDK stream class. Each write is counted, then the recognizer is told."""
+
+        def write(self, data):
+            bus.written += len(data)
+            super().write(data)
+            if bus.recognizer is not None:
+                bus.recognizer.on_audio(bus.written)
+
+    return _RecordingPushStream
+
+
+class _FakeAzureRecognizer:
+    """Stands in for the Speech SDK's `SpeechRecognizer` (network only). It recognizes once it has
+    heard a quarter second of audio, the way the service returns a result after speech."""
+
+    THRESHOLD_BYTES = 4000  # 0.25 s of 8 kHz 16-bit mono
+
+    def __init__(self, speech_config, audio_config=None, bus: _AzureAudioBus | None = None) -> None:
+        from azure.cognitiveservices.speech import ResultReason
+
+        self.speech_config = speech_config
+        self.recognizing = _Signal()
+        self.recognized = _Signal()
+        self._bus = bus
+        self._reason = ResultReason
+        self._interim_sent = False
+        self._final_sent = False
+        self.stopped = False
+        bus.recognizer = self
+
+    def start_continuous_recognition_async(self):
+        return None
+
+    def stop_continuous_recognition_async(self):
+        self.stopped = True
+        return None
+
+    def on_audio(self, total: int) -> None:
+        if not self._interim_sent and total > 0:
+            self._interim_sent = True
+            self.recognizing.fire(
+                SimpleNamespace(
+                    result=SimpleNamespace(
+                        reason=self._reason.RecognizingSpeech, text="hello", language="en-US"
+                    )
+                )
+            )
+        if not self._final_sent and total >= self.THRESHOLD_BYTES:
+            self._final_sent = True
+            self.recognized.fire(
+                SimpleNamespace(
+                    result=SimpleNamespace(
+                        reason=self._reason.RecognizedSpeech,
+                        text="hello from azure",
+                        language="en-US",
+                    )
+                )
+            )
+
+
+async def test_azure_audio_in_gives_a_transcript_out(monkeypatch, creds) -> None:
+    import pipecat.services.azure.stt as azure_stt
+
+    bus = _AzureAudioBus()
+    monkeypatch.setattr(azure_stt, "PushAudioInputStream", _make_azure_stream_class(bus))
+    monkeypatch.setattr(
+        azure_stt,
+        "SpeechRecognizer",
+        lambda speech_config, audio_config: _FakeAzureRecognizer(
+            speech_config, audio_config, bus=bus
+        ),
+    )
+    svc = build_stt_provider("azure", configured_settings=creds, sample_rate=8000)
+    assert isinstance(svc, azure_stt.AzureSTTService)
+
+    frames = await _run_until(
+        svc,
+        [_pcm_frame(0.5, 8000)],
+        done=lambda fs: any(isinstance(f, TranscriptionFrame) for f in fs),
+    )
+    texts = [f.text for f in frames if isinstance(f, TranscriptionFrame)]
+    assert texts == ["hello from azure"]
+    assert bus.written == 8000  # 0.5 s of 8 kHz PCM16 mono: every byte reached the SDK stream
+    assert any(isinstance(f, InterimTranscriptionFrame) for f in frames)
+
+
+class _FakeAzureSynthesizer:
+    """Stands in for the Speech SDK's `SpeechSynthesizer` (network only)."""
+
+    instances: list = []
+
+    def __init__(self, speech_config, audio_config=None) -> None:
+        self.speech_config = speech_config
+        self.synthesizing = _Signal()
+        self.synthesis_completed = _Signal()
+        self.synthesis_canceled = _Signal()
+        self.ssml: list[str] = []
+        _FakeAzureSynthesizer.instances.append(self)
+
+    def speak_ssml_async(self, ssml: str):
+        from azure.cognitiveservices.speech import ResultReason
+
+        self.ssml.append(ssml)
+        pcm = b"\x02\x00" * 1200
+        for start in range(0, len(pcm), 960):
+            self.synthesizing.fire(
+                SimpleNamespace(
+                    result=SimpleNamespace(
+                        reason=ResultReason.SynthesizingAudio, audio_data=pcm[start : start + 960]
+                    )
+                )
+            )
+        self.synthesis_completed.fire(
+            SimpleNamespace(result=SimpleNamespace(reason=ResultReason.SynthesizingAudioCompleted))
+        )
+        return None
+
+
+async def test_azure_text_in_gives_audio_out(monkeypatch, creds) -> None:
+    import pipecat.services.azure.tts as azure_tts
+
+    _FakeAzureSynthesizer.instances.clear()
+    monkeypatch.setattr(azure_tts, "SpeechSynthesizer", _FakeAzureSynthesizer)
+    svc = build_tts_provider("azure", configured_settings=creds, sample_rate=8000)
+    assert isinstance(svc, azure_tts.AzureTTSService)
+
+    frames = await _run_until(
+        svc,
+        [TTSSpeakFrame("Your appointment is confirmed.")],
+        done=lambda fs: any(isinstance(f, TTSStoppedFrame) for f in fs),
+    )
+    audio = b"".join(f.audio for f in frames if isinstance(f, TTSAudioRawFrame))
+    assert audio == b"\x02\x00" * 1200
+    synth = _FakeAzureSynthesizer.instances[-1]
+    assert synth.ssml, "the service must send SSML to the SDK"
+    assert "Your appointment is confirmed." in synth.ssml[0]
+    assert svc._voice_id in synth.ssml[0]
+
+
+class _FakeSpeechAsyncClient:
+    """Stands in for `google.cloud.speech_v2.SpeechAsyncClient` (network only)."""
+
+    instances: list = []
+
+    def __init__(self, credentials=None, client_options=None) -> None:
+        self.credentials = credentials
+        self.requests: list = []
+        _FakeSpeechAsyncClient.instances.append(self)
+
+    async def streaming_recognize(self, requests):
+        return self._responses(requests)
+
+    async def _responses(self, requests):
+        from google.cloud.speech_v2.types import cloud_speech
+
+        heard = 0
+        async for request in requests:
+            self.requests.append(request)
+            if request.audio:
+                heard += len(request.audio)
+                if heard >= 4000:
+                    yield cloud_speech.StreamingRecognizeResponse(
+                        results=[
+                            cloud_speech.StreamingRecognitionResult(
+                                alternatives=[
+                                    cloud_speech.SpeechRecognitionAlternative(
+                                        transcript="hello from google", confidence=0.9
+                                    )
+                                ],
+                                is_final=True,
+                            )
+                        ]
+                    )
+                    return
+
+
+async def test_google_audio_in_gives_a_transcript_out(monkeypatch, creds) -> None:
+    import pipecat.services.google.stt as google_stt
+    from google.cloud.speech_v2.types import cloud_speech
+
+    _FakeSpeechAsyncClient.instances.clear()
+    monkeypatch.setattr(google_stt.speech_v2, "SpeechAsyncClient", _FakeSpeechAsyncClient)
+    svc = build_stt_provider("google", configured_settings=creds, sample_rate=8000)
+    assert isinstance(svc, google_stt.GoogleSTTService)
+
+    frames = await _run_until(
+        svc,
+        [_pcm_frame(0.5, 8000)],
+        done=lambda fs: any(isinstance(f, TranscriptionFrame) for f in fs),
+    )
+    texts = [f.text for f in frames if isinstance(f, TranscriptionFrame)]
+    assert texts == ["hello from google"]
+
+    client = _FakeSpeechAsyncClient.instances[-1]
+    config_request = client.requests[0]
+    assert config_request.recognizer.endswith("/recognizers/_")
+    assert config_request.recognizer.startswith("projects/vd-test-project/")
+    explicit = config_request.streaming_config.config.explicit_decoding_config
+    assert explicit.encoding == cloud_speech.ExplicitDecodingConfig.AudioEncoding.LINEAR16
+    assert explicit.sample_rate_hertz == 8000
+    assert explicit.audio_channel_count == 1
+    assert config_request.streaming_config.config.model == svc._settings["model"]
+    assert (
+        list(config_request.streaming_config.config.language_codes)
+        == svc._settings["language_codes"]
+    )
+
+
+class _FakeTextToSpeechClient:
+    """Stands in for `google.cloud.texttospeech_v1.TextToSpeechAsyncClient` (network only).
+
+    `GoogleTTSService` is Pipecat's streaming class, so the fake implements `streaming_synthesize`.
+    """
+
+    instances: list = []
+
+    def __init__(self, credentials=None, **_kwargs) -> None:
+        self.requests: list = []
+        _FakeTextToSpeechClient.instances.append(self)
+
+    async def streaming_synthesize(self, requests):
+        return self._responses(requests)
+
+    async def _responses(self, requests):
+        from google.cloud import texttospeech_v1
+
+        async for request in requests:
+            self.requests.append(request)
+        pcm = b"\x03\x00" * 900
+        # Two responses, as the streaming service sends them.
+        for part in (pcm[: len(pcm) // 2], pcm[len(pcm) // 2 :]):
+            yield texttospeech_v1.StreamingSynthesizeResponse(audio_content=part)
+
+
+async def test_google_text_in_gives_audio_out(monkeypatch, creds) -> None:
+    import pipecat.services.google.tts as google_tts
+    from google.cloud import texttospeech_v1
+
+    _FakeTextToSpeechClient.instances.clear()
+    monkeypatch.setattr(
+        google_tts.texttospeech_v1, "TextToSpeechAsyncClient", _FakeTextToSpeechClient
+    )
+    svc = build_tts_provider("google", configured_settings=creds, sample_rate=8000)
+    assert isinstance(svc, google_tts.GoogleTTSService)
+
+    frames = await _run_until(
+        svc,
+        [TTSSpeakFrame("Please hold for one moment.")],
+        done=lambda fs: any(isinstance(f, TTSStoppedFrame) for f in fs),
+    )
+    audio = b"".join(f.audio for f in frames if isinstance(f, TTSAudioRawFrame))
+    assert audio == b"\x03\x00" * 900
+
+    client = _FakeTextToSpeechClient.instances[-1]
+    config_request, text_request = client.requests[0], client.requests[1]
+    assert text_request.input.text == "Please hold for one moment."
+    streaming_audio = config_request.streaming_config.streaming_audio_config
+    assert streaming_audio.audio_encoding == texttospeech_v1.AudioEncoding.PCM
+    assert streaming_audio.sample_rate_hertz == 8000
+    assert config_request.streaming_config.voice.name == svc._voice_id
+
+
+# ---------------------------------------------------------------------------
+# Deepgram STT, Deepgram TTS and ElevenLabs TTS: the last three selectable providers.
+# ---------------------------------------------------------------------------
+
+
+class _FakeDeepgramConnection:
+    """Stands in for the Deepgram SDK's live listen socket (network only)."""
+
+    def __init__(self) -> None:
+        self.handlers: dict = {}
+        self.started_with: dict | None = None
+        self.received = 0
+        self.fired = False
+        self.finished = False
+
+    def on(self, event, handler) -> None:
+        self.handlers[event] = handler
+
+    async def start(self, options=None, addons=None) -> bool:
+        self.started_with = options
+        return True
+
+    async def is_connected(self) -> bool:
+        return True
+
+    async def send(self, data) -> None:
+        from deepgram import LiveTranscriptionEvents
+
+        self.received += len(data)
+        if self.received >= 4000 and not self.fired:
+            self.fired = True
+            result = SimpleNamespace(
+                is_final=True,
+                channel=SimpleNamespace(
+                    alternatives=[SimpleNamespace(transcript="hello from deepgram", languages=[])]
+                ),
+            )
+            await self.handlers[LiveTranscriptionEvents.Transcript](self, result=result)
+
+    async def finish(self) -> None:
+        self.finished = True
+
+
+class _FakeDeepgramClient:
+    """Stands in for `deepgram.DeepgramClient` (network only)."""
+
+    instances: list = []
+
+    def __init__(self, api_key, config=None) -> None:
+        self.api_key = api_key
+        self.connection = _FakeDeepgramConnection()
+        self.listen = SimpleNamespace(
+            asyncwebsocket=SimpleNamespace(v=lambda version: self.connection)
+        )
+        _FakeDeepgramClient.instances.append(self)
+
+
+async def test_deepgram_audio_in_gives_a_transcript_out(monkeypatch, creds) -> None:
+    import pipecat.services.deepgram.stt as deepgram_stt
+
+    _FakeDeepgramClient.instances.clear()
+    monkeypatch.setattr(deepgram_stt, "DeepgramClient", _FakeDeepgramClient)
+    svc = build_stt_provider("deepgram", configured_settings=creds, sample_rate=8000)
+    assert isinstance(svc, deepgram_stt.DeepgramSTTService)
+
+    frames = await _run_until(
+        svc,
+        [_pcm_frame(0.5, 8000)],
+        done=lambda fs: any(isinstance(f, TranscriptionFrame) for f in fs),
+    )
+    texts = [f.text for f in frames if isinstance(f, TranscriptionFrame)]
+    assert texts == ["hello from deepgram"]
+
+    connection = _FakeDeepgramClient.instances[-1].connection
+    # The live options Deepgram receives describe the audio we send: 8 kHz PCM16, not mu-law.
+    assert connection.started_with["encoding"] == "linear16"
+    assert connection.started_with["sample_rate"] == 8000
+    assert connection.received == 8000
+
+
+async def test_deepgram_text_in_gives_audio_out(monkeypatch, creds) -> None:
+    import httpx
+    import respx
+
+    pcm = b"\x05\x00" * 800
+    with respx.mock(assert_all_called=True) as mock_http:
+        route = mock_http.post(url__startswith="https://api.deepgram.com/v1/speak").mock(
+            return_value=httpx.Response(200, content=pcm)
+        )
+        svc = build_tts_provider("deepgram", configured_settings=creds, sample_rate=8000)
+        frames = await _run_until(
+            svc,
+            [TTSSpeakFrame("Your visit is confirmed.")],
+            done=lambda fs: any(isinstance(f, TTSStoppedFrame) for f in fs),
+        )
+
+    audio = b"".join(f.audio for f in frames if isinstance(f, TTSAudioRawFrame))
+    assert audio == pcm
+    request = route.calls.last.request
+    query = request.url.params
+    assert query["encoding"] == "linear16"
+    assert query["sample_rate"] == "8000"
+    assert query["container"] == "none"
+    assert query["model"] == svc._voice_id
+    assert json.loads(request.content) == {"text": "Your visit is confirmed."}
+
+
+class _FakeElevenLabsSocket:
+    """ElevenLabs answers each text message with base64 PCM for its context, then `isFinal`."""
+
+    state = State.OPEN
+
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+        self._inbox: asyncio.Queue = asyncio.Queue()
+
+    async def send(self, data: str) -> None:
+        self.sent.append(data)
+        msg = json.loads(data)
+        context_id = msg.get("context_id")
+        if msg.get("text", "").strip():
+            pcm = b"\x04\x00" * 800
+            await self._inbox.put(
+                json.dumps(
+                    {
+                        "contextId": context_id,
+                        "audio": base64.b64encode(pcm).decode(),
+                        "isFinal": False,
+                    }
+                )
+            )
+        if msg.get("flush") or msg.get("close_context"):
+            await self._inbox.put(json.dumps({"contextId": context_id, "isFinal": True}))
+
+    async def close(self) -> None:
+        await self._inbox.put(None)
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        item = await self._inbox.get()
+        if item is None:
+            raise StopAsyncIteration
+        return item
+
+
+async def test_elevenlabs_text_in_gives_audio_out(monkeypatch, creds) -> None:
+    import pipecat.services.elevenlabs.tts as elevenlabs_tts
+
+    sockets: list[tuple[str, dict, _FakeElevenLabsSocket]] = []
+
+    async def fake_connect(url, **kwargs):
+        ws = _FakeElevenLabsSocket()
+        sockets.append((url, kwargs.get("additional_headers") or {}, ws))
+        return ws
+
+    monkeypatch.setattr(elevenlabs_tts, "websocket_connect", fake_connect)
+    svc = build_tts_provider("elevenlabs", configured_settings=creds, sample_rate=8000)
+    assert isinstance(svc, elevenlabs_tts.ElevenLabsTTSService)
+
+    frames = await _run_until(
+        svc,
+        [TTSSpeakFrame("Your visit is confirmed.")],
+        done=lambda fs: any(isinstance(f, TTSAudioRawFrame) for f in fs),
+    )
+    audio = b"".join(f.audio for f in frames if isinstance(f, TTSAudioRawFrame))
+    assert b"\x04\x00" * 800 in audio
+
+    url, headers, ws = sockets[0]
+    assert "/v1/text-to-speech/" in url
+    assert f"model_id={svc.model_name}" in url
+    assert "output_format=pcm_8000" in url
+    assert headers.get("xi-api-key") == "el-test"
+    messages = [json.loads(m) for m in ws.sent]
+    init = messages[0]
+    assert init["text"] == " " and "context_id" in init
+    text_msg = next(m for m in messages if m.get("text", "").strip())
+    assert text_msg["text"].strip() == "Your visit is confirmed."
+    assert text_msg["context_id"] == init["context_id"]

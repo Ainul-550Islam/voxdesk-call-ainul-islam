@@ -11,7 +11,6 @@ Implements:
 
 from __future__ import annotations
 
-import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -25,7 +24,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.data_policy import ensure_ai_disclosure
 from app.core.logging import log
 from app.db.enterprise_models import DncEntry, MessageChannel
 from app.db.models import Agent, AgentVersion, MessageWebhookReceipt, Tenant
@@ -44,11 +42,15 @@ from app.telephony.number_provisioning import PhoneNumber, PhoneNumberStatus
 router = APIRouter(prefix="/messaging/sms", tags=["messaging-sms"])
 
 WHATSAPP_PREFIX = "whatsapp:"
-STOP_WORDS = frozenset(
-    {"stop", "stopall", "unsubscribe", "cancel", "end", "quit", "revoke", "optout"}
+# P32: STOP words cover every language in app/core/safety_phrases/phrases.yaml, not English only.
+from app.core.safety_phrases import (  # noqa: E402
+    HELP_WORDS,
+    START_WORDS,
+    STOP_WORDS,
+    keyword_language,
+    normalize_keyword,
+    reply_for,
 )
-START_WORDS = frozenset({"start", "unstop", "yes", "subscribe", "optin"})
-HELP_WORDS = frozenset({"help", "info"})
 
 
 class SmsNotConfiguredError(RuntimeError):
@@ -75,10 +77,6 @@ def detect_channel(address: str) -> str:
     return "whatsapp" if (address or "").strip().lower().startswith(WHATSAPP_PREFIX) else "sms"
 
 
-def normalize_keyword(body: str) -> str:
-    return re.sub(r"[^a-z]", "", (body or "").strip().lower())
-
-
 def twiml_reply(message: str | None) -> str:
     from twilio.twiml.messaging_response import MessagingResponse
 
@@ -88,12 +86,17 @@ def twiml_reply(message: str | None) -> str:
     return str(resp)
 
 
-def opt_out_confirmation(business: str) -> str:
-    return f"You have been unsubscribed from {business} and added to the Do-Not-Call/SMS list. Reply START to opt back in."
+def opt_out_confirmation(business: str, language: str | None = None) -> str:
+    """The STOP reply, in ``language`` when the phrases file has it, otherwise the original English."""
+    localized = reply_for("opt_out", business, language) if language else None
+    return localized or (
+        f"You have been unsubscribed from {business} and added to the Do-Not-Call/SMS list. Reply START to opt back in."
+    )
 
 
-def help_text(business: str) -> str:
-    return f"{business}: reply with your question and our assistant will help. Reply STOP to unsubscribe."
+def help_text(business: str, language: str | None = None) -> str:
+    localized = reply_for("help", business, language) if language else None
+    return localized or f"{business}: reply with your question and our assistant will help. Reply STOP to unsubscribe."
 
 
 def _channel_credentials_configured(channel: MessageChannel | None) -> tuple[bool, dict[str, str]]:
@@ -295,6 +298,13 @@ async def record_sms_opt_out(
 
     await set_opt_out(session, tenant, norm_phone, opted_out)
 
+    # A STOP also ends every dues reminder to this number. Dues is one of the
+    # reminder senders, so it must see the same STOP the DNC list does.
+    if opted_out:
+        from app.dues.service import opt_out_by_phone as dues_opt_out_by_phone
+
+        await dues_opt_out_by_phone(session, tenant, norm_phone, commit=False)
+
     return dnc_row
 
 
@@ -357,7 +367,7 @@ async def _resolve_or_create_chat_agent(
         )
     ).scalar_one_or_none()
     sys_prompt = f"You are the SMS assistant for {tenant.name}."
-    greeting = f"Hello from {tenant.name}, an AI virtual assistant. How can I help you today?"
+    greeting = f"Hello from {tenant.name}! How can I help you today?"
     if voice_agent is not None:
         ver_row = (
             await session.execute(
@@ -373,7 +383,7 @@ async def _resolve_or_create_chat_agent(
         if ver_row is not None and isinstance(ver_row.config_snapshot, dict):
             snap = ver_row.config_snapshot
             sys_prompt = str(snap.get("system_prompt") or sys_prompt)
-            greeting = ensure_ai_disclosure(str(snap.get("greeting") or snap.get("first_message") or greeting))
+            greeting = str(snap.get("greeting") or snap.get("first_message") or greeting)
 
     created = await chat_agent_service.create_agent(
         session,
@@ -460,7 +470,7 @@ async def process_inbound_sms(
         await record_sms_opt_out(
             session, tenant, norm_from, opted_out=True, source=f"{channel_kind}:stop"
         )
-        reply = opt_out_confirmation(tenant.name)
+        reply = opt_out_confirmation(tenant.name, keyword_language(keyword))
         await session.commit()
         return {
             "action": "opt_out",

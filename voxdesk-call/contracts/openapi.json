@@ -441,64 +441,6 @@
         "title": "AddTicketCommentRequest",
         "type": "object"
       },
-      "AddedOut": {
-        "properties": {
-          "channel": {
-            "title": "Channel",
-            "type": "string"
-          },
-          "code_sent": {
-            "title": "Code Sent",
-            "type": "boolean"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "destination": {
-            "title": "Destination",
-            "type": "string"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "verified": {
-            "title": "Verified",
-            "type": "boolean"
-          },
-          "verified_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Verified At"
-          }
-        },
-        "required": [
-          "id",
-          "channel",
-          "destination",
-          "enabled",
-          "verified",
-          "verified_at",
-          "created_at",
-          "code_sent"
-        ],
-        "title": "AddedOut",
-        "type": "object"
-      },
       "AdvanceIn": {
         "properties": {
           "note": {
@@ -3041,24 +2983,6 @@
         "title": "ApprovalRequest",
         "type": "object"
       },
-      "ApproveIn": {
-        "properties": {
-          "fact_indices": {
-            "items": {
-              "type": "integer"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Fact Indices",
-            "type": "array"
-          }
-        },
-        "required": [
-          "fact_indices"
-        ],
-        "title": "ApproveIn",
-        "type": "object"
-      },
       "ArchiveAgentIn": {
         "additionalProperties": false,
         "properties": {
@@ -4507,6 +4431,135 @@
         "title": "BacktestRequest",
         "type": "object"
       },
+      "BalanceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "currency": {
+            "default": "BDT",
+            "maxLength": 3,
+            "minLength": 3,
+            "title": "Currency",
+            "type": "string"
+          },
+          "customer_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "customer_phone": {
+            "maxLength": 32,
+            "minLength": 7,
+            "title": "Customer Phone",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_name",
+          "customer_phone",
+          "amount_cents",
+          "due_date"
+        ],
+        "title": "BalanceIn",
+        "type": "object"
+      },
+      "BalanceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "title": "Amount Cents",
+            "type": "integer"
+          },
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "customer_phone": {
+            "title": "Customer Phone",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "opted_out": {
+            "title": "Opted Out",
+            "type": "boolean"
+          },
+          "promise_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promise Date"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "customer_name",
+          "customer_phone",
+          "amount_cents",
+          "currency",
+          "due_date",
+          "status",
+          "promise_date",
+          "attempts",
+          "last_attempt_at",
+          "opted_out",
+          "created_at"
+        ],
+        "title": "BalanceOut",
+        "type": "object"
+      },
       "BaselineInput": {
         "additionalProperties": false,
         "properties": {
@@ -5672,11 +5725,6 @@
           },
           "From": {
             "title": "From",
-            "type": "string"
-          },
-          "StirVerstat": {
-            "default": "",
-            "title": "Stirverstat",
             "type": "string"
           },
           "To": {
@@ -14469,6 +14517,19 @@
         "title": "DispositionWriteback",
         "type": "object"
       },
+      "DisputeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "DisputeIn",
+        "type": "object"
+      },
       "DncAddRequest": {
         "additionalProperties": false,
         "properties": {
@@ -15086,76 +15147,50 @@
         "title": "DraftCreate",
         "type": "object"
       },
-      "DraftOut": {
+      "DraftIn": {
         "properties": {
-          "approved_facts": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Approved Facts",
-            "type": "array"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
+          "body": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Body",
             "type": "string"
           },
-          "error": {
-            "title": "Error",
-            "type": "string"
-          },
-          "facts": {
-            "items": {
-              "$ref": "#/components/schemas/FactOut"
-            },
-            "title": "Facts",
-            "type": "array"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "pages_visited": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Pages Visited",
-            "type": "array"
-          },
-          "published_at": {
+          "environment_id": {
             "anyOf": [
               {
-                "format": "date-time",
+                "format": "uuid",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Published At"
+            "title": "Environment Id"
           },
-          "source_url": {
-            "title": "Source Url",
+          "prompt_key": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Prompt Key",
             "type": "string"
           },
-          "status": {
-            "title": "Status",
-            "type": "string"
+          "tenant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id"
           }
         },
         "required": [
-          "id",
-          "source_url",
-          "status",
-          "error",
-          "pages_visited",
-          "facts",
-          "approved_facts",
-          "created_at",
-          "published_at"
+          "prompt_key",
+          "body"
         ],
-        "title": "DraftOut",
+        "title": "DraftIn",
         "type": "object"
       },
       "DryRun": {
@@ -15779,19 +15814,6 @@
         "title": "EnableRequest",
         "type": "object"
       },
-      "EnabledIn": {
-        "properties": {
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled"
-        ],
-        "title": "EnabledIn",
-        "type": "object"
-      },
       "EnrollOut": {
         "properties": {
           "digits": {
@@ -15860,89 +15882,6 @@
           "call_id"
         ],
         "title": "EntryBody",
-        "type": "object"
-      },
-      "EntryIn": {
-        "properties": {
-          "list_kind": {
-            "enum": [
-              "allow",
-              "block"
-            ],
-            "title": "List Kind",
-            "type": "string"
-          },
-          "phone": {
-            "maxLength": 32,
-            "minLength": 6,
-            "title": "Phone",
-            "type": "string"
-          },
-          "reason": {
-            "default": "",
-            "maxLength": 120,
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "phone",
-          "list_kind"
-        ],
-        "title": "EntryIn",
-        "type": "object"
-      },
-      "EntryOut": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "list_kind": {
-            "title": "List Kind",
-            "type": "string"
-          },
-          "phone": {
-            "title": "Phone",
-            "type": "string"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "removed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Removed At"
-          },
-          "source": {
-            "title": "Source",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "phone",
-          "list_kind",
-          "reason",
-          "source",
-          "created_at",
-          "removed_at"
-        ],
-        "title": "EntryOut",
         "type": "object"
       },
       "EnvironmentAccessOut": {
@@ -16582,56 +16521,6 @@
           }
         },
         "title": "EvaluationRuleUpdateRequest",
-        "type": "object"
-      },
-      "EventOut": {
-        "properties": {
-          "call_sid": {
-            "title": "Call Sid",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "decision": {
-            "title": "Decision",
-            "type": "string"
-          },
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "from_number": {
-            "title": "From Number",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "reversed": {
-            "title": "Reversed",
-            "type": "boolean"
-          },
-          "rule": {
-            "title": "Rule",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "call_sid",
-          "from_number",
-          "decision",
-          "rule",
-          "detail",
-          "reversed",
-          "created_at"
-        ],
-        "title": "EventOut",
         "type": "object"
       },
       "EvidenceEventOut": {
@@ -17571,42 +17460,63 @@
         "title": "ExtractedFieldsWriteback",
         "type": "object"
       },
-      "FactOut": {
+      "FailsafeStatusOut": {
+        "additionalProperties": false,
         "properties": {
-          "index": {
-            "title": "Index",
+          "expected_script_mode": {
+            "title": "Expected Script Mode",
+            "type": "string"
+          },
+          "fallback_configured": {
+            "title": "Fallback Configured",
+            "type": "boolean"
+          },
+          "fallback_method": {
+            "title": "Fallback Method",
+            "type": "string"
+          },
+          "fallback_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Url"
+          },
+          "recent_rescues": {
+            "items": {
+              "$ref": "#/components/schemas/RescueOut"
+            },
+            "title": "Recent Rescues",
+            "type": "array"
+          },
+          "rescues_last_24h": {
+            "title": "Rescues Last 24H",
             "type": "integer"
           },
-          "key": {
-            "title": "Key",
-            "type": "string"
+          "staff_transfer_configured": {
+            "title": "Staff Transfer Configured",
+            "type": "boolean"
           },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "quote": {
-            "title": "Quote",
-            "type": "string"
-          },
-          "source_url": {
-            "title": "Source Url",
-            "type": "string"
-          },
-          "value": {
-            "title": "Value",
+          "twilio_number": {
+            "title": "Twilio Number",
             "type": "string"
           }
         },
         "required": [
-          "index",
-          "kind",
-          "key",
-          "value",
-          "source_url",
-          "quote"
+          "twilio_number",
+          "fallback_configured",
+          "fallback_url",
+          "fallback_method",
+          "expected_script_mode",
+          "staff_transfer_configured",
+          "rescues_last_24h",
+          "recent_rescues"
         ],
-        "title": "FactOut",
+        "title": "FailsafeStatusOut",
         "type": "object"
       },
       "FieldDiffOut": {
@@ -18176,6 +18086,46 @@
         "title": "GlossaryEntryInput",
         "type": "object"
       },
+      "GoliveRunIn": {
+        "additionalProperties": false,
+        "properties": {
+          "owner_number": {
+            "maxLength": 32,
+            "minLength": 7,
+            "title": "Owner Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_number"
+        ],
+        "title": "GoliveRunIn",
+        "type": "object"
+      },
+      "GoliveRunOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "owner_number": {
+            "title": "Owner Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "created",
+          "owner_number"
+        ],
+        "title": "GoliveRunOut",
+        "type": "object"
+      },
       "GrantDecision": {
         "properties": {
           "note": {
@@ -18662,53 +18612,6 @@
           "payload"
         ],
         "title": "ImportBody",
-        "type": "object"
-      },
-      "ImportIn": {
-        "properties": {
-          "csv": {
-            "maxLength": 20000,
-            "minLength": 1,
-            "title": "Csv",
-            "type": "string"
-          }
-        },
-        "required": [
-          "csv"
-        ],
-        "title": "ImportIn",
-        "type": "object"
-      },
-      "ImportOut": {
-        "properties": {
-          "added": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Added",
-            "type": "array"
-          },
-          "errors": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Errors",
-            "type": "array"
-          },
-          "skipped": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Skipped",
-            "type": "array"
-          }
-        },
-        "required": [
-          "added",
-          "skipped",
-          "errors"
-        ],
-        "title": "ImportOut",
         "type": "object"
       },
       "ImportRequest": {
@@ -20009,6 +19912,136 @@
         "title": "LaborRuleIn",
         "type": "object"
       },
+      "LanguageEnablementOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "missing_phrases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Phrases",
+            "type": "array"
+          },
+          "phrases_ready": {
+            "title": "Phrases Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "enabled",
+          "phrases_ready",
+          "missing_phrases"
+        ],
+        "title": "LanguageEnablementOut",
+        "type": "object"
+      },
+      "LanguageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "True once an owner has enabled the language. Enabling needs phrases_ready.",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "missing_phrases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Phrases",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phrases_ready": {
+            "description": "True when the language has every safety phrase it needs to be enabled (P32).",
+            "title": "Phrases Ready",
+            "type": "boolean"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "routable": {
+            "description": "True when a configured STT and TTS provider both list this language.",
+            "title": "Routable",
+            "type": "boolean"
+          },
+          "rtl": {
+            "title": "Rtl",
+            "type": "boolean"
+          },
+          "selected_stt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Stt"
+          },
+          "selected_tts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Tts"
+          },
+          "status": {
+            "description": "'tested' only after a passing round-trip; otherwise 'untested'.",
+            "title": "Status",
+            "type": "string"
+          },
+          "stt_providers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stt Providers",
+            "type": "array"
+          },
+          "tts_providers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tts Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "rtl",
+          "phrases_ready",
+          "enabled",
+          "status",
+          "stt_providers",
+          "tts_providers",
+          "routable"
+        ],
+        "title": "LanguageOut",
+        "type": "object"
+      },
       "LanguagePayload": {
         "additionalProperties": false,
         "properties": {
@@ -20034,6 +20067,65 @@
           }
         },
         "title": "LanguagePayload",
+        "type": "object"
+      },
+      "LanguagesCatalogOut": {
+        "additionalProperties": false,
+        "properties": {
+          "distinct_languages": {
+            "description": "Distinct base languages across all provider lists (regional variants folded).",
+            "title": "Distinct Languages",
+            "type": "integer"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageOut"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderStatusOut"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "routable_count": {
+            "title": "Routable Count",
+            "type": "integer"
+          },
+          "tested_count": {
+            "title": "Tested Count",
+            "type": "integer"
+          },
+          "untested_count": {
+            "title": "Untested Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "languages",
+          "providers",
+          "distinct_languages",
+          "tested_count",
+          "untested_count",
+          "routable_count",
+          "generated_at",
+          "notes"
+        ],
+        "title": "LanguagesCatalogOut",
         "type": "object"
       },
       "LeadBody": {
@@ -21887,6 +21979,74 @@
         ],
         "title": "MemoryValueType",
         "type": "string"
+      },
+      "MenuItemIn": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "default": "general",
+            "maxLength": 64,
+            "title": "Category",
+            "type": "string"
+          },
+          "in_stock": {
+            "default": true,
+            "title": "In Stock",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "price_cents": {
+            "maximum": 10000000.0,
+            "minimum": 1.0,
+            "title": "Price Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "price_cents"
+        ],
+        "title": "MenuItemIn",
+        "type": "object"
+      },
+      "MenuItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "in_stock": {
+            "title": "In Stock",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price_cents": {
+            "title": "Price Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "price_cents",
+          "category",
+          "in_stock"
+        ],
+        "title": "MenuItemOut",
+        "type": "object"
       },
       "MergeBody": {
         "properties": {
@@ -23842,6 +24002,54 @@
         "title": "OperatingHoursPayload",
         "type": "object"
       },
+      "OrderOut": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "customer_phone": {
+            "title": "Customer Phone",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total_cents": {
+            "title": "Total Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "total_cents",
+          "customer_name",
+          "customer_phone",
+          "created_at",
+          "lines"
+        ],
+        "title": "OrderOut",
+        "type": "object"
+      },
       "OrganizationCreate": {
         "properties": {
           "name": {
@@ -24825,6 +25033,21 @@
           "user_id"
         ],
         "title": "OwnerBody",
+        "type": "object"
+      },
+      "PaymentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_cents": {
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount_cents"
+        ],
+        "title": "PaymentIn",
         "type": "object"
       },
       "PhoneCallTestRequest": {
@@ -25976,84 +26199,6 @@
         "title": "PreferenceCheckRequest",
         "type": "object"
       },
-      "PreferenceIn": {
-        "properties": {
-          "channel": {
-            "enum": [
-              "sms",
-              "whatsapp",
-              "email"
-            ],
-            "title": "Channel",
-            "type": "string"
-          },
-          "destination": {
-            "maxLength": 320,
-            "minLength": 3,
-            "title": "Destination",
-            "type": "string"
-          }
-        },
-        "required": [
-          "channel",
-          "destination"
-        ],
-        "title": "PreferenceIn",
-        "type": "object"
-      },
-      "PreferenceOut": {
-        "properties": {
-          "channel": {
-            "title": "Channel",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "destination": {
-            "title": "Destination",
-            "type": "string"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "verified": {
-            "title": "Verified",
-            "type": "boolean"
-          },
-          "verified_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Verified At"
-          }
-        },
-        "required": [
-          "id",
-          "channel",
-          "destination",
-          "enabled",
-          "verified",
-          "verified_at",
-          "created_at"
-        ],
-        "title": "PreferenceOut",
-        "type": "object"
-      },
       "PreviewBody": {
         "properties": {
           "queue_id": {
@@ -26250,6 +26395,21 @@
           "priority"
         ],
         "title": "PriorityRequest",
+        "type": "object"
+      },
+      "PromiseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "promise_date": {
+            "format": "date",
+            "title": "Promise Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "promise_date"
+        ],
+        "title": "PromiseIn",
         "type": "object"
       },
       "PromotePayload": {
@@ -26657,6 +26817,42 @@
           "selectable"
         ],
         "title": "ProviderStateOut",
+        "type": "object"
+      },
+      "ProviderStatusOut": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "configured": {
+            "description": "Credentials are present in deployment settings.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "selectable": {
+            "description": "Configured and not unavailable here. Only selectable providers take calls.",
+            "title": "Selectable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "provider",
+          "configured",
+          "selectable"
+        ],
+        "title": "ProviderStatusOut",
         "type": "object"
       },
       "ProvisionRequest": {
@@ -28331,86 +28527,6 @@
         "title": "PublicWidgetVoiceBootstrapRequest",
         "type": "object"
       },
-      "PublishOut": {
-        "properties": {
-          "approved_facts": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Approved Facts",
-            "type": "array"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "error": {
-            "title": "Error",
-            "type": "string"
-          },
-          "facts": {
-            "items": {
-              "$ref": "#/components/schemas/FactOut"
-            },
-            "title": "Facts",
-            "type": "array"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "pages_visited": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Pages Visited",
-            "type": "array"
-          },
-          "published_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Published At"
-          },
-          "published_keys": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Published Keys",
-            "type": "array"
-          },
-          "source_url": {
-            "title": "Source Url",
-            "type": "string"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "source_url",
-          "status",
-          "error",
-          "pages_visited",
-          "facts",
-          "approved_facts",
-          "created_at",
-          "published_at",
-          "published_keys"
-        ],
-        "title": "PublishOut",
-        "type": "object"
-      },
       "PublishPayload": {
         "additionalProperties": false,
         "properties": {
@@ -29834,6 +29950,88 @@
           "starts_at_local"
         ],
         "title": "RescheduleIn",
+        "type": "object"
+      },
+      "RescueOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "reason",
+          "mode",
+          "call_id"
+        ],
+        "title": "RescueOut",
+        "type": "object"
+      },
+      "ReservationOut": {
+        "additionalProperties": false,
+        "properties": {
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "customer_phone": {
+            "title": "Customer Phone",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "party_size": {
+            "title": "Party Size",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "table_label": {
+            "title": "Table Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "customer_name",
+          "customer_phone",
+          "party_size",
+          "starts_at",
+          "table_label",
+          "status"
+        ],
+        "title": "ReservationOut",
         "type": "object"
       },
       "ResetConfirmIn": {
@@ -31732,6 +31930,65 @@
         "title": "Rotation",
         "type": "object"
       },
+      "RoundtripOut": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "string"
+          },
+          "heard": {
+            "title": "Heard",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stt_provider": {
+            "title": "Stt Provider",
+            "type": "string"
+          },
+          "threshold_note": {
+            "title": "Threshold Note",
+            "type": "string"
+          },
+          "tts_provider": {
+            "title": "Tts Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "stt_provider",
+          "tts_provider",
+          "expected",
+          "heard",
+          "score",
+          "passed",
+          "status",
+          "checked_at",
+          "threshold_note"
+        ],
+        "title": "RoundtripOut",
+        "type": "object"
+      },
       "RouteEvidence": {
         "additionalProperties": false,
         "properties": {
@@ -33507,153 +33764,6 @@
           "environment_id"
         ],
         "title": "SelectBody",
-        "type": "object"
-      },
-      "SelftestIn": {
-        "properties": {
-          "agent_id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "agent_kind": {
-            "default": "voice",
-            "pattern": "^(voice|chat)$",
-            "title": "Agent Kind",
-            "type": "string"
-          },
-          "agent_version_number": {
-            "minimum": 1.0,
-            "title": "Agent Version Number",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "agent_id",
-          "agent_version_number"
-        ],
-        "title": "SelftestIn",
-        "type": "object"
-      },
-      "SelftestItemOut": {
-        "properties": {
-          "expected": {
-            "title": "Expected",
-            "type": "string"
-          },
-          "fact_index": {
-            "title": "Fact Index",
-            "type": "integer"
-          },
-          "passed": {
-            "title": "Passed",
-            "type": "boolean"
-          },
-          "question": {
-            "title": "Question",
-            "type": "string"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "reply": {
-            "title": "Reply",
-            "type": "string"
-          },
-          "source_url": {
-            "title": "Source Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "fact_index",
-          "question",
-          "expected",
-          "source_url",
-          "reply",
-          "passed",
-          "reason"
-        ],
-        "title": "SelftestItemOut",
-        "type": "object"
-      },
-      "SelftestRunOut": {
-        "properties": {
-          "agent_id": {
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "agent_version_number": {
-            "title": "Agent Version Number",
-            "type": "integer"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "draft_id": {
-            "format": "uuid",
-            "title": "Draft Id",
-            "type": "string"
-          },
-          "error": {
-            "title": "Error",
-            "type": "string"
-          },
-          "finished_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finished At"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SelftestItemOut"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "passed": {
-            "title": "Passed",
-            "type": "integer"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "draft_id",
-          "agent_id",
-          "agent_version_number",
-          "status",
-          "total",
-          "passed",
-          "error",
-          "created_at",
-          "finished_at",
-          "items"
-        ],
-        "title": "SelftestRunOut",
         "type": "object"
       },
       "SendMessageRequest": {
@@ -37206,75 +37316,6 @@
           "name"
         ],
         "title": "TenantProfileUpdate",
-        "type": "object"
-      },
-      "TermIn": {
-        "properties": {
-          "boost": {
-            "anyOf": [
-              {
-                "maximum": 10.0,
-                "minimum": 1.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Boost"
-          },
-          "kind": {
-            "default": "other",
-            "maxLength": 16,
-            "title": "Kind",
-            "type": "string"
-          },
-          "term": {
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Term",
-            "type": "string"
-          }
-        },
-        "required": [
-          "term"
-        ],
-        "title": "TermIn",
-        "type": "object"
-      },
-      "TermOut": {
-        "properties": {
-          "boost": {
-            "title": "Boost",
-            "type": "number"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "term": {
-            "title": "Term",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "term",
-          "kind",
-          "boost",
-          "created_at"
-        ],
-        "title": "TermOut",
         "type": "object"
       },
       "TestCaseCreateRequest": {
@@ -41778,6 +41819,18 @@
         "title": "VerifyDomainIn",
         "type": "object"
       },
+      "VerifyIn": {
+        "properties": {
+          "evidence": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Evidence",
+            "type": "string"
+          }
+        },
+        "title": "VerifyIn",
+        "type": "object"
+      },
       "VerifyLicenseIn": {
         "examples": [
           {
@@ -42290,6 +42343,176 @@
           "notes"
         ],
         "title": "VoicesCatalogOut",
+        "type": "object"
+      },
+      "WaitlistIn": {
+        "additionalProperties": false,
+        "properties": {
+          "customer_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "customer_phone": {
+            "maxLength": 32,
+            "minLength": 7,
+            "title": "Customer Phone",
+            "type": "string"
+          },
+          "preferred_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred End"
+          },
+          "preferred_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Start"
+          },
+          "service": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_name",
+          "customer_phone"
+        ],
+        "title": "WaitlistIn",
+        "type": "object"
+      },
+      "WaitlistOut": {
+        "additionalProperties": false,
+        "properties": {
+          "appointment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appointment Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "customer_phone": {
+            "title": "Customer Phone",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "offer_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Expires At"
+          },
+          "offered_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered End"
+          },
+          "offered_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered Start"
+          },
+          "preferred_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred End"
+          },
+          "preferred_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Start"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "customer_name",
+          "customer_phone",
+          "service",
+          "preferred_start",
+          "preferred_end",
+          "status",
+          "offered_start",
+          "offered_end",
+          "offer_expires_at",
+          "appointment_id",
+          "created_at"
+        ],
+        "title": "WaitlistOut",
         "type": "object"
       },
       "WarmTransferBriefingRequest": {
@@ -44361,34 +44584,6 @@
         "title": "CampaignOut",
         "type": "object"
       },
-      "app__api__compliance_v2__dsar_routes__VerifyIn": {
-        "properties": {
-          "evidence": {
-            "default": "",
-            "maxLength": 200,
-            "title": "Evidence",
-            "type": "string"
-          }
-        },
-        "title": "VerifyIn",
-        "type": "object"
-      },
-      "app__api__digest_routes__VerifyIn": {
-        "properties": {
-          "code": {
-            "maxLength": 6,
-            "minLength": 6,
-            "pattern": "^\\d{6}$",
-            "title": "Code",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code"
-        ],
-        "title": "VerifyIn",
-        "type": "object"
-      },
       "app__api__environment_access_routes__PolicyBody": {
         "properties": {
           "api_keys_allowed": {
@@ -45473,52 +45668,6 @@
         "title": "SearchRequest",
         "type": "object"
       },
-      "app__api__prompt_routes__DraftIn": {
-        "properties": {
-          "body": {
-            "maxLength": 16000,
-            "minLength": 1,
-            "title": "Body",
-            "type": "string"
-          },
-          "environment_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Environment Id"
-          },
-          "prompt_key": {
-            "maxLength": 80,
-            "minLength": 2,
-            "title": "Prompt Key",
-            "type": "string"
-          },
-          "tenant_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tenant Id"
-          }
-        },
-        "required": [
-          "prompt_key",
-          "body"
-        ],
-        "title": "DraftIn",
-        "type": "object"
-      },
       "app__api__prompt_routes__PublishIn": {
         "properties": {
           "environment_kind": {
@@ -46204,21 +46353,6 @@
           "prefix"
         ],
         "title": "CredentialOut",
-        "type": "object"
-      },
-      "app__api__site_setup_routes__DraftIn": {
-        "properties": {
-          "url": {
-            "maxLength": 2048,
-            "minLength": 8,
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ],
-        "title": "DraftIn",
         "type": "object"
       },
       "app__api__skills_routes__AgentSkillBody": {
@@ -49116,6 +49250,194 @@
         "summary": "Import Agent Bundle",
         "tags": [
           "agent-portability"
+        ]
+      }
+    },
+    "/api/agents/languages": {
+      "get": {
+        "operationId": "languages_catalog_api_agents_languages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguagesCatalogOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Languages Catalog",
+        "tags": [
+          "agent-catalog"
+        ]
+      }
+    },
+    "/api/agents/languages/{code}/enable": {
+      "delete": {
+        "operationId": "languages_disable_api_agents_languages__code__enable_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageEnablementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Languages Disable",
+        "tags": [
+          "agent-catalog"
+        ]
+      },
+      "post": {
+        "operationId": "languages_enable_api_agents_languages__code__enable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageEnablementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Languages Enable",
+        "tags": [
+          "agent-catalog"
+        ]
+      }
+    },
+    "/api/agents/languages/{code}/roundtrip": {
+      "post": {
+        "operationId": "languages_roundtrip_api_agents_languages__code__roundtrip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundtripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Languages Roundtrip",
+        "tags": [
+          "agent-catalog"
         ]
       }
     },
@@ -74650,237 +74972,6 @@
         ]
       }
     },
-    "/api/digest/preferences": {
-      "get": {
-        "operationId": "list_preferences_api_digest_preferences_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PreferenceOut"
-                  },
-                  "title": "Response List Preferences Api Digest Preferences Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Preferences",
-        "tags": [
-          "digest"
-        ]
-      },
-      "post": {
-        "operationId": "add_preference_api_digest_preferences_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PreferenceIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AddedOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Add Preference",
-        "tags": [
-          "digest"
-        ]
-      }
-    },
-    "/api/digest/preferences/{pref_id}": {
-      "delete": {
-        "operationId": "delete_preference_api_digest_preferences__pref_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "pref_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Pref Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Delete Preference",
-        "tags": [
-          "digest"
-        ]
-      }
-    },
-    "/api/digest/preferences/{pref_id}/enabled": {
-      "post": {
-        "operationId": "set_enabled_api_digest_preferences__pref_id__enabled_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "pref_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Pref Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnabledIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PreferenceOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Set Enabled",
-        "tags": [
-          "digest"
-        ]
-      }
-    },
-    "/api/digest/preferences/{pref_id}/verify": {
-      "post": {
-        "operationId": "verify_preference_api_digest_preferences__pref_id__verify_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "pref_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Pref Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/app__api__digest_routes__VerifyIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PreferenceOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Verify Preference",
-        "tags": [
-          "digest"
-        ]
-      }
-    },
     "/api/domains": {
       "get": {
         "operationId": "list_domains_api_domains_get",
@@ -75195,6 +75286,298 @@
         "summary": "Verify Domain",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/dues": {
+      "get": {
+        "operationId": "list_entries_api_dues_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BalanceOut"
+                  },
+                  "title": "Response List Entries Api Dues Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Entries",
+        "tags": [
+          "dues"
+        ]
+      },
+      "post": {
+        "operationId": "add_entry_api_dues_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BalanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Entry",
+        "tags": [
+          "dues"
+        ]
+      }
+    },
+    "/api/dues/{balance_id}/dispute": {
+      "post": {
+        "operationId": "add_dispute_api_dues__balance_id__dispute_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "balance_id",
+            "required": true,
+            "schema": {
+              "title": "Balance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Dispute",
+        "tags": [
+          "dues"
+        ]
+      }
+    },
+    "/api/dues/{balance_id}/opt-out": {
+      "post": {
+        "operationId": "add_opt_out_api_dues__balance_id__opt_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "balance_id",
+            "required": true,
+            "schema": {
+              "title": "Balance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Opt Out",
+        "tags": [
+          "dues"
+        ]
+      }
+    },
+    "/api/dues/{balance_id}/payment": {
+      "post": {
+        "operationId": "add_payment_api_dues__balance_id__payment_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "balance_id",
+            "required": true,
+            "schema": {
+              "title": "Balance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Payment",
+        "tags": [
+          "dues"
+        ]
+      }
+    },
+    "/api/dues/{balance_id}/promise": {
+      "post": {
+        "operationId": "add_promise_api_dues__balance_id__promise_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "balance_id",
+            "required": true,
+            "schema": {
+              "title": "Balance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromiseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Promise",
+        "tags": [
+          "dues"
         ]
       }
     },
@@ -77073,6 +77456,79 @@
         "summary": "Status",
         "tags": [
           "gdpr"
+        ]
+      }
+    },
+    "/api/golive/last-report": {
+      "get": {
+        "operationId": "last_golive_report_api_golive_last_report_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Last Golive Report Api Golive Last Report Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Last Golive Report",
+        "tags": [
+          "golive"
+        ]
+      }
+    },
+    "/api/golive/run": {
+      "post": {
+        "operationId": "run_golive_check_api_golive_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoliveRunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoliveRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Golive Check",
+        "tags": [
+          "golive"
         ]
       }
     },
@@ -86081,6 +86537,290 @@
         "summary": "Mark Unread",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/orders": {
+      "get": {
+        "operationId": "list_orders_api_orders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderOut"
+                  },
+                  "title": "Response List Orders Api Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Orders",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/menu": {
+      "get": {
+        "operationId": "list_menu_api_orders_menu_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MenuItemOut"
+                  },
+                  "title": "Response List Menu Api Orders Menu Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Menu",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "operationId": "create_menu_item_api_orders_menu_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuItemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Menu Item",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/menu/{item_id}/stock": {
+      "patch": {
+        "operationId": "set_menu_item_stock_api_orders_menu__item_id__stock_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "in_stock",
+            "required": true,
+            "schema": {
+              "title": "In Stock",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Menu Item Stock",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/reservations": {
+      "get": {
+        "operationId": "list_reservations_api_orders_reservations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReservationOut"
+                  },
+                  "title": "Response List Reservations Api Orders Reservations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Reservations",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/reservations/{reservation_id}/cancel": {
+      "post": {
+        "operationId": "cancel_reservation_api_orders_reservations__reservation_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reservation_id",
+            "required": true,
+            "schema": {
+              "title": "Reservation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Reservation",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/cancel": {
+      "post": {
+        "operationId": "cancel_order_api_orders__order_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Order",
+        "tags": [
+          "orders"
         ]
       }
     },
@@ -95272,340 +96012,6 @@
         ]
       }
     },
-    "/api/site-setup/drafts": {
-      "get": {
-        "operationId": "list_site_setup_api_site_setup_drafts_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DraftOut"
-                  },
-                  "title": "Response List Site Setup Api Site Setup Drafts Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Site Setup",
-        "tags": [
-          "site-setup"
-        ]
-      },
-      "post": {
-        "operationId": "start_site_setup_api_site_setup_drafts_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/app__api__site_setup_routes__DraftIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DraftOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Start Site Setup",
-        "tags": [
-          "site-setup"
-        ]
-      }
-    },
-    "/api/site-setup/drafts/{draft_id}": {
-      "get": {
-        "operationId": "get_site_setup_api_site_setup_drafts__draft_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "draft_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Draft Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DraftOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Site Setup",
-        "tags": [
-          "site-setup"
-        ]
-      }
-    },
-    "/api/site-setup/drafts/{draft_id}/approve": {
-      "post": {
-        "operationId": "approve_site_setup_api_site_setup_drafts__draft_id__approve_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "draft_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Draft Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApproveIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DraftOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Approve Site Setup",
-        "tags": [
-          "site-setup"
-        ]
-      }
-    },
-    "/api/site-setup/drafts/{draft_id}/publish": {
-      "post": {
-        "operationId": "publish_site_setup_api_site_setup_drafts__draft_id__publish_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "draft_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Draft Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublishOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Publish Site Setup",
-        "tags": [
-          "site-setup"
-        ]
-      }
-    },
-    "/api/site-setup/drafts/{draft_id}/selftest": {
-      "post": {
-        "operationId": "start_selftest_api_site_setup_drafts__draft_id__selftest_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "draft_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Draft Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SelftestIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SelftestRunOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Start Selftest",
-        "tags": [
-          "site-setup"
-        ]
-      }
-    },
-    "/api/site-setup/selftests/{run_id}": {
-      "get": {
-        "operationId": "get_selftest_api_site_setup_selftests__run_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SelftestRunOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Selftest",
-        "tags": [
-          "site-setup"
-        ]
-      }
-    },
     "/api/skills": {
       "get": {
         "operationId": "get_skills_api_skills_get",
@@ -95863,206 +96269,6 @@
         "summary": "Post Agent Skill",
         "tags": [
           "skills"
-        ]
-      }
-    },
-    "/api/spam/entries": {
-      "get": {
-        "operationId": "list_entries_api_spam_entries_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/EntryOut"
-                  },
-                  "title": "Response List Entries Api Spam Entries Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Entries",
-        "tags": [
-          "spam"
-        ]
-      },
-      "post": {
-        "operationId": "add_entry_api_spam_entries_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EntryIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EntryOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Add Entry",
-        "tags": [
-          "spam"
-        ]
-      }
-    },
-    "/api/spam/entries/{entry_id}/remove": {
-      "post": {
-        "operationId": "remove_entry_api_spam_entries__entry_id__remove_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "entry_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Entry Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EntryOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Remove Entry",
-        "tags": [
-          "spam"
-        ]
-      }
-    },
-    "/api/spam/events": {
-      "get": {
-        "operationId": "list_events_api_spam_events_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/EventOut"
-                  },
-                  "title": "Response List Events Api Spam Events Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Events",
-        "tags": [
-          "spam"
-        ]
-      }
-    },
-    "/api/spam/events/{event_id}/reverse": {
-      "post": {
-        "operationId": "reverse_event_api_spam_events__event_id__reverse_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "event_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Event Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EventOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Reverse Event",
-        "tags": [
-          "spam"
         ]
       }
     },
@@ -97764,6 +97970,32 @@
         ]
       }
     },
+    "/api/telephony/failsafe": {
+      "get": {
+        "operationId": "failsafe_status_api_telephony_failsafe_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailsafeStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Failsafe Status",
+        "tags": [
+          "telephony"
+        ]
+      }
+    },
     "/api/telephony/trunks": {
       "get": {
         "operationId": "list_trunks_api_telephony_trunks_get",
@@ -99064,7 +99296,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/app__api__prompt_routes__DraftIn"
+                "$ref": "#/components/schemas/DraftIn"
               }
             }
           },
@@ -101407,7 +101639,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/app__api__compliance_v2__dsar_routes__VerifyIn"
+                "$ref": "#/components/schemas/VerifyIn"
               }
             }
           },
@@ -124952,167 +125184,6 @@
         ]
       }
     },
-    "/api/vocabulary/terms": {
-      "get": {
-        "operationId": "list_vocabulary_api_vocabulary_terms_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TermOut"
-                  },
-                  "title": "Response List Vocabulary Api Vocabulary Terms Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Vocabulary",
-        "tags": [
-          "vocabulary"
-        ]
-      },
-      "post": {
-        "operationId": "add_vocabulary_term_api_vocabulary_terms_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TermIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TermOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Add Vocabulary Term",
-        "tags": [
-          "vocabulary"
-        ]
-      }
-    },
-    "/api/vocabulary/terms/import": {
-      "post": {
-        "operationId": "import_vocabulary_api_vocabulary_terms_import_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Import Vocabulary",
-        "tags": [
-          "vocabulary"
-        ]
-      }
-    },
-    "/api/vocabulary/terms/{term_id}": {
-      "delete": {
-        "operationId": "remove_vocabulary_term_api_vocabulary_terms__term_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "term_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Term Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Remove Vocabulary Term",
-        "tags": [
-          "vocabulary"
-        ]
-      }
-    },
     "/api/voices/catalog": {
       "get": {
         "description": "Return curated multi-provider voices + tenant cloned VoiceProfile rows.",
@@ -125286,6 +125357,175 @@
         "summary": "Get All Providers Catalog",
         "tags": [
           "voice-catalog"
+        ]
+      }
+    },
+    "/api/waitlist": {
+      "get": {
+        "operationId": "list_entries_api_waitlist_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WaitlistOut"
+                  },
+                  "title": "Response List Entries Api Waitlist Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Entries",
+        "tags": [
+          "waitlist"
+        ]
+      },
+      "post": {
+        "operationId": "add_entry_api_waitlist_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitlistIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Entry",
+        "tags": [
+          "waitlist"
+        ]
+      }
+    },
+    "/api/waitlist/{entry_id}": {
+      "delete": {
+        "operationId": "remove_entry_api_waitlist__entry_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Entry",
+        "tags": [
+          "waitlist"
+        ]
+      }
+    },
+    "/api/waitlist/{entry_id}/confirm": {
+      "post": {
+        "operationId": "confirm_entry_api_waitlist__entry_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Confirm Entry Api Waitlist  Entry Id  Confirm Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Entry",
+        "tags": [
+          "waitlist"
         ]
       }
     },
@@ -135118,6 +135358,25 @@
         "summary": "Replace User",
         "tags": [
           "scim"
+        ]
+      }
+    },
+    "/telephony/golive/gather": {
+      "post": {
+        "operationId": "golive_gather_telephony_golive_gather_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Golive Gather",
+        "tags": [
+          "golive-public"
         ]
       }
     },

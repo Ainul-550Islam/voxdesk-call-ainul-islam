@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 from dataclasses import dataclass, field
 from typing import Any, Mapping
@@ -42,11 +43,12 @@ class ProviderSpec:
     est_ttfb_ms: int = 200
     notes: str = ""
     aliases: tuple[str, ...] = field(default_factory=tuple)
-    #: True only when ``build_stt_provider`` / ``build_tts_provider`` can return a
-    #: service that actually talks to the vendor. A provider with no real adapter
-    #: must not appear in the dashboard catalogue: advertising a channel that
-    #: silently returns no audio is worse than not offering it.
-    implemented: bool = True
+    #: Python packages the Pipecat service needs at runtime. A missing one makes the provider
+    #: unavailable rather than letting the builder fall back to a stub.
+    required_modules: tuple[str, ...] = field(default_factory=tuple)
+    #: Set when the provider cannot be served at all (for example, the vendor shut the service
+    #: down). Such a provider is never selectable, whatever credentials are present.
+    unavailable_reason: str = ""
 
 
 def _catalog(category: str, *rows: tuple) -> dict[str, ProviderSpec]:
@@ -77,12 +79,12 @@ def _catalog(category: str, *rows: tuple) -> dict[str, ProviderSpec]:
 STT_PROVIDER_CATALOG: dict[str, ProviderSpec] = _catalog(
     "stt",
     ('deepgram', 'Deepgram Nova', 'nova-3', ('nova-3', 'nova-2', 'nova-2-medical', 'nova-2-phonecall'), ('DEEPGRAM_API_KEY',), ('deepgram_api_key',), {'est_ttfb_ms': 95, 'notes': 'Lowest latency streaming WebSocket STT with keyword boosting (`keywords=word:boost`).'}),
-    ('assemblyai', 'AssemblyAI Universal Streaming', 'universal-2', ('universal-2', 'best', 'nano'), ('ASSEMBLYAI_API_KEY',), ('assemblyai_api_key',), {'est_ttfb_ms': 140, 'notes': 'High-accuracy streaming transcription with built-in endpointing.', 'implemented': False}),
+    ('assemblyai', 'AssemblyAI Streaming', 'assemblyai-stt-3-7-realtime-agent', ('assemblyai-stt-3-7-realtime-agent', 'assemblyai-stt-3-7-realtime', 'universal-3-6-pro'), ('ASSEMBLYAI_API_KEY',), ('assemblyai_api_key',), {'est_ttfb_ms': 140, 'notes': 'AssemblyAI streaming v3 speech models. The realtime-agent model is the one for voice agents.'}),
     ('openai_whisper', 'OpenAI Whisper / GPT-4o Transcribe', 'gpt-4o-transcribe', ('gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'), ('OPENAI_API_KEY',), ('openai_api_key',), {'est_ttfb_ms': 220, 'notes': 'OpenAI segmented/streaming transcription across 50+ languages.', 'aliases': ('openai', 'whisper')}),
     ('azure', 'Azure Cognitive Services Speech STT', 'default', ('default', 'conversation', 'dictation'), ('AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION'), ('azure_speech_key', 'azure_speech_region'), {'est_ttfb_ms': 150, 'notes': 'Enterprise Azure Speech real-time recognition.'}),
-    ('google', 'Google Cloud Speech-to-Text v2', 'chirp_2', ('chirp_2', 'latest_short', 'telephony'), ('GOOGLE_CREDENTIALS_JSON',), ('google_credentials_json',), {'est_ttfb_ms': 165, 'notes': 'Google Cloud Speech / Chirp 2 streaming recognition.'}),
-    ('soniox', 'Soniox real-time', 'stt-rt-v3', ('stt-rt-v3', 'stt-rt-v3-medical'), ('SONIOX_API_KEY',), ('soniox_api_key',), {'est_ttfb_ms': 110, 'notes': 'Real-time WebSocket STT with explicit endpoint tokens and medical vocabulary hints.'}),
-    ('whisper_local', 'Local Whisper (Faster-Whisper / MLX)', 'base', ('tiny', 'base', 'small', 'medium', 'large-v3-turbo'), ('WHISPER_LOCAL_ENABLED',), (), {'est_ttfb_ms': 260, 'notes': 'Self-hosted air-gapped Whisper transcription.', 'aliases': ('local_whisper',), 'implemented': False}),
+    ('google', 'Google Cloud Speech-to-Text v2', 'chirp_2', ('chirp_2', 'latest_short', 'telephony'), ('GOOGLE_APPLICATION_CREDENTIALS',), ('google_application_credentials',), {'est_ttfb_ms': 165, 'notes': 'Google Cloud Speech v2 streaming. Needs a service-account JSON file, not an API key.'}),
+    ('soniox', 'Soniox real-time', 'stt-rt-v6', ('stt-rt-v6',), ('SONIOX_API_KEY',), ('soniox_api_key',), {'est_ttfb_ms': 110, 'notes': 'Soniox real-time WebSocket STT (stt-rt-v6), with context terms for domain vocabulary.'}),
+    ('whisper_local', 'Local Whisper (Faster-Whisper)', 'base', ('tiny', 'base', 'small', 'medium', 'large-v3', 'large-v3-turbo'), ('WHISPER_LOCAL_ENABLED',), (), {'est_ttfb_ms': 260, 'notes': 'Self-hosted Whisper through the faster-whisper package.', 'aliases': ('local_whisper',), 'required_modules': ('faster_whisper',)}),
 )
 
 TTS_PROVIDER_CATALOG: dict[str, ProviderSpec] = _catalog(
@@ -90,26 +92,20 @@ TTS_PROVIDER_CATALOG: dict[str, ProviderSpec] = _catalog(
     ('elevenlabs', 'ElevenLabs', 'eleven_flash_v2_5', ('eleven_flash_v2_5', 'eleven_turbo_v2_5', 'eleven_multilingual_v2', 'eleven_v3'), ('ELEVENLABS_API_KEY',), ('elevenlabs_api_key',), {'supports_voice_cloning': True, 'est_ttfb_ms': 135, 'notes': 'Ultra-low-latency expressive WebSocket TTS with instant voice cloning.'}),
     ('openai', 'OpenAI Audio TTS', 'gpt-4o-mini-tts', ('gpt-4o-mini-tts', 'tts-1', 'tts-1-hd'), ('OPENAI_API_KEY',), ('openai_api_key',), {'est_ttfb_ms': 180, 'notes': 'OpenAI natural voices (alloy, ash, coral, echo, fable, onyx, nova, sage, shimmer).'}),
     ('deepgram', 'Deepgram Aura', 'aura-asteria-en', ('aura-asteria-en', 'aura-luna-en', 'aura-stella-en', 'aura-orion-en'), ('DEEPGRAM_API_KEY',), ('deepgram_api_key',), {'est_ttfb_ms': 110, 'notes': 'Sub-120ms TTFB conversational telephony TTS.'}),
-    ('playht', 'PlayHT', 'Play3.0-mini', ('Play3.0-mini', 'PlayDialog', 'PlayHT2.0-turbo'), ('PLAYHT_API_KEY', 'PLAYHT_USER_ID'), ('playht_api_key', 'playht_user_id'), {'supports_voice_cloning': True, 'est_ttfb_ms': 160, 'notes': 'Expressive conversational TTS and instant voice cloning.', 'implemented': False}),
-    ('cartesia', 'Cartesia Sonic', 'sonic-2', ('sonic-2', 'sonic-3', 'sonic-english', 'sonic-multilingual'), ('CARTESIA_API_KEY',), ('cartesia_api_key',), {'supports_voice_cloning': True, 'est_ttfb_ms': 90, 'notes': 'State-space model TTS with sub-100ms first-byte latency.', 'implemented': False}),
-    ('minimax', 'MiniMax Speech', 'speech-02-hd', ('speech-02-hd', 'speech-02-turbo', 'speech-01-turbo'), ('MINIMAX_API_KEY',), ('minimax_api_key',), {'est_ttfb_ms': 180, 'notes': 'MiniMax speech-02 with emotion parameter; requires a group id in the URL.', 'implemented': False}),
-    ('fish_audio', 'Fish Audio', 'fish-speech-1.5', ('fish-speech-1.5', 'fish-speech-1'), ('FISH_AUDIO_API_KEY',), ('fish_audio_api_key',), {'supports_voice_cloning': True, 'est_ttfb_ms': 210, 'notes': 'Fish Audio speech with reference-id cloning; emotion via reference, not a parameter.', 'implemented': False}),
+    ('playht', 'PlayHT', 'Play3.0-mini', ('Play3.0-mini', 'PlayDialog', 'PlayHT2.0-turbo'), ('PLAYHT_API_KEY', 'PLAYHT_USER_ID'), ('playht_api_key', 'playht_user_id'), {'supports_voice_cloning': True, 'est_ttfb_ms': 160, 'notes': 'Discontinued by the vendor.', 'unavailable_reason': 'PlayHT shut down its service at the end of 2025 and its API hosts no longer resolve. Choose another TTS provider.'}),
+    ('cartesia', 'Cartesia Sonic', 'sonic-3.6-2026-08-27', ('sonic-3.6-2026-08-27', 'sonic-3.6', 'sonic-3.5', 'sonic-3'), ('CARTESIA_API_KEY',), ('cartesia_api_key',), {'supports_voice_cloning': True, 'est_ttfb_ms': 90, 'notes': 'Cartesia Sonic 3 family. Default is the dated sonic-3.6-2026-08-27 snapshot. sonic-2 and sonic-turbo stopped on 2026-10-20.'}),
+    ('minimax', 'MiniMax Speech', 'speech-02-hd', ('speech-02-hd', 'speech-02-turbo', 'speech-01-turbo'), ('MINIMAX_API_KEY',), ('minimax_api_key',), {'est_ttfb_ms': 180, 'notes': 'MiniMax speech-02 with emotion parameter; requires a group id in the URL.', 'unavailable_reason': 'Pipecat MiniMax TTS needs an aiohttp session created by the caller; the synchronous builder cannot supply one yet.'}),
+    ('fish_audio', 'Fish Audio', 'fish-speech-1.5', ('fish-speech-1.5', 'fish-speech-1'), ('FISH_AUDIO_API_KEY',), ('fish_audio_api_key',), {'supports_voice_cloning': True, 'est_ttfb_ms': 210, 'notes': 'Fish Audio speech with reference-id cloning; emotion via reference, not a parameter.', 'required_modules': ('ormsgpack',)}),
     ('azure', 'Azure Neural TTS', 'en-US-AvaMultilingualNeural', ('en-US-AvaMultilingualNeural', 'en-US-AndrewMultilingualNeural', 'en-US-JennyNeural'), ('AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION'), ('azure_speech_key', 'azure_speech_region'), {'est_ttfb_ms': 155, 'notes': 'Microsoft Azure Neural Speech synthesis with SSML prosody controls.'}),
-    ('google', 'Google Cloud Text-to-Speech', 'en-US-Journey-F', ('en-US-Journey-F', 'en-US-Journey-D', 'en-US-Neural2-F'), ('GOOGLE_CREDENTIALS_JSON',), ('google_credentials_json',), {'est_ttfb_ms': 170, 'notes': 'Google Journey & Neural2 streaming synthesis.'}),
+    ('google', 'Google Cloud Text-to-Speech', 'en-US-Journey-F', ('en-US-Journey-F', 'en-US-Journey-D', 'en-US-Neural2-F'), ('GOOGLE_APPLICATION_CREDENTIALS',), ('google_application_credentials',), {'est_ttfb_ms': 170, 'notes': 'Google Journey & Neural2 synthesis. Needs a service-account JSON file, not an API key.'}),
 )
 
 LLM_PROVIDER_CATALOG: dict[str, ProviderSpec] = _catalog(
     "llm",
     ('openai', 'OpenAI', 'gpt-4o-mini', ('gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1'), ('OPENAI_API_KEY',), ('openai_api_key',), {'supports_tool_calling': True, 'est_ttfb_ms': 210, 'notes': 'Fastest tool-calling and structured output for voice agents.'}),
     ('anthropic', 'Anthropic Claude', 'claude-haiku-4-5-20251001', ('claude-haiku-4-5-20251001', 'claude-3-5-haiku-latest', 'claude-3-5-sonnet-latest', 'claude-sonnet-4-5'), ('ANTHROPIC_API_KEY',), ('anthropic_api_key',), {'supports_tool_calling': True, 'est_ttfb_ms': 240, 'notes': 'Natural conversational tone and strong instruction adherence.'}),
-    # A3: gemini-2.0-flash / -lite / 1.5-pro were all shut down (2.0 Flash on 2026-06-01,
-    # per https://ai.google.dev/gemini-api/docs/deprecations). These are the documented
-    # live replacements, so a tenant picking "gemini" gets a model that answers.
-    ('google', 'Google Gemini', 'gemini-3.5-flash-lite', ('gemini-3.5-flash-lite', 'gemini-3.6-flash'), ('GOOGLE_API_KEY',), ('google_api_key',), {'supports_tool_calling': True, 'est_ttfb_ms': 220, 'notes': 'Low-cost multimodal & multilingual reasoning.'}),
-    # A3: the Llama IDs Groq used to serve were deprecated with an 2026-08-16 shutdown
-    # (https://console.groq.com/docs/deprecations); GPT-OSS is what Groq lists as the
-    # production replacement and it is what this row now names.
-    ('groq', 'Groq LPU', 'openai/gpt-oss-20b', ('openai/gpt-oss-20b', 'openai/gpt-oss-120b'), ('GROQ_API_KEY',), ('groq_api_key',), {'supports_tool_calling': True, 'est_ttfb_ms': 110, 'notes': 'Ultra-low-latency LPU inference with OpenAI-compatible tool calling.'}),
+    ('google', 'Google Gemini', 'gemini-2.0-flash', ('gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-pro'), ('GOOGLE_API_KEY',), ('google_api_key',), {'supports_tool_calling': True, 'est_ttfb_ms': 220, 'notes': 'Low-cost multimodal & multilingual reasoning.'}),
+    ('groq', 'Groq LPU', 'llama-3.3-70b-versatile', ('llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'qwen-2.5-32b'), ('GROQ_API_KEY',), ('groq_api_key',), {'supports_tool_calling': True, 'est_ttfb_ms': 110, 'notes': 'Ultra-low-latency LPU inference with OpenAI-compatible tool calling.'}),
     ('azure_openai', 'Azure OpenAI', 'gpt-4o-mini', ('gpt-4o-mini', 'gpt-4o'), ('AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_ENDPOINT'), ('azure_openai_api_key', 'azure_openai_endpoint'), {'supports_tool_calling': True, 'est_ttfb_ms': 220, 'notes': 'Enterprise Azure-hosted OpenAI deployments.', 'aliases': ('azure',)}),
     ('bedrock', 'AWS Bedrock', 'anthropic.claude-3-5-haiku-20241022-v1:0', ('anthropic.claude-3-5-haiku-20241022-v1:0', 'anthropic.claude-3-5-sonnet-20241022-v2:0', 'amazon.nova-lite-v1:0'), ('AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'), ('aws_access_key_id', 'aws_secret_access_key'), {'supports_tool_calling': True, 'est_ttfb_ms': 260, 'notes': 'AWS Bedrock Converse streaming API.', 'aliases': ('aws_bedrock',)}),
     ('custom_openai', 'Custom OpenAI-Compatible Endpoint', 'default', ('default',), ('CUSTOM_OPENAI_API_KEY', 'CUSTOM_OPENAI_BASE_URL'), ('custom_openai_api_key', 'custom_openai_base_url'), {'supports_tool_calling': True, 'est_ttfb_ms': 250, 'notes': 'Any vLLM, Together, Fireworks, or self-hosted OpenAI-compatible server.', 'aliases': ('custom', 'vllm', 'together', 'fireworks')}),
@@ -118,10 +114,7 @@ LLM_PROVIDER_CATALOG: dict[str, ProviderSpec] = _catalog(
 S2S_PROVIDER_CATALOG: dict[str, ProviderSpec] = _catalog(
     "s2s",
     ('openai_realtime', 'OpenAI Realtime API (Speech-to-Speech)', 'gpt-4o-realtime-preview', ('gpt-4o-realtime-preview', 'gpt-4o-mini-realtime-preview'), ('OPENAI_API_KEY',), ('openai_api_key',), {'supports_tool_calling': True, 'est_ttfb_ms': 160, 'notes': 'Direct audio-in/audio-out WebSocket Speech-to-Speech model.', 'aliases': ('openai_s2s',)}),
-    # A4: every 2.0 Live model is shut down. `gemini-live-1` is Google's stable
-    # production default for BidiGenerateContent; `gemini-4-live` is the free-tier
-    # variant and the 3.1 flash id is the legacy preview.
-    ('gemini_live', 'Google Gemini Multimodal Live (Speech-to-Speech)', 'gemini-live-1', ('gemini-live-1', 'gemini-4-live', 'gemini-3.1-flash-live-preview'), ('GOOGLE_API_KEY',), ('google_api_key',), {'supports_tool_calling': True, 'est_ttfb_ms': 180, 'notes': 'Bidirectional low-latency audio streaming; BidiGenerateContent requires api_version v1beta.', 'aliases': ('google_s2s', 'gemini_multimodal_live')}),
+    ('gemini_live', 'Google Gemini Multimodal Live (Speech-to-Speech)', 'gemini-2.0-flash-exp', ('gemini-2.0-flash-exp',), ('GOOGLE_API_KEY',), ('google_api_key',), {'supports_tool_calling': True, 'est_ttfb_ms': 180, 'notes': 'Bidirectional low-latency audio streaming with Gemini 2.0.', 'aliases': ('google_s2s', 'gemini_multimodal_live')}),
 )
 
 _CATALOGS: dict[str, dict[str, ProviderSpec]] = {
@@ -181,6 +174,20 @@ def missing_provider_env(
     return tuple(missing)
 
 
+def provider_unavailable_reason(spec: ProviderSpec) -> str:
+    """Why this provider cannot be served in this build, or ``""`` when it can.
+
+    Two causes: the vendor no longer offers the service (``unavailable_reason`` on the spec), or a
+    runtime package the Pipecat service imports is not installed.
+    """
+    if spec.unavailable_reason:
+        return spec.unavailable_reason
+    for module in spec.required_modules:
+        if importlib.util.find_spec(module) is None:
+            return f"Python package {module!r} is not installed in this environment"
+    return ""
+
+
 def is_provider_configured(
     category: str,
     provider: str,
@@ -188,9 +195,10 @@ def is_provider_configured(
     configured_settings: Any = settings,
 ) -> bool:
     try:
-        return len(missing_provider_env(category, provider, configured_settings=configured_settings)) == 0
+        require_provider_configured(category, provider, configured_settings=configured_settings)
     except ProviderNotConfigured:
         return False
+    return True
 
 
 def require_provider_configured(
@@ -200,10 +208,11 @@ def require_provider_configured(
     configured_settings: Any = settings,
 ) -> ProviderSpec:
     spec = resolve_provider_spec(category, provider)
-    if not spec.implemented:
+    # A discontinued provider is reported as such, whatever keys are set.
+    reason = provider_unavailable_reason(spec)
+    if reason:
         raise ProviderNotConfigured(
-            f"{spec.display_name} ({spec.category}:{spec.provider}) has no real adapter in "
-            "this build; it is deliberately hidden from the provider catalogue",
+            f"{spec.display_name} ({spec.category}:{spec.provider}) is not available: {reason}",
             provider=spec.provider,
             category=spec.category,
         )
@@ -219,30 +228,18 @@ def require_provider_configured(
     return spec
 
 
-def provider_available(spec: ProviderSpec) -> bool:
-    """Can this provider actually be built into a live service in this build?"""
-    return spec.implemented
-
-
 def list_provider_catalog(
     category: str | None = None,
     *,
     configured_settings: Any = settings,
-    include_unimplemented: bool = False,
 ) -> list[dict[str, Any]]:
-    """Provider catalogue for the dashboard.
-
-    Unimplemented providers are omitted unless the caller explicitly asks for
-    them: the dashboard offers a channel only when selecting it produces audio.
-    """
     categories = [category.lower()] if category else ["stt", "tts", "llm", "s2s"]
     items: list[dict[str, Any]] = []
     for cat in categories:
         catalog = _CATALOGS.get(cat, {})
         for spec in catalog.values():
-            if not include_unimplemented and not provider_available(spec):
-                continue
             missing = missing_provider_env(cat, spec.provider, configured_settings=configured_settings)
+            reason = provider_unavailable_reason(spec)
             items.append(
                 {
                     "category": spec.category,
@@ -252,14 +249,44 @@ def list_provider_catalog(
                     "models": list(spec.models),
                     "required_env": list(spec.required_env),
                     "missing_env": list(missing),
-                    "configured": len(missing) == 0,
+                    "configured": len(missing) == 0 and not reason,
+                    "unavailable_reason": reason,
                     "supports_streaming": spec.supports_streaming,
                     "supports_tool_calling": spec.supports_tool_calling,
                     "supports_multilingual": spec.supports_multilingual,
                     "supports_voice_cloning": spec.supports_voice_cloning,
                     "est_ttfb_ms": spec.est_ttfb_ms,
                     "notes": spec.notes,
-                    "implemented": spec.implemented,
                 }
             )
     return items
+
+def pipecat_language(code: str):  # type: ignore[no-untyped-def]
+    """Map a language tag onto Pipecat's `Language` enum. An unknown tag fails loudly."""
+    from pipecat.transcriptions.language import Language
+
+    try:
+        return Language(str(code).strip())
+    except ValueError as exc:
+        raise ValueError(f"unsupported speech language {code!r}") from exc
+
+
+def check_model_offered(spec: ProviderSpec, model: str) -> None:
+    """Refuse a model name the vendor no longer serves, instead of sending it and failing later."""
+    if model not in spec.models:
+        raise ProviderNotConfigured(
+            f"{spec.display_name} does not offer model {model!r}; expected one of {list(spec.models)}",
+            provider=spec.provider,
+            category=spec.category,
+        )
+
+
+def require_service_account_file(spec: ProviderSpec, path: str) -> None:
+    """Google Cloud Speech and TTS authenticate with a service-account JSON file, not an API key."""
+    if not path or not os.path.isfile(path):
+        raise ProviderNotConfigured(
+            f"{spec.display_name} needs a service-account JSON file; GOOGLE_APPLICATION_CREDENTIALS "
+            f"does not point to a readable file ({path!r})",
+            provider=spec.provider,
+            category=spec.category,
+        )

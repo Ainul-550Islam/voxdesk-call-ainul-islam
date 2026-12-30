@@ -101,26 +101,24 @@ CATALOG: tuple[ModelSpec, ...] = (
     ModelSpec("deepgram", "nova-2", "stt", "fast", None, notes="default streaming STT"),
     ModelSpec("deepgram", "nova-3", "stt", "fast", None, supports_realtime=True,
               notes="multilingual code-switching (`language=multi`)"),
-    ModelSpec("soniox", "stt-rt-v3", "stt", "fast", None, supports_realtime=True,
-              notes="P12-08; request shape in tests/agent/test_stt_soniox.py"),
+    ModelSpec("soniox", "stt-rt-v6", "stt", "fast", None, supports_realtime=True,
+              notes="Soniox current real-time model; configured in tests/agent/test_providers_are_real.py"),
     # ---- TTS -------------------------------------------------------------------------------
     ModelSpec("elevenlabs", "eleven_turbo_v2_5", "tts", "fast", None,
               notes="default streaming TTS; ~400 chars/min list price in CAPACITY_MODEL.md"),
     ModelSpec("elevenlabs", "eleven_multilingual_v2", "tts", "balanced"),
     ModelSpec("elevenlabs", "eleven_v3", "tts", "quality", None,
               notes="P12-09 expressive tags"),
-    ModelSpec("cartesia", "sonic-english", "tts", "fast"),
+    ModelSpec("cartesia", "sonic-3.6-2026-08-27", "tts", "fast", None, notes="pinned dated snapshot; default"),
+    ModelSpec("cartesia", "sonic-3.6", "tts", "fast", None, notes="current Cartesia Sonic alias"),
     ModelSpec("cartesia", "sonic-3", "tts", "fast", None, notes="P12-09 emotion parameter"),
     ModelSpec("minimax", "speech-02-hd", "tts", "balanced", None, notes="P12-09"),
     ModelSpec("fish_audio", "fish-speech-1.5", "tts", "balanced", None, notes="P12-09"),
     # ---- Speech-to-speech ------------------------------------------------------------------
     ModelSpec("openai", "gpt-4o-realtime-preview", "s2s", "balanced", None, supports_tools=True,
               supports_realtime=True, notes="live-tested only with provider keys (PART 11)"),
-    # A4: the 2.0 Live ids are shut down; the bare id matches every other entry
-    # here (the session adds the `models/` prefix on the wire itself).
-    ModelSpec("google", "gemini-live-1", "s2s", "balanced", None,
-              supports_realtime=True, supports_tools=True,
-              notes="stable BidiGenerateContent default; gemini-4-live is the free-tier variant"),
+    ModelSpec("google", "models/gemini-2.0-flash-exp", "s2s", "balanced", None,
+              supports_realtime=True),
 )
 
 _BY_KEY: dict[tuple[str, str], ModelSpec] = {(spec.provider, spec.model_id): spec for spec in CATALOG}

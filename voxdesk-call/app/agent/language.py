@@ -11,6 +11,12 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
+from app.services.language_catalog_service import (
+    UnsupportedLanguageError,
+    normalise_language,
+    supported_base_languages,
+)
+from app.core.safety_phrases import is_language_ready, require_ready
 from app.core.i18n import (
     DEFAULT_LANGUAGE,
     LANGUAGES,
@@ -31,21 +37,6 @@ class LanguageRuntimeProfile:
     stt_model: str
     tts_model: str
     llm_instruction: str
-    #: Which engine must synthesise this locale, and in which voice. Carried here
-    #: because the engine is not always ElevenLabs: Bengali is not on Flash v2.5's
-    #: language list, so `tts_model` alone would silently send Bengali text to a
-    #: model that cannot say it. Empty/false for `multi`, where the vendor's own
-    #: multilingual model already does per-turn detection.
-    stt_provider: str = "deepgram"
-    tts_provider: str = "elevenlabs"
-    tts_language: str = ""
-    tts_voice: str | None = None
-    tts_voice_alternate: str | None = None
-    tts_fallbacks: tuple[dict[str, Any], ...] = ()
-    #: Documented STT alternatives for this locale (provider, model, that
-    #: provider's own language code, and how the code was matched). Empty means
-    #: no other engine documents the locale — not that none was checked.
-    stt_alternates: tuple[dict[str, Any], ...] = ()
 
 
 #: ``resolve_language_config`` is called at least twice per call (once for the LLM
@@ -73,35 +64,24 @@ def resolve_language_config(language: str | None = None) -> LanguageRuntimeProfi
             ),
         )
 
+    # Refuse before any profile or provider is chosen: a language no provider lists must not
+    # start a call that would be spoken or transcribed as something else.
+    if normalise_language(raw) not in supported_base_languages():
+        raise UnsupportedLanguageError(
+            f"language {raw!r} is not supported by any speech provider in the catalog"
+        )
+    # P32: a language also needs its safety phrases (AI disclosure, STOP words, "I want a person").
+    require_ready(raw)
     prof = get_profile(raw)
-    # F1: one router decides which engine speaks this locale, what it costs, and
-    # what to try next — instead of this function reading the catalogue for STT and
-    # the speech block for TTS and hoping the two agree.
-    from app.agent.providers.language_router import LanguageRouter
-
-    stt_route = LanguageRouter.choose(prof.code, "stt")
-    tts_route = LanguageRouter.choose(prof.code, "tts")
+    dg = deepgram_options(prof.code)
+    el = elevenlabs_options(prof.code)
     return LanguageRuntimeProfile(
         code=prof.code,
         is_multilingual=False,
-        stt_language=stt_route.primary.language,
-        stt_model=stt_route.primary.model,
-        # `tts_model` names the model of the PRIMARY engine named below, not
-        # always an ElevenLabs id: for Bengali that engine is Azure, whose "model"
-        # is its voice name (the same convention the provider registry uses).
-        # `elevenlabs_options` still answers "which ElevenLabs model could say
-        # this" for callers that specifically need ElevenLabs.
-        tts_model=tts_route.primary.model,
+        stt_language=str(dg["language"]),
+        stt_model=str(dg["model"]),
+        tts_model=str(el["model"]),
         llm_instruction=llm_language_instruction(prof.code),
-        stt_provider=stt_route.primary.provider,
-        tts_provider=tts_route.primary.provider,
-        tts_language=tts_route.primary.language,
-        tts_voice=tts_route.primary.voice,
-        tts_voice_alternate=prof.tts_voice_alternate,
-        # Ordered by verified price (unknown prices last) and stripped of engines
-        # with no real adapter, so a failover cannot land on silence.
-        tts_fallbacks=tuple(fallback.as_dict() for fallback in tts_route.fallbacks),
-        stt_alternates=tuple(alternate.as_dict() for alternate in stt_route.fallbacks),
     )
 
 
@@ -269,7 +249,10 @@ def _is_known_language(code: str | None) -> bool:
     if raw in LANGUAGES:
         return True
     base = raw.split("-")[0].lower()
-    return any(known.split("-")[0].lower() == base for known in LANGUAGES)
+    if any(known.split("-")[0].lower() == base for known in LANGUAGES):
+        return True
+    # P31: any language a speech provider lists can be allowed for an agent, not only the 13 fixed locales.
+    return normalise_language(base) in supported_base_languages()
 
 
 @lru_cache(maxsize=512)
@@ -348,6 +331,15 @@ def build_language_policy(
     )
     if fields[5]:
         raise ValueError("; ".join(fields[5]))
+    not_ready = [
+        code
+        for code in fields[1]
+        if code.lower() not in MULTILINGUAL_CODES and not is_language_ready(code)
+    ]
+    if not_ready:
+        raise ValueError(
+            f"languages not ready for an agent (missing safety phrases): {not_ready}"
+        )
     return policy
 
 

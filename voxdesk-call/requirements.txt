@@ -41,16 +41,14 @@ python-dotenv==1.2.2
 # 0.0.94 wheel source before this bump; provider packages moved one level
 # deeper (`pipecat.services.openai.llm` etc.) and the app now imports the
 # canonical paths. See docs/STEP10-*.md for the compatibility matrix.
-# PART 15 / A2: the adapter stubs are gone, so the extras now name every provider
-# the pipeline can actually build. `azure` pulls azure-cognitiveservices-speech
-# (the Bengali TTS + STT path), `soniox` pulls the websocket client, and `webrtc`
-# pulls aiortc/opencv, which the real WebRTC negotiation test needs. Before this,
-# `pipecat.services.azure.*` raised ImportError and the builders silently returned
-# a pass-through FrameProcessor.
-# A3: `groq` names the LPU extra (it pins groq~=0.23.0). Without it,
-# `pipecat.services.groq.llm` raises "Missing module: No module named 'groq'"
-# and the wired Groq provider would be unreachable at runtime.
-pipecat-ai[deepgram,openai,anthropic,google,elevenlabs,silero,azure,soniox,webrtc,groq]==0.0.94
+pipecat-ai[deepgram,openai,anthropic,google,elevenlabs,silero,azure,assemblyai,cartesia,soniox]==0.0.94
+# STEP 11 / P11-10: the WebRTC signalling path (`/telephony/web/offer`) imports
+# `pipecat.transports.smallwebrtc.transport`, which requires OpenCV (`cv2`) and
+# aiortc. aiortc is pinned in requirements-test.txt; the `webrtc` extra's
+# opencv-python is pinned here so a clean install can negotiate WebRTC instead
+# of failing closed with UNSUPPORTED_CAPABILITY. The headless wheel is the
+# server-appropriate build (no libGL/GTK) and provides the same `cv2` module.
+opencv-python-headless==4.12.0.88
 websockets==13.1
 soundfile==0.13.1
 noisereduce==3.0.3
@@ -242,7 +240,3 @@ email-validator==2.2.0     # EmailStr validation for pydantic
 signxml==5.1.0
 psutil==7.2.2  # used by scripts/boot_probe.py (process/port probe)
 phonenumbers==9.0.43  # PART 13 country policy: E.164 -> ISO region, never a regex
-# F3: QR codes for shareable public call links. `segno` is pure Python with no
-# dependencies, so it renders the PNG in-process and the link is never handed to
-# a third-party image service (which would be a working credential in a URL).
-segno~=1.6.1

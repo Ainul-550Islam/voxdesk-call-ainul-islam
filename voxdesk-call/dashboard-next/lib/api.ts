@@ -9,48 +9,7 @@
 
 import { clearToken, getToken, setToken } from "./auth";
 import type { CallAnalyticsResponse, UsagePoint } from "./operations";
-import type {
-  AgentConfig,
-  AppointmentListResponse,
-  AuditEntry,
-  AvailabilityResponse,
-  BillingStatus,
-  CallDetail,
-  CallListResponse,
-  Campaign,
-  CampaignResults,
-  DocumentListResponse,
-  IntegrationListResponse,
-  Invoice,
-  KnowledgeStats,
-  Lead,
-  LlmPreset,
-  LoginResult,
-  MFAChallengeResponse,
-  MeResponse,
-  OverviewResponse,
-  Plan,
-  ProviderCatalogueResponse,
-  SearchResponse,
-  SyncListResponse,
-  TokenResponse,
-  TranscriptTurn,
-  UsageResponse,
-  User,
-  VocabularyImportResult,
-  SelftestInput,
-  SelftestRun,
-  DigestChannel,
-  DigestPreference,
-  DigestPreferenceAdded,
-  SpamEntry,
-  SpamEntryInput,
-  SpamEvent,
-  SiteSetupDraft,
-  SiteSetupPublished,
-  VocabularyTerm,
-  VocabularyTermInput,
-} from "./types";
+import type { AgentConfig, AppointmentListResponse, AuditEntry, AvailabilityResponse, BillingStatus, CallDetail, CallListResponse, Campaign, CampaignResults, DocumentListResponse, GoliveReport, GoliveRunOut, IntegrationListResponse, Invoice, MenuItem, MenuItemIn, OrderOut, ReservationOut, WaitlistIn, WaitlistOut, KnowledgeStats, Lead, LlmPreset, LoginResult, MFAChallengeResponse, MeResponse, OverviewResponse, Plan, ProviderCatalogueResponse, SearchResponse, SyncListResponse, TokenResponse, TranscriptTurn, UsageResponse, User, DuesBalanceIn, DuesBalanceOut, FailsafeStatusOut, LanguagesCatalog, LanguageRoundtrip, LanguageEnablement } from "./types";
 
 // Same-origin by default (PART 17A, P17A-04).
 //
@@ -664,126 +623,6 @@ export const api = {
       },
       { retryOn401: true },
     );
-  },
-
-  // ---- speech-to-text vocabulary (P13) ----
-  vocabularyTerms(): Promise<VocabularyTerm[]> {
-    return request<VocabularyTerm[]>("/api/vocabulary/terms");
-  },
-
-  addVocabularyTerm(payload: VocabularyTermInput): Promise<VocabularyTerm> {
-    return request<VocabularyTerm>("/api/vocabulary/terms", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-
-  deleteVocabularyTerm(termId: string): Promise<void> {
-    return request<void>(`/api/vocabulary/terms/${encodeURIComponent(termId)}`, {
-      method: "DELETE",
-    });
-  },
-
-  importVocabulary(csv: string): Promise<VocabularyImportResult> {
-    return request<VocabularyImportResult>("/api/vocabulary/terms/import", {
-      method: "POST",
-      body: JSON.stringify({ csv }),
-    });
-  },
-
-  // ---- website instant setup (P18) ----
-  siteSetupDrafts(): Promise<SiteSetupDraft[]> {
-    return request<SiteSetupDraft[]>("/api/site-setup/drafts");
-  },
-
-  siteSetupDraft(draftId: string): Promise<SiteSetupDraft> {
-    return request<SiteSetupDraft>(`/api/site-setup/drafts/${encodeURIComponent(draftId)}`);
-  },
-
-  startSiteSetup(url: string): Promise<SiteSetupDraft> {
-    return request<SiteSetupDraft>("/api/site-setup/drafts", {
-      method: "POST",
-      body: JSON.stringify({ url }),
-    });
-  },
-
-  approveSiteSetupFacts(draftId: string, factIndices: number[]): Promise<SiteSetupDraft> {
-    return request<SiteSetupDraft>(`/api/site-setup/drafts/${encodeURIComponent(draftId)}/approve`, {
-      method: "POST",
-      body: JSON.stringify({ fact_indices: factIndices }),
-    });
-  },
-
-  publishSiteSetup(draftId: string): Promise<SiteSetupPublished> {
-    return request<SiteSetupPublished>(`/api/site-setup/drafts/${encodeURIComponent(draftId)}/publish`, {
-      method: "POST",
-    });
-  },
-
-  // ---- website setup self-test (P19) ----
-  startSelftest(draftId: string, payload: SelftestInput): Promise<SelftestRun> {
-    return request<SelftestRun>(`/api/site-setup/drafts/${encodeURIComponent(draftId)}/selftest`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-
-  selftestRun(runId: string): Promise<SelftestRun> {
-    return request<SelftestRun>(`/api/site-setup/selftests/${encodeURIComponent(runId)}`);
-  },
-
-  // ---- spam shield (P20) ----
-  spamEntries(): Promise<SpamEntry[]> {
-    return request<SpamEntry[]>("/api/spam/entries");
-  },
-
-  addSpamEntry(payload: SpamEntryInput): Promise<SpamEntry> {
-    return request<SpamEntry>("/api/spam/entries", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-
-  removeSpamEntry(entryId: string): Promise<SpamEntry> {
-    return request<SpamEntry>(`/api/spam/entries/${encodeURIComponent(entryId)}/remove`, { method: "POST" });
-  },
-
-  spamEvents(): Promise<SpamEvent[]> {
-    return request<SpamEvent[]>("/api/spam/events");
-  },
-
-  reverseSpamEvent(eventId: string): Promise<SpamEvent> {
-    return request<SpamEvent>(`/api/spam/events/${encodeURIComponent(eventId)}/reverse`, { method: "POST" });
-  },
-
-  // ---- owner call digest (P21) ----
-  digestPreferences(): Promise<DigestPreference[]> {
-    return request<DigestPreference[]>("/api/digest/preferences");
-  },
-
-  addDigestPreference(channel: DigestChannel, destination: string): Promise<DigestPreferenceAdded> {
-    return request<DigestPreferenceAdded>("/api/digest/preferences", {
-      method: "POST",
-      body: JSON.stringify({ channel, destination }),
-    });
-  },
-
-  verifyDigestPreference(prefId: string, code: string): Promise<DigestPreference> {
-    return request<DigestPreference>(`/api/digest/preferences/${encodeURIComponent(prefId)}/verify`, {
-      method: "POST",
-      body: JSON.stringify({ code }),
-    });
-  },
-
-  setDigestEnabled(prefId: string, enabled: boolean): Promise<DigestPreference> {
-    return request<DigestPreference>(`/api/digest/preferences/${encodeURIComponent(prefId)}/enabled`, {
-      method: "POST",
-      body: JSON.stringify({ enabled }),
-    });
-  },
-
-  deleteDigestPreference(prefId: string): Promise<void> {
-    return request<void>(`/api/digest/preferences/${encodeURIComponent(prefId)}`, { method: "DELETE" });
   },
 
   // ---- integrations (CRM) ----
@@ -1584,6 +1423,145 @@ export const api = {
     return request<Record<string, unknown>>("/api/workflows/triggers", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  },
+
+  // ---- Part 6 P25: orders, menu, reservations ----
+
+  menuItems(): Promise<MenuItem[]> {
+    return request<MenuItem[]>("/api/orders/menu");
+  },
+
+  createMenuItem(payload: MenuItemIn): Promise<MenuItem> {
+    return request<MenuItem>("/api/orders/menu", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  setMenuItemStock(itemId: string, inStock: boolean): Promise<MenuItem> {
+    return request<MenuItem>(
+      `/api/orders/menu/${encodeURIComponent(itemId)}/stock?in_stock=${inStock ? "true" : "false"}`,
+      { method: "PATCH" },
+    );
+  },
+
+  orders(): Promise<OrderOut[]> {
+    return request<OrderOut[]>("/api/orders");
+  },
+
+  cancelOrder(orderId: string): Promise<OrderOut> {
+    return request<OrderOut>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
+      method: "POST",
+    });
+  },
+
+  reservations(): Promise<ReservationOut[]> {
+    return request<ReservationOut[]>("/api/orders/reservations");
+  },
+
+  cancelReservation(reservationId: string): Promise<ReservationOut> {
+    return request<ReservationOut>(
+      `/api/orders/reservations/${encodeURIComponent(reservationId)}/cancel`,
+      { method: "POST" },
+    );
+  },
+
+  // ---- Part 6 P28: waitlist ----
+
+  waitlist(): Promise<WaitlistOut[]> {
+    return request<WaitlistOut[]>("/api/waitlist");
+  },
+
+  addToWaitlist(payload: WaitlistIn): Promise<WaitlistOut> {
+    return request<WaitlistOut>("/api/waitlist", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  removeFromWaitlist(entryId: string): Promise<WaitlistOut> {
+    return request<WaitlistOut>(`/api/waitlist/${encodeURIComponent(entryId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  confirmWaitlistOffer(entryId: string): Promise<{ booked: boolean; appointment_id: string | null }> {
+    return request<{ booked: boolean; appointment_id: string | null }>(
+      `/api/waitlist/${encodeURIComponent(entryId)}/confirm`,
+      { method: "POST" },
+    );
+  },
+
+  // ---- Part 6 P26: call failsafe ----
+
+  failsafeStatus(): Promise<FailsafeStatusOut> {
+    return request<FailsafeStatusOut>("/api/telephony/failsafe");
+  },
+
+  // ---- Part 6 P29: dues reminders ----
+
+  duesBalances(): Promise<DuesBalanceOut[]> {
+    return request<DuesBalanceOut[]>("/api/dues");
+  },
+
+  addDuesBalance(payload: DuesBalanceIn): Promise<DuesBalanceOut> {
+    return request<DuesBalanceOut>("/api/dues", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  recordDuesPayment(balanceId: string, amountCents: number): Promise<DuesBalanceOut> {
+    return request<DuesBalanceOut>(`/api/dues/${encodeURIComponent(balanceId)}/payment`, {
+      method: "POST",
+      body: JSON.stringify({ amount_cents: amountCents }),
+    });
+  },
+
+  optOutDuesBalance(balanceId: string): Promise<DuesBalanceOut> {
+    return request<DuesBalanceOut>(`/api/dues/${encodeURIComponent(balanceId)}/opt-out`, {
+      method: "POST",
+    });
+  },
+
+  // ---- Part 6 P27: go-live check ----
+
+  runGoliveCheck(ownerNumber: string): Promise<GoliveRunOut> {
+    return request<GoliveRunOut>("/api/golive/run", {
+      method: "POST",
+      body: JSON.stringify({ owner_number: ownerNumber }),
+    });
+  },
+
+  lastGoliveReport(): Promise<GoliveReport> {
+    return request<GoliveReport>("/api/golive/last-report");
+  },
+
+  // ---- Part 7 P31: language catalog ----
+
+  languagesCatalog(query = ""): Promise<LanguagesCatalog> {
+    const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+    return request<LanguagesCatalog>(`/api/agents/languages${qs}`);
+  },
+
+  runLanguageRoundtrip(code: string): Promise<LanguageRoundtrip> {
+    return request<LanguageRoundtrip>(`/api/agents/languages/${encodeURIComponent(code)}/roundtrip`, {
+      method: "POST",
+    });
+  },
+
+  // ---- Part 7 P32: enable a language (refused until its safety phrases exist) ----
+
+  enableLanguage(code: string): Promise<LanguageEnablement> {
+    return request<LanguageEnablement>(`/api/agents/languages/${encodeURIComponent(code)}/enable`, {
+      method: "POST",
+    });
+  },
+
+  disableLanguage(code: string): Promise<LanguageEnablement> {
+    return request<LanguageEnablement>(`/api/agents/languages/${encodeURIComponent(code)}/enable`, {
+      method: "DELETE",
     });
   },
 };
