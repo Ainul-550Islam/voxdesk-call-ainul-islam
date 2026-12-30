@@ -88,6 +88,22 @@ PUBLIC_EXACT_ALLOWLIST: frozenset[str] = frozenset(
         "/security.txt",
         "/.well-known/security.txt",
         "/widget/embed.js",
+        # F3 public call links: the link key is the credential, exactly like the
+        # widget key on /api/public/web-calls; rate limited per IP in the handler.
+        "/api/public/call-links/{public_key}",
+        "/api/public/call-links/{public_key}/qr.png",
+        "/api/public/call-links/{public_key}/session",
+        # F5 WhatsApp Cloud calling webhook. Anonymous by necessity: Meta calls
+        # it. Authentication is the X-Hub-Signature-256 HMAC the handler verifies
+        # before it parses the body — `security_harness` asserts that check.
+        "/api/whatsapp/calls/webhook",
+        # F7 Telegram webhook: anonymous by necessity, authenticated by the
+        # X-Telegram-Bot-Api-Secret-Token header the handler compares in constant
+        # time. Telegram does not sign bodies, so that header is the whole proof.
+        "/api/channels/webhook/telegram",
+        # F8 Messenger webhook: anonymous by necessity, authenticated by Meta's
+        # X-Hub-Signature-256 HMAC over the raw body (verified before parsing).
+        "/api/channels/webhook/messenger",
         # Public, static hold audio served to Twilio; no tenant data or mutation.
         "/telephony/transfer-hold-music",
         "/{full_path:path}",
@@ -158,18 +174,6 @@ HANDLER_VERIFIED_ALLOWLIST: frozenset[str] = frozenset(
         "/telephony/vonage/answer",
         "/telephony/vonage/events",
         "/telephony/web/offer",
-        # P3/P5/P11 public surfaces. None of them has an auth *dependency*
-        # because their caller is the public: each one verifies something in the
-        # handler before it trusts the request, and each is rate limited.
-        #   * /api/webhooks/bkash — `status=success` is advisory; the intent turns
-        #     `paid` only after `trust.payments.handle_callback` asks bKash's own
-        #     API and gets Completed with a matching transaction id and amount.
-        #   * /api/public/call-links/{slug} — slug resolves a link, the origin
-        #     header must be on that link's key (403 otherwise), a disabled link
-        #     answers 410, and per-IP/daily caps are enforced before any call row.
-        #   * /r/{token} — the token is the only key: it is hashed and checked for
-        #     unknown/expired/revoked, and per-address and per-token rate limits
-        #     stop a leaked link from being brute forced.
         "/channels/message",
         "/channels/status",
         "/api/channels/webhook/sms",
@@ -249,12 +253,6 @@ HANDLER_VERIFIED_ALLOWLIST: frozenset[str] = frozenset(
         # Signed capture download: `expires` + `sig` verified by the capture
         # store before a byte is served.
         "/api/calls/debug-artifacts/{storage_key:path}",
-        "/api/webhooks/bkash",
-        "/api/public/call-links/{slug}",
-        "/api/public/call-links/{slug}/calls",
-        "/r/{token}",
-        "/r/{token}/corrections",
-        "/r/{token}/confirm",
     }
 )
 

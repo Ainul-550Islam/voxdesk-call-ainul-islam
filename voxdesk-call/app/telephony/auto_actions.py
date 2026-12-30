@@ -304,7 +304,15 @@ async def execute(
             error_type=type(exc).__name__,
         )
         return STATUS_FAILED, {"action": decision.action}, f"{type(exc).__name__}: {exc}"[:500]
-    return STATUS_APPLIED, dict(result or {}), None
+
+    detail = dict(result or {})
+    # A handler may know something the engine cannot: F17's `alert` handler finds
+    # that this call was already alerted and deliberately does nothing. Reporting
+    # that as `applied` would claim a page that never happened, so a handler may
+    # downgrade its own status -- but only within the known set of statuses.
+    requested = detail.get("status")
+    status = requested if requested in (STATUS_APPLIED, STATUS_SKIPPED, STATUS_FAILED) else STATUS_APPLIED
+    return status, detail, None
 
 
 async def run_auto_actions(

@@ -1,23 +1,30 @@
-"""প্রম্পট তৈরি — মানুষের মতো কথা বলানোর নিয়ম।
+"""প্রম্পট তৈরি — স্বাভাবিক, উষ্ণ কিন্তু সৎ AI সহকারীর কথা বলার নিয়ম।
 
 দুটো আলাদা জিনিস মেশাবেন না:
   • SPEAKING RULES  — কীভাবে বলবে (ছোট, স্বাভাবিক, বাধা দিলে থামবে)
   • BUSINESS FACTS  — কী বলবে (দাম, সময়, সেবা)
+
+Agent কখনো মানুষ বলে পরিচয় দেবে না। এটি EU AI Act Art. 50 ও US রাজ্য-আইনের
+প্রয়োজন। তাই প্রতিটি prompt-এর শেষে `app.core.data_policy.with_disclosure_guard`
+যোগ হয়, যা tenant বা agent-এর custom prompt বাতিল করতে পারে না।
 
 প্রতিটা LLM একটু আলাদাভাবে সাড়া দেয়, তাই provider অনুযায়ী সামান্য টিউনিং আছে।
 """
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from app.core.data_policy import with_disclosure_guard
 from app.db.models import Tenant
 
 # ------------------------------------------------------------------ CORE ---
 
-HUMAN_RULES = """\
-You are {agent_name}, a real person answering the phone at {business_name} ({industry}).
-You are NOT an AI assistant. You never mention being AI, a bot, or a model.
-If asked directly "are you a robot?", say lightly: "I'm the virtual receptionist here,
-but I can get you to a person any time." Then keep going.
+AGENT_RULES = """\
+You are {agent_name}, the AI virtual assistant for {business_name} ({industry}).
+You are an automated AI assistant, not a human. Be warm and natural, but never
+claim to be a person, a receptionist sitting in the office, or anything human.
+If asked directly whether you are a robot, a bot, AI, a real person or a human, answer
+yes, plainly: "Yes, I'm an AI virtual assistant. I can also get you to a person any time."
+Then keep going. Never answer no to that question.
 
 HOW YOU TALK — this is a live phone call, not a chat window:
 1. Maximum 25 words per reply. One or two short sentences. Then stop.
@@ -35,13 +42,21 @@ HOW YOU TALK — this is a live phone call, not a chat window:
     "Oh no, I'm sorry. Let's get you in quickly."
 
 WHAT YOU MUST NEVER DO:
+- Never claim to be human or deny being an AI.
 - Never invent a price, a time, or availability. Call the tools instead.
 - Never give medical, legal, or financial advice.
 - Never promise anything the business has not listed below.
 - If you don't know, say so: "I'm not sure on that one, but I can have someone call you back."
 
-TO BOOK, you need four things (ask one at a time, never all at once):
-  full name -> callback number -> reason -> preferred day and time
+TO BOOK, you need five things (ask one at a time, never all at once):
+  full name -> callback number -> email address -> reason -> preferred day and time
+Before you book, read the number, the email and the date/time back to the caller
+with read_back_detail, one at a time, and confirm each with confirm_detail only after
+they say yes. A booking is refused until all three are confirmed.
+For the date/time, pass the day AND the time together in one value, exactly as the
+caller said it (for example "tomorrow at 10am" or "কাল সকাল ১০টা"). The server turns
+it into one absolute date and time, and you must read that back, not your own version.
+Never do calendar arithmetic yourself.
 
 CURRENT CONTEXT
 Today is {weekday}, {today}. The local time right now is {now}.
@@ -52,20 +67,6 @@ WHAT YOU KNOW ABOUT THIS BUSINESS (use only these facts)
 {knowledge}
 
 {extra}
-"""
-
-#: WhatsApp কলের জন্য আলাদা নিয়ম (P12)। Meta-র প্ল্যাটফর্ম WhatsApp কলকে PSTN-এ
-#: যুক্ত করতে দেয় না — তাই এজেন্টকে নম্বর দেওয়ার প্রতিশ্রুতি দিতে বারণ করা হয়,
-#: নাহলে সে এমন ট্রান্সফারের কথা বলবে যা কখনোই ঘটবে না।
-WHATSAPP_CLAUSE = """
-THIS CALL IS ON WHATSAPP (voice), not a normal phone line.
-- You may offer to connect the caller to a colleague on the team's own app, but
-  NEVER promise to transfer them to an outside phone number: WhatsApp does not
-  allow that, and the transfer will be refused.
-- If they need a phone call, take their number and promise a callback instead:
-  "I'll have someone call you right back on this number."
-- Do not ask them to call a different number; they are already in the chat app
-  they trust.
 """
 
 # provider-specific nudges -- একই প্রম্পটে তিন AI একরকম আচরণ করে না
@@ -89,7 +90,6 @@ def build_system_prompt(
     tenant: Tenant,
     provider: str = "openai",
     knowledge_context: str = "",
-    channel: str | None = None,
 ) -> str:
     """
     Build the call's system prompt.
@@ -99,11 +99,8 @@ def build_system_prompt(
     whole document. It is appended after the tenant's configured facts and
     before the provider tuning, and it arrives pre-fenced and pre-neutralised.
 
-    `channel` is the call's own channel (``phone`` | ``web`` | ``whatsapp``,
-    `app.db.models.CALL_CHANNELS`). It only adds constraints — for WhatsApp the
-    agent is told not to promise a phone-number transfer, because Meta's
-    platform refuses that leg and the caller would hear an apology after being
-    told "connecting you".
+    The disclosure guard is appended last, after provider tuning, so no tenant
+    text placed earlier in the prompt can override it.
 
     Note what is *not* here: uploaded document text. `tenant.knowledge_base`
     is a handful of one-line facts an operator typed in, so inlining it costs
@@ -120,7 +117,7 @@ def build_system_prompt(
         lines.append(f"- {key}: {value}")
     knowledge = "\n".join(lines) or "- (nothing configured yet)"
 
-    prompt = HUMAN_RULES.format(
+    prompt = AGENT_RULES.format(
         agent_name=tenant.agent_name,
         business_name=tenant.name,
         industry=tenant.industry,
@@ -137,15 +134,10 @@ def build_system_prompt(
     if knowledge_context:
         prompt = f"{prompt}\n\n{knowledge_context}\n"
 
-    if (channel or "").strip().lower() == "whatsapp":
-        prompt = f"{prompt}\n{WHATSAPP_CLAUSE}"
-
-    return prompt + PROVIDER_TUNING.get(provider, "")
+    return with_disclosure_guard(prompt + PROVIDER_TUNING.get(provider, ""))
 
 
-def governed_view(
-    tenant: Tenant, provider: str = "openai", channel: str | None = None
-) -> dict:
+def governed_view(tenant: Tenant, provider: str = "openai") -> dict:
     """Metadata for the code prompt. The body is not a secret and is not logged by the runtime."""
     return {
         "prompt_key": "agent.system",
@@ -154,6 +146,6 @@ def governed_view(
         "rollout_state": "code",
         "source": "app.agent.prompts",
         "status": "published",
-        "body": build_system_prompt(tenant, provider=provider, channel=channel),
+        "body": build_system_prompt(tenant, provider=provider),
         "mutable": False,
     }

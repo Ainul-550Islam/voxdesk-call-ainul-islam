@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Lead, LeadStatus
 from app.integrations.crm import hooks as crm_hooks
+from app.integrations import gsheets_jobs as gsheets_hooks
 from app.leads import (
     activities,
     consent,
@@ -188,6 +189,9 @@ async def create_lead(
         raise DuplicateLead() from exc
     await lifecycle.record_created(session, lead, source=source, actor_id=actor_id)
     await crm_hooks.on_lead_created(session, lead)
+    # F11: the same moment, a different destination. Queues at most one job per
+    # lead id, and is a single EXISTS for a tenant with no Sheets connection.
+    await gsheets_hooks.enqueue_lead_append(session, lead)
     return lead, True
 
 

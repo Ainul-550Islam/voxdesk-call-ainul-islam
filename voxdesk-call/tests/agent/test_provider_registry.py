@@ -28,6 +28,20 @@ class _DummySettings:
     pass
 
 
+
+def _assert_refusal_reason(spec, exc: ProviderNotConfigured) -> None:
+    """A hidden provider has no adapter to configure; every other one names its
+    missing variable. Both are refusals, but only one blames the environment."""
+    if spec.implemented:
+        assert len(exc.missing_env) >= 1, spec.provider
+    else:
+        assert "no real adapter" in str(exc), spec.provider
+        assert spec.provider not in {
+            row["provider"]
+            for row in list_provider_catalog("stt" if spec.category == "stt" else "tts")
+        }
+
+
 def test_missing_api_key_raises_provider_not_configured(monkeypatch):
     empty = _DummySettings()
     for spec_map in (
@@ -40,16 +54,17 @@ def test_missing_api_key_raises_provider_not_configured(monkeypatch):
             for env_name in spec.required_env:
                 monkeypatch.delenv(env_name, raising=False)
 
-    for prov in STT_PROVIDER_CATALOG:
+    for prov, spec in STT_PROVIDER_CATALOG.items():
         with pytest.raises(ProviderNotConfigured) as exc_info:
             build_stt_provider(prov, configured_settings=empty)
         assert exc_info.value.provider == prov
-        assert len(exc_info.value.missing_env) >= 1
+        _assert_refusal_reason(spec, exc_info.value)
 
-    for prov in TTS_PROVIDER_CATALOG:
+    for prov, spec in TTS_PROVIDER_CATALOG.items():
         with pytest.raises(ProviderNotConfigured) as exc_info:
             build_tts_provider(prov, configured_settings=empty)
         assert exc_info.value.provider == prov
+        _assert_refusal_reason(spec, exc_info.value)
 
     for prov in LLM_PROVIDER_CATALOG:
         with pytest.raises(ProviderNotConfigured) as exc_info:
@@ -77,6 +92,7 @@ def test_configured_providers_instantiate_and_format_boosted_keywords():
     cfg_settings.playht_user_id = "pht-user-id"
     cfg_settings.azure_speech_key = "az-speech-key"
     cfg_settings.azure_speech_region = "eastus"
+    cfg_settings.soniox_api_key = "soniox-test-key"
     cfg_settings.azure_openai_api_key = "az-oai-key"
     cfg_settings.azure_openai_endpoint = "https://example.openai.azure.com"
     cfg_settings.aws_access_key_id = "AKIAIOSFODNN7EXAMPLE"
@@ -96,11 +112,11 @@ def test_configured_providers_instantiate_and_format_boosted_keywords():
     assert getattr(dg_stt, "provider", None) == "deepgram"
     assert getattr(dg_stt, "keywords", None) == ["Invisalign:3.5"]
 
-    for stt_p in ("assemblyai", "openai_whisper", "azure", "google"):
+    for stt_p in ("openai_whisper", "azure", "soniox"):
         svc = build_stt_provider(stt_p, configured_settings=cfg_settings)
         assert getattr(svc, "provider", None) == stt_p
 
-    for tts_p in ("elevenlabs", "openai", "deepgram", "cartesia", "playht", "azure", "google"):
+    for tts_p in ("elevenlabs", "openai", "deepgram", "azure"):
         svc = build_tts_provider(
             tts_p,
             voice_settings={"stability": 0.6, "speed": 1.1, "pitch_semitones": 2.0},
@@ -113,7 +129,14 @@ def test_configured_providers_instantiate_and_format_boosted_keywords():
         assert getattr(svc, "provider", None) == llm_p
 
     catalog = list_provider_catalog(configured_settings=cfg_settings)
-    assert len(catalog) >= 20
+    assert len(catalog) >= 19
+    offered = {row["provider"] for row in catalog}
+    # No silent pass-through: a provider with no real adapter is not offered.
+    assert offered.isdisjoint({"assemblyai", "whisper_local", "cartesia", "playht", "minimax", "fish_audio"})
+    assert {"deepgram", "azure", "soniox", "elevenlabs"} <= offered
+    # ...but the operator can still ask for one and get a typed refusal.
+    with pytest.raises(ProviderNotConfigured):
+        build_tts_provider("cartesia", configured_settings=cfg_settings)
 
 
 @pytest.mark.asyncio

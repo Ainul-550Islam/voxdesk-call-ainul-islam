@@ -188,7 +188,11 @@ async def start_recording_if_enabled(
     *,
     provider: str = "twilio",
     consent_category: str = "one_party",
-    consent_state: str = "granted",
+    #: L3: this used to default to ``"granted"``, which asserted a consent nobody
+    #: had captured — a caller who never said anything was recorded under a
+    #: two-party policy because the default said so. ``"unknown"`` is what the
+    #: caller actually told us, and under a one-party policy it still starts.
+    consent_state: str = "unknown",
     agent_id: str | uuid.UUID | None = None,
     provider_start_fn=None,
 ) -> CallRecording | None:
@@ -222,6 +226,24 @@ async def start_recording_if_enabled(
             row.external_recording_id = str(ext_id)[:80]
             row.external_guard = f"{provider}:{ext_id}"[:96]
         transition(row, "recording")
+
+    # L3: write down what we actually know, per call, instead of leaving the
+    # consent state as a local variable. Anything that later joins this line (a
+    # warm-transfer human, a supervisor taking over) needs to find this row.
+    from app.telephony import consent as telephony_consent
+
+    existing = await telephony_consent.witness_for_call(session, call.id)
+    if existing is None or (existing.state or "") != (consent_state or ""):
+        # One fact per (call, state): a repeated start must not fill the ledger
+        # with the same sentence, and a *different* state is worth recording.
+        await telephony_consent.record(
+            session,
+            tenant_id=call.tenant_id,
+            call_id=call.id,
+            jurisdiction=effective_category,
+            state=consent_state,
+            source="recording_start",
+        )
     await session.flush()
     return row
 

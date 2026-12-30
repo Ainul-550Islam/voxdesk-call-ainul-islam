@@ -1412,7 +1412,12 @@ import json as _json  # noqa: E402
 
 from fastapi.responses import StreamingResponse  # noqa: E402
 
-from app.db.monitoring_models import AutoActionRule, AutoActionRun, CallLiveScore  # noqa: E402
+from app.db.monitoring_models import (  # noqa: E402
+    AlertRule,
+    AutoActionRule,
+    AutoActionRun,
+    CallLiveScore,
+)
 from app.db.session import get_sessionmaker  # noqa: E402
 from app.telephony import auto_actions as _auto  # noqa: E402
 from app.telephony import live_scoring as _scoring  # noqa: E402
@@ -1603,7 +1608,12 @@ async def record_live_score(
     if call is None or call.tenant_id != ctx.tenant_id:
         raise HTTPException(status_code=404, detail={"code": "not_found", "message": "call not found"})
 
-    scorer = _scoring.LiveScorer(weights=payload.weights)
+    # F17: the union of the tenant's keyword-rule words is what the live score
+    # reports as "heard so far". Per-rule firing is the alert evaluator's job;
+    # this is visibility for the supervisor, and it must not make the score path
+    # depend on a rule existing.
+    watched = await _watched_keywords(session, ctx.tenant_id)
+    scorer = _scoring.LiveScorer(weights=payload.weights, keywords=watched)
     score = None
     for turn in payload.turns:
         score = scorer.observe(
@@ -1621,6 +1631,9 @@ async def record_live_score(
             "scored": False,
             "reason": "insufficient_samples",
             "min_samples": _scoring.MIN_SAMPLES,
+            # Words still count before there are enough turns for a score: the
+            # supervisor asked what was said, not whether it was scored yet.
+            "keyword_hits": list(scorer.keyword_hits(str(call_id))),
         }
 
     row = CallLiveScore(
@@ -1645,7 +1658,43 @@ async def record_live_score(
         "reasons": list(score.reasons),
         "published_to": published,
         "sample_count": score.sample_count,
+        "keyword_hits": list(score.keyword_hits),
     }
+
+
+async def _watched_keywords(session: AsyncSession, tenant_id: uuid.UUID):
+    """Union of every enabled keyword rule's words, or ``None`` when there are none.
+
+    ``None`` (not an empty spec) is what tells :class:`LiveScorer` to skip matching
+    entirely, which is the common case: most tenants have no keyword rule.
+    """
+    from app.alerts.keywords import KeywordRuleError, parse_keyword_params
+
+    rows = await session.scalars(
+        select(AlertRule).where(
+            AlertRule.tenant_id == tenant_id,
+            AlertRule.enabled.is_(True),
+            AlertRule.metric == "keyword",
+        )
+    )
+    words: list[str] = []
+    for row in rows.all():
+        try:
+            spec = parse_keyword_params(row.params)
+        except KeywordRuleError:
+            # A broken rule must not stop the supervisor score from being recorded.
+            continue
+        for word in spec.keywords:
+            if word not in words:
+                words.append(word)
+    if not words:
+        return None
+    try:
+        return parse_keyword_params({"keywords": words})
+    except KeywordRuleError:
+        # More than MAX_KEYWORDS across all rules: match nothing rather than a
+        # truncated list that would silently ignore some of the tenant's words.
+        return None
 
 
 class AutoActionRuleIn(BaseModel):
@@ -1837,10 +1886,12 @@ async def evaluate_auto_actions(
 ) -> Dict[str, Any]:
     """Evaluate the tenant's rules against a supplied signal for one call.
 
-    No action handlers are registered on this path: the route reports what the
-    engine *decided*, and a decision that needs a transfer is left ``skipped``
-    with ``no_handler_registered`` rather than pretending to transfer. The voice
-    pipeline registers the real handlers.
+    Only the ``alert`` action has a handler here, because it is the one action
+    whose whole effect is a database row — the F17 keyword rule writes a real
+    ``AlertEvent`` and delivers it. Everything that would touch the live call
+    (transfer, webhook, end_call) is still left ``skipped`` with
+    ``no_handler_registered``: a route that reported "transferred" without a
+    voice pipeline to transfer would be lying. The pipeline registers those.
     """
     call = await session.get(Call, call_id)
     if call is None or call.tenant_id != ctx.tenant_id:
@@ -1859,14 +1910,21 @@ async def evaluate_auto_actions(
         ctx.tenant_id,
         agent_id=str(call.agent_id) if call.agent_id else None,
     )
+    # F17: the `alert` action used to be skipped on every path because no handler
+    # was ever registered. It now writes a real AlertEvent and delivers it.
+    from app.alerts.notifier import alert_action_handler
+
     decisions = await _auto.run_auto_actions(
         session,
         tenant_id=ctx.tenant_id,
         call_id=call_id,
         rules=rules,
         signal=signal,
-        handlers={},
-        context={"agent_id": str(call.agent_id) if call.agent_id else None},
+        handlers={"alert": alert_action_handler(session)},
+        context={
+            "agent_id": str(call.agent_id) if call.agent_id else None,
+            "tenant_id": str(ctx.tenant_id),
+        },
     )
     await session.commit()
     return {

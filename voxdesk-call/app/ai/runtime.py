@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +32,7 @@ from app.ai.guardrails.output import enforce as enforce_output
 from app.ai.guardrails.input import enforce as enforce_input
 from app.ai import trace as trace_mod
 from app.auth.dependencies import TenantContext
+from app.core.logging import log
 
 
 @dataclass(frozen=True)
@@ -152,15 +153,34 @@ async def voice_llm(
     structured_output_schema: dict | None = None,
     structured_output_strict: bool = True,
 ):
-    """Governed Pipecat adapter. Policy denial happens before ``build_llm``."""
+    """Governed Pipecat adapter. Policy denial happens before ``build_llm``.
+
+    After policy has decided *which* provider the tenant may use, the cost and
+    privacy rules in :func:`app.agent.llm_factory.plan_voice_choice` get the last
+    word on whether that provider is acceptable for this tenant: a medical or
+    otherwise regulated tenant is never voiced on a free tier, even if policy
+    allowed it.
+    """
     prepared = await prepare_voice(
         session, tenant, call, blocked_output=blocked_output
     )
-    from app.agent.llm_factory import build_llm
+    from app.agent.llm_factory import build_llm, plan_voice_choice
+
+    planned = plan_voice_choice(
+        prepared.choice, industry=getattr(tenant, "industry", None)
+    )
+    if (planned.provider, planned.model) != (prepared.choice.provider, prepared.choice.model):
+        log.warning(
+            "llm.voice_choice_overridden",
+            requested=f"{prepared.choice.provider}/{prepared.choice.model}",
+            using=f"{planned.provider}/{planned.model}",
+            industry=getattr(tenant, "industry", None),
+        )
+        prepared = replace(prepared, choice=planned)
 
     service = build_llm(
-        prepared.choice.provider,
-        prepared.choice.model,
+        planned.provider,
+        planned.model,
         temperature=temperature,
         max_tokens=max_tokens,
         allow_key_fallback=False,
@@ -168,6 +188,65 @@ async def voice_llm(
         structured_output_strict=structured_output_strict,
     )
     return service, prepared
+
+
+def governed_llm_failover(primary, prepared: Prepared, runtime_cfg, *, tenant=None):
+    """Wrap the governed LLM in the failover chain the tenant is allowed to use.
+
+    The chain comes from the runtime config (`llm_fallback_providers`) and is
+    filtered twice before anything is built:
+
+    * by :func:`app.agent.llm_factory.permitted_fallback_order` — a regulated
+      tenant never lands on a free tier, everyone else never lands on a paid
+      provider unless ``ALLOW_PAID_LLM_FALLBACK`` is on;
+    * by ``is_provider_configured`` — an unset key cannot be a candidate.
+
+    Live voice had no LLM failover at all before this: a single provider error
+    ended the conversation, while STT and TTS had already been wrapped.
+    """
+    from app.agent.llm_factory import (
+        PRESETS,
+        FALLBACK_PRESETS,
+        build_llm,
+        permitted_fallback_order,
+    )
+    from app.agent.providers.failover import FailoverServiceWrapper
+    from app.agent.providers.registry import is_provider_configured
+
+    industry = getattr(tenant, "industry", None)
+    permitted = permitted_fallback_order(industry=industry)
+    builders: list = []
+    for provider in getattr(runtime_cfg, "llm_fallback_providers", ()) or ():
+        provider = str(provider).lower()
+        if provider not in permitted:
+            log.warning(
+                "llm.fallback_refused_by_policy",
+                provider=provider,
+                industry=industry,
+            )
+            continue
+        if not is_provider_configured("llm", provider):
+            continue
+        preset = PRESETS[FALLBACK_PRESETS[provider]]
+        builders.append(
+            (
+                provider,
+                lambda p=provider, m=preset.model: build_llm(
+                    p,
+                    m,
+                    temperature=float(getattr(runtime_cfg, "temperature", 0.6)),
+                    max_tokens=int(getattr(runtime_cfg, "max_tokens", 300)),
+                    allow_key_fallback=False,
+                ),
+            )
+        )
+    if not builders:
+        return primary
+    return FailoverServiceWrapper(
+        stage="llm",
+        primary=(prepared.choice.provider, primary),
+        fallbacks=builders,
+    )
 
 
 async def prepare_voice(

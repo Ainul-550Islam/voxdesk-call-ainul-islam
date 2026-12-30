@@ -166,13 +166,15 @@ def test_build_llm_rejects_when_no_provider_has_a_key(monkeypatch):
     [
         ("openai", "gpt-4o-mini"),
         ("anthropic", "claude-haiku-4-5"),
-        ("google", "gemini-2.0-flash"),
+        ("google", "gemini-3.5-flash-lite"),
+        ("groq", "openai/gpt-oss-20b"),
     ],
 )
 def test_build_llm_constructs_every_provider(monkeypatch, provider, model):
     monkeypatch.setattr(settings, "openai_api_key", SENTINEL)
     monkeypatch.setattr(settings, "anthropic_api_key", SENTINEL)
     monkeypatch.setattr(settings, "google_api_key", SENTINEL)
+    monkeypatch.setattr(settings, "groq_api_key", SENTINEL)
     service = llm_factory.build_llm(provider, model)
     assert service is not None
 
@@ -182,7 +184,10 @@ def test_build_stt_resolves_the_model_for_the_language(monkeypatch):
     english = stt.build_stt(_TenantStub(language="en-US"))
     bengali = stt.build_stt(_TenantStub(language="bn-BD"))
     assert english._settings["model"] == "nova-3"
-    assert bengali._settings["model"] == "nova-2"
+    # L1 correction: Nova-3 covers Bengali (bn), so Bengali must NOT be demoted
+    # to nova-2 — the old assertion here encoded the bug.
+    # https://developers.deepgram.com/docs/models-languages-overview
+    assert bengali._settings["model"] == "nova-3"
     assert english._settings["filler_words"] is True
     assert bengali._settings["filler_words"] is False
 
@@ -199,6 +204,9 @@ def test_build_stt_hands_pipecat_a_live_options_object(monkeypatch):
 # --------------------------------------------------- 3. secret-safe logs ----
 
 def test_build_llm_fallback_logs_no_key(monkeypatch):
+    # A3: a paid fallback is opt-in (`ALLOW_PAID_LLM_FALLBACK`), so the mechanism
+    # this test pins has to switch the permission on first.
+    monkeypatch.setattr(settings, "allow_paid_llm_fallback", True)
     monkeypatch.setattr(settings, "openai_api_key", SENTINEL)
     monkeypatch.setattr(settings, "anthropic_api_key", "")
     monkeypatch.setattr(settings, "google_api_key", "")

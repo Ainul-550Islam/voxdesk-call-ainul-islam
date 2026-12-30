@@ -72,7 +72,10 @@ def test_multilingual_auto_detect_and_boosted_keywords():
 
     bn_prof = resolve_language_config("bn-BD")
     assert bn_prof.stt_language == "bn"
-    assert bn_prof.stt_model == "nova-2"
+    # Corrected: Deepgram's model table lists Bengali (bn) under nova-3, so the
+    # older model is no longer required for it. Source:
+    # https://developers.deepgram.com/docs/models-languages-overview
+    assert bn_prof.stt_model == "nova-3"
 
     opts = resolve_transcription_options(
         language="multi",

@@ -4,6 +4,10 @@ Opens the circuit for the active provider after `failure_threshold=2` failures
 (`ErrorFrame`, HTTP 5xx, timeout > `timeout_ms=2500`, or unhandled exception) within
 `window_seconds=30.0`, switches to the next provider in `fallback_providers` for
 `cooldown_seconds=60.0`, and increments `voxdesk_provider_failover_total{stage,from_provider,to_provider}`.
+
+A quota or rate-limit wall (`429`, `insufficient_quota`, `RESOURCE_EXHAUSTED`, …) is
+the exception: it opens the circuit on the **first** failure, because no number of
+further attempts against that provider can succeed before the quota resets.
 """
 
 from __future__ import annotations
@@ -19,6 +23,28 @@ from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
 from app.core.logging import log
 from app.core.metrics import record_provider_failover
+
+
+#: Markers of an exhausted quota or a rate-limit wall. These do *not* clear after
+#: one more attempt the way a 5xx does: waiting for `failure_threshold` retries
+#: just burns two more caller turns against a provider that has already said no.
+QUOTA_MARKERS: tuple[str, ...] = (
+    "429",
+    "quota",
+    "rate limit",
+    "rate_limit",
+    "ratelimit",
+    "too many requests",
+    "resource_exhausted",
+    "insufficient_quota",
+    "billing_hard_limit",
+)
+
+
+def is_quota_exhausted(reason: str | None) -> bool:
+    """Does this failure reason describe a quota/rate wall rather than a blip?"""
+    text = str(reason or "").lower()
+    return any(marker in text for marker in QUOTA_MARKERS)
 
 
 class CircuitState(str, enum.Enum):
@@ -129,8 +155,15 @@ class FailoverServiceWrapper(FrameProcessor):
             ):
                 slot.state = CircuitState.HALF_OPEN
 
-    def record_failure(self, reason: str = "") -> bool:
-        """Record a failure on the active slot. Returns True if failover occurred."""
+    def record_failure(self, reason: str = "", *, immediate: bool = False) -> bool:
+        """Record a failure on the active slot. Returns True if failover occurred.
+
+        A quota/rate-limit wall (``429``, ``insufficient_quota``, …) or an explicit
+        ``immediate=True`` switches on the *first* failure: retrying a provider that
+        has already refused on quota costs the caller a turn and cannot succeed.
+        Ordinary blips still need ``failure_threshold`` failures, so one dropped
+        packet does not move a live call to a different voice.
+        """
         now = self._monotonic_now()
         slot = self.slots[self._active_index]
         cutoff = now - self.window_seconds
@@ -138,7 +171,9 @@ class FailoverServiceWrapper(FrameProcessor):
         slot.failure_timestamps.append(now)
 
         if (
-            len(slot.failure_timestamps) >= self.failure_threshold
+            immediate
+            or is_quota_exhausted(reason)
+            or len(slot.failure_timestamps) >= self.failure_threshold
             or slot.state == CircuitState.HALF_OPEN
         ):
             slot.state = CircuitState.OPEN

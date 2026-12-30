@@ -79,7 +79,13 @@ async def test_takeover_pending_prevents_pipeline_disconnect_finalization(
 async def test_takeover_sends_twiml_replacement_to_provider_fake(
     db: AsyncSession,
 ) -> None:
-    """takeover() updates the active call with <Dial> TwiML and preserves recording continuity."""
+    """takeover() updates the active call with <Dial> TwiML and preserves recording continuity.
+
+    L3 changed the default: `record` used to default to `True`, which started
+    recording a call that was never being recorded (and never disclosed). The
+    default is now *continuity* — record if the call already is — so this tenant,
+    which has `record_calls = False`, gets no `record` attribute on the leg.
+    """
     fake_provider = FakeTelephonyProvider()
     set_provider(fake_provider)
     try:
@@ -109,10 +115,10 @@ async def test_takeover_sends_twiml_replacement_to_provider_fake(
 
         assert result.ok is True
         assert result.state == "completed"
-        assert result.recording_continuity is True
+        assert result.recording_continuity is False
         assert result.rolled_back_to_ai is False
         assert "<Dial" in result.twiml
-        assert 'record="record-from-answer-dual"' in result.twiml
+        assert 'record="do-not-record"' in result.twiml
         assert "<Number>+15550199999</Number>" in result.twiml
         assert "VIP customer escalation" in result.twiml
 

@@ -24,26 +24,21 @@ from app.agent.tools.ivr_navigation import (
     NAVIGATE_IVR_TOOL_SCHEMA,
     execute_navigate_ivr,
 )
-from app.agent.tools.caller_verification import (
-    SENSITIVE_TOOLS,
-    CallerVerification,
-    KnownDetails,
-)
 from app.agent.tools.mcp_tools import (
     build_mcp_tool_schemas,
     execute_agent_mcp_tool,
 )
-from app.agent.tools.send_payment_link import (
-    SEND_PAYMENT_LINK_TOOL_SCHEMA,
-    create_and_send_payment_link,
-)
 from app.core.logging import log
 from app.db.models import Appointment, Call, Tenant
 from app.integrations.google_calendar import CalendarClient
+from app.agent.entity_confirmation import (
+    EntityError,
+    check_write_gate,
+    ledger_for_call,
+)
 from app.integrations.crm import hooks as crm_hooks
 from app.integrations.notifications import send_sms
 from app.telephony import transfer_service
-from app.trust.evidence import EvidenceLedger
 
 # ---------------------------------------------------------------- schemas ---
 
@@ -101,10 +96,12 @@ TOOL_CONTRACTS = {
     "end_call": {"effect": "write", "scope": "call:write", "agent_runtime": True},
     "send_dtmf": {"effect": "write", "scope": "call:write", "agent_runtime": True},
     "navigate_ivr": {"effect": "write", "scope": "call:write", "agent_runtime": True},
-    # P1: the caller has to prove who they are before a sensitive tool runs.
-    "verify_caller": {"effect": "write", "scope": "call:read", "agent_runtime": True},
-    # P5: money. Refused by the dispatcher until `verify_caller` succeeded.
-    "send_payment_link": {"effect": "write", "scope": "billing:write", "agent_runtime": True},
+    # P13: read a caller detail back and confirm it. Neither writes to a provider.
+    "read_back_detail": {"effect": "read", "scope": "call:read", "agent_runtime": True},
+    "confirm_detail": {"effect": "read", "scope": "call:read", "agent_runtime": True},
+    # P22: text the owner's booking link to the caller. The URL comes from the tenant's
+    # calendar config, never from the model, and the send passes the PART 13 gates.
+    "send_booking_link": {"effect": "write", "scope": "call:write", "agent_runtime": True},
 }
 
 
@@ -135,47 +132,26 @@ DISPATCHABLE_TOOLS = frozenset({
     "end_call",
     "send_dtmf",
     "navigate_ivr",
-    # P1 + P5: verification, and the payment link it guards.
-    "verify_caller",
-    "send_payment_link",
+    # P13
+    "read_back_detail",
+    "confirm_detail",
+    # P22
+    "send_booking_link",
 })
 
-VERIFY_CALLER_TOOL_SCHEMA = {
-    "type": "function",
-    "function": {
-        "name": "verify_caller",
-        "description": (
-            "Confirm the caller is the account holder before anything sensitive "
-            "(payment links, account changes) can happen. Use method='sms_otp' to "
-            "text a six-digit code to the number on file, or method='known_details' "
-            "to check the name on the account and the last four digits. Never ask "
-            "the caller to say a PIN, and never read the code back to them."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "method": {
-                    "type": "string",
-                    "enum": ["sms_otp", "known_details", "submit_code", "submit_details"],
-                    "description": (
-                        "sms_otp: send the code. submit_code: check the code the "
-                        "caller read back. known_details: ask the questions. "
-                        "submit_details: check the answers."
-                    ),
-                },
-                "code": {"type": "string", "description": "The code the caller read out."},
-                "full_name": {"type": "string", "description": "Name as stated by the caller."},
-                "last_four": {
-                    "type": "string",
-                    "description": "Last four digits of the caller's number, as stated.",
-                },
-            },
-            "required": ["method"],
+TOOL_SCHEMAS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "send_booking_link",
+            "description": (
+                "Text the caller the business's online booking link by SMS. Use when the caller "
+                "asks for the link or wants to book themselves. Takes no arguments: the link and "
+                "the number are fixed by the business's settings and the current call."
+            ),
+            "parameters": {"type": "object", "properties": {}},
         },
     },
-}
-
-TOOL_SCHEMAS = [
     {
         "type": "function",
         "function": {
@@ -204,17 +180,57 @@ TOOL_SCHEMAS = [
             "name": "book_appointment",
             "description": (
                 "Book a confirmed appointment. Only call after check_availability "
-                "returned that slot AND the caller agreed to it."
+                "returned that slot AND the caller agreed to it. The phone, email and "
+                "date must each have been read back and confirmed with confirm_detail "
+                "first, or the booking is refused."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "customer_name": {"type": "string"},
                     "customer_phone": {"type": "string", "description": "E.164 if possible"},
+                    "customer_email": {"type": "string"},
                     "starts_at": {"type": "string", "description": "ISO 8601 local datetime"},
                     "reason": {"type": "string"},
                 },
-                "required": ["customer_name", "customer_phone", "starts_at"],
+                "required": ["customer_name", "customer_phone", "customer_email", "starts_at"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_back_detail",
+            "description": (
+                "Read a phone number, email or appointment date back to the caller. "
+                "Say it slowly, one digit or letter at a time, then ask if it is right. "
+                "Call again with the corrected value if the caller says it is wrong."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": ["phone", "email", "date"]},
+                    "value": {"type": "string"},
+                },
+                "required": ["kind", "value"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "confirm_detail",
+            "description": (
+                "Mark a detail confirmed. Call ONLY after the caller has said yes to the "
+                "read-back of that exact value. Pass the same value you read back."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "enum": ["phone", "email", "date"]},
+                    "value": {"type": "string"},
+                },
+                "required": ["kind", "value"],
             },
         },
     },
@@ -375,8 +391,6 @@ TOOL_SCHEMAS = [
     END_CALL_TOOL_SCHEMA,
     SEND_DTMF_TOOL_SCHEMA,
     NAVIGATE_IVR_TOOL_SCHEMA,
-    VERIFY_CALLER_TOOL_SCHEMA,
-    SEND_PAYMENT_LINK_TOOL_SCHEMA,
 ]
 
 
@@ -394,7 +408,6 @@ class FunctionHandlers:
         provider=None,
         runtime_config=None,
         frame_pusher=None,
-        evidence: EvidenceLedger | None = None,
     ):
         self.session = session
         self.tenant = tenant
@@ -410,18 +423,10 @@ class FunctionHandlers:
         self.provider = provider
         self.runtime_config = runtime_config
         self.frame_pusher = frame_pusher
-        #: P4: what this call's tools have actually established. The Truth Guard
-        #: reads the same object, so a fact the agent may speak is exactly a fact
-        #: a tool returned.
-        self.evidence = evidence if evidence is not None else EvidenceLedger(
-            call_id=getattr(call, "id", None)
-        )
-        self._seed_tenant_knowledge()
         self._ivr_router = None
-        #: P1: built lazily on the first verification attempt, then reused for
-        #: the rest of the call so an attempt limit cannot be reset by retrying.
-        self._verification: CallerVerification | None = None
-        self._verification_on_file: KnownDetails | None = None
+        #: P13: confirmations live with the call, not with this object, because a
+        #: new FunctionHandlers can be built for a later turn of the same call.
+        self.entity_ledger = ledger_for_call(getattr(call, "id", None))
 
     # -- availability ------------------------------------------------------
     async def check_availability(self, date: str, part_of_day: str = "any") -> dict:
@@ -463,8 +468,23 @@ class FunctionHandlers:
 
     # -- booking -----------------------------------------------------------
     async def book_appointment(
-        self, customer_name: str, customer_phone: str, starts_at: str, reason: str = ""
+        self,
+        customer_name: str,
+        customer_phone: str,
+        starts_at: str,
+        reason: str = "",
+        customer_email: str = "",
     ) -> dict:
+        # P13: phone, email and date must be read back and confirmed in this call.
+        refusal = check_write_gate(
+            self.entity_ledger,
+            phone=customer_phone,
+            email=customer_email,
+            when=self._resolve_detail("date", starts_at)[0],
+            require_all=True,
+        )
+        if refusal is not None:
+            return refusal
         try:
             start = datetime.fromisoformat(starts_at)
         except ValueError:
@@ -480,7 +500,10 @@ class FunctionHandlers:
 
         event_id = await self.calendar.create_event(
             summary=f"{customer_name} - {reason or 'Appointment'}",
-            description=f"Booked by VoxDesk AI\nPhone: {customer_phone}\nReason: {reason}",
+            description=(
+                f"Booked by VoxDesk AI\nPhone: {customer_phone}\n"
+                f"Email: {customer_email}\nReason: {reason}"
+            ),
             start=start,
             end=end,
         )
@@ -518,10 +541,61 @@ class FunctionHandlers:
             "message": f"Booked for {start.strftime('%A %B %-d at %-I:%M %p')}.",
         }
 
+    # -- P13: read-back and confirmation -----------------------------------
+    def _resolve_detail(self, kind: str, value: str) -> tuple[str, str | None]:
+        """P13: a caller's date (and time, when given) is resolved on the server first."""
+        if str(kind).strip().lower() != "date":
+            return value, None
+        from app.agent.date_resolution import resolved_iso_slot
+
+        iso = resolved_iso_slot(
+            value,
+            timezone_name=str(self.tenant.timezone or "UTC"),
+            now=datetime.now(self.tz),
+        )
+        if iso is None:
+            return value, "I couldn't work out which day that is. Ask the caller for the date again."
+        return iso, None
+
+    async def read_back_detail(self, kind: str, value: str) -> dict:
+        value, problem = self._resolve_detail(kind, value)
+        if problem is not None:
+            return {"ok": False, "message": problem}
+        try:
+            entry = self.entity_ledger.read_back(kind, value)
+        except EntityError as exc:
+            return {"ok": False, "message": f"That doesn't look right: {exc}. Ask the caller again."}
+        return {
+            "ok": True,
+            "kind": entry.kind.value,
+            "readback_en": entry.readback_en,
+            "readback_bn": entry.readback_bn,
+            "message": entry.readback_en,
+        }
+
+    async def confirm_detail(self, kind: str, value: str) -> dict:
+        value, problem = self._resolve_detail(kind, value)
+        if problem is not None:
+            return {"ok": False, "message": problem}
+        try:
+            entry = self.entity_ledger.confirm(kind, value)
+        except EntityError as exc:
+            return {"ok": False, "message": str(exc)}
+        return {"ok": True, "kind": entry.kind.value, "message": "Confirmed."}
+
     # -- message -----------------------------------------------------------
     async def take_message(
         self, message: str, customer_name: str = "", customer_phone: str = ""
     ) -> dict:
+        # P13: a phone number that was never read back must not be saved or texted to
+        # the staff. When one is given it has to be confirmed first; nothing is written.
+        refusal = check_write_gate(
+            self.entity_ledger,
+            phone=customer_phone or None,
+            require_all=False,
+        )
+        if refusal is not None:
+            return refusal
         self.call.intent = "message"
         self.call.summary = f"Message from {customer_name or 'caller'}: {message}"
         await self.session.commit()
@@ -712,6 +786,15 @@ class FunctionHandlers:
         budget_known: bool = False,
         decision_maker: bool = False,
     ) -> dict:
+        # P13: a CRM write may not carry a phone or email that was never read back.
+        refusal = check_write_gate(
+            self.entity_ledger,
+            phone=customer_phone or None,
+            email=customer_email or None,
+            require_all=False,
+        )
+        if refusal is not None:
+            return refusal
         phone = customer_phone or self.call.from_number
         score = self.score_lead(
             timeline=timeline,
@@ -1000,175 +1083,92 @@ class FunctionHandlers:
         if self._scheduling is None:
             from app.integrations.calendar.tools import SchedulingTools
 
-            self._scheduling = SchedulingTools(self.session, self.tenant, self.call)
+            self._scheduling = SchedulingTools(
+                self.session, self.tenant, self.call, entity_ledger=self.entity_ledger
+            )
         return self._scheduling
 
     # -- dispatch ----------------------------------------------------------
-    def _seed_tenant_knowledge(self) -> None:
-        """The tenant's own knowledge base is evidence, and it is named as such.
-
-        Hours, services and prices the business wrote down are the one source that
-        does not need a tool call: the business is the authority on itself. Each
-        entry keeps its key in the provenance (``rule:knowledge_base/hours``) so a
-        withheld sentence can be traced back to the sentence that would have
-        allowed it.
+    async def send_booking_link(self) -> dict:
         """
-        knowledge = getattr(self.tenant, "knowledge_base", None)
-        if not isinstance(knowledge, dict):
-            return
-        for key, value in knowledge.items():
-            texts: list[str] = []
-            if isinstance(value, str):
-                texts = [value]
-            elif isinstance(value, (list, tuple)):
-                texts = [item for item in value if isinstance(item, str)]
-            elif isinstance(value, dict):
-                texts = [item for item in value.values() if isinstance(item, str)]
-            for index, text in enumerate(texts):
-                if text.strip():
-                    self.evidence.add_business_rule(
-                        rule_id=f"knowledge_base/{key}#{index}", text=text
-                    )
+        Text the business's booking link to the person on this call.
 
-    # -- P1 verification + P5 payment link ---------------------------------
-    @property
-    def verification(self) -> CallerVerification:
-        """Per-call verification state, created on first use."""
-        if self._verification is None:
-            self._verification = CallerVerification(
-                call_id=str(getattr(self.call, "id", "") or ""),
-                tenant_id=str(getattr(self.tenant, "id", "") or ""),
-                caller_number=str(getattr(self.call, "from_number", "") or ""),
-                on_file=self._verification_on_file or KnownDetails(),
-                send_sms=send_sms,
-                audit=self._verification_audit,
+        The model supplies no URL and no phone number. The link is the owner's
+        `booking_url` on an enabled calendar connection; the number is the other party
+        on this call. The send goes through `send_outbound_guarded`, so registration,
+        do-not-call and quiet-hours checks all apply. This is a reply to a request, so
+        it is not marketing and needs no marketing opt-in.
+
+        Returns ok only after the send is accepted. A refused or failed send is reported
+        as not sent, never as success.
+        """
+        from sqlalchemy import select
+
+        from app.db.enterprise_models import MessageChannel
+        from app.db.models import CalendarIntegration, CallDirection
+        from app.messaging.sms import SmsNotConfiguredError, send_outbound_guarded
+
+        integrations = (
+            await self.session.execute(
+                select(CalendarIntegration).where(
+                    CalendarIntegration.tenant_id == self.tenant.id,
+                    CalendarIntegration.is_enabled.is_(True),
+                ).order_by(CalendarIntegration.is_primary.desc())
             )
-        return self._verification
+        ).scalars().all()
+        url = next(
+            (
+                str((row.config or {}).get("booking_url") or "")
+                for row in integrations
+                if (row.config or {}).get("booking_url")
+            ),
+            "",
+        )
+        if not url:
+            return {
+                "ok": False,
+                "message": "There is no booking link set up yet. I can take your details instead.",
+            }
 
-    def set_verification_details(self, details: KnownDetails) -> None:
-        """What the tenant has on file for this caller.
+        channel = (
+            await self.session.execute(
+                select(MessageChannel).where(
+                    MessageChannel.tenant_id == self.tenant.id,
+                    MessageChannel.channel_type == "sms",
+                    MessageChannel.is_active.is_(True),
+                )
+            )
+        ).scalars().first()
+        if channel is None:
+            return {"ok": False, "message": "I can't send texts right now. I can take your details instead."}
 
-        Called by the pipeline once it has looked the contact up. Without it the
-        agent can still ask for a code, but not check it — so the lookup is part
-        of the call setup, not of this module.
-        """
-        self._verification_on_file = details
-        if self._verification is not None:
-            self._verification.on_file = details
+        to_number = (
+            self.call.to_number
+            if self.call.direction == CallDirection.OUTBOUND
+            else self.call.from_number
+        )
+        if not to_number:
+            return {"ok": False, "message": "I don't have a number to text. Could you tell me one?"}
 
-    async def _verification_audit(self, **detail) -> None:
-        """One audit row per verification event, on the call's own session."""
-        from app.auth.service import record_audit
-        from app.db.models import AuditAction
-
+        body = f"{self.tenant.name}: book online here: {url}"
         try:
-            await record_audit(
+            await send_outbound_guarded(
                 self.session,
-                action=AuditAction.GOVERNANCE_EVENT,
                 tenant_id=self.tenant.id,
-                actor_email="agent_runtime",
-                detail={"call_id": str(getattr(self.call, "id", "") or ""), **detail},
+                channel=channel,
+                to_number=to_number,
+                message=body,
+                metadata={"purpose": "booking_link", "call_sid": self.call.call_sid},
+                marketing=False,
             )
-            await self.session.commit()
-        except Exception as exc:  # an audit failure must not drop the call
-            log.error("verification.audit_failed", error=str(exc))
-
-    async def _ensure_verification_details(self) -> None:
-        """Load what the tenant already knows about the number that dialled.
-
-        No lookup means nothing to check against, and the honest answer then is
-        "I can't verify you on this call" -- never a guess at who this is.
-        """
-        if self._verification_on_file is not None:
-            return
-        from sqlalchemy import select as _select
-
-        from app.db.models import Lead
-
-        phone = str(getattr(self.call, "from_number", "") or "")
-        details = KnownDetails()
-        if phone:
-            lead = (
-                await self.session.execute(
-                    _select(Lead).where(
-                        Lead.tenant_id == self.tenant.id,
-                        Lead.environment_id == self.call.environment_id,
-                        Lead.phone == phone,
-                    )
-                )
-            ).scalars().first()
-            if lead is not None:
-                custom = dict(getattr(lead, "custom_fields", {}) or {})
-                details = KnownDetails(
-                    full_name=str(lead.name or ""),
-                    phone=str(lead.phone or ""),
-                    date_of_birth=str(custom.get("date_of_birth") or ""),
-                )
-        self.set_verification_details(details)
-
-    async def verify_caller(
-        self,
-        method: str = "sms_otp",
-        code: str = "",
-        full_name: str = "",
-        last_four: str = "",
-    ) -> dict:
-        await self._ensure_verification_details()
-        session = self.verification
-        if method == "sms_otp":
-            return (await session.start_sms_otp()).as_tool_result()
-        if method == "submit_code":
-            return (await session.submit_code(code)).as_tool_result()
-        if method == "known_details":
-            return (await session.start_known_details()).as_tool_result()
-        if method == "submit_details":
-            outcome = await session.submit_details(full_name=full_name, last_four=last_four)
-            return outcome.as_tool_result()
-        return {"ok": False, "outcome": "NEEDS_CLARIFICATION", "message": "Sorry, how should I verify you?"}
-
-    async def send_payment_link(self, amount_bdt=None, note: str = "") -> dict:
-        """Text a bKash link. Refused unless this call's caller is verified."""
-        blocked = self.verification.require_verified("send_payment_link")
-        if blocked is not None:
-            return blocked.as_tool_result()
-        # Text the number we *verified*, not the one that dialled: caller ID is
-        # trivially spoofed, and a link sent to a spoofed number is a link sent
-        # to a stranger.
-        destination = (
-            self.verification.on_file.phone
-            or str(getattr(self.call, "from_number", "") or "")
-        )
-        result = await create_and_send_payment_link(
-            self.session,
-            tenant_id=self.tenant.id,
-            caller_number=destination,
-            amount_bdt=amount_bdt,
-            call_id=getattr(self.call, "id", None),
-            note=note,
-        )
-        await self._verification_audit(
-            event="payment_link_requested",
-            status=result.status,
-            intent_id=result.intent_id,
-            amount_bdt=result.amount_bdt,
-        )
-        return result.as_tool_result()
+        except (ValueError, SmsNotConfiguredError) as exc:
+            # The gate's own reason stays in the log. The caller hears only that it did not send.
+            log.warning("booking_link.not_sent", tenant=self.tenant.name, reason=str(exc)[:200])
+            return {"ok": False, "message": "I couldn't text the link to that number right now."}
+        log.info("booking_link.sent", tenant=self.tenant.name)
+        return {"ok": True, "message": "I've texted you the booking link."}
 
     async def dispatch(self, name: str, args: dict) -> dict:
-        """Run a tool, then record what it proved as evidence for the guard."""
-        result = await self._route_tool(name, args)
-        try:
-            self.evidence.record_tool_result(name, result)
-            hits = result.get("sources") if isinstance(result, dict) else None
-            if hits:
-                from app.trust.evidence import record_kb_hits
-
-                record_kb_hits(self.evidence, hits)
-        except Exception as exc:  # evidence bookkeeping must not fail a call
-            log.error("function.evidence_failed", name=name, error=str(exc))
-        return result
-
-    async def _route_tool(self, name: str, args: dict) -> dict:
         # Check agent-scoped HTTP and MCP tools from RuntimeConfig first (2D)
         if self.runtime_config is not None:
             for ctool in getattr(self.runtime_config, "custom_tools", ()) or ():
@@ -1193,12 +1193,6 @@ class FunctionHandlers:
         # refused before any attribute lookup.
         if name not in DISPATCHABLE_TOOLS:
             return {"ok": False, "message": f"Unknown function {name}"}
-        if name in SENSITIVE_TOOLS:
-            # Before the tool body runs, and before any provider is touched: a
-            # payment link is not something to send and then check.
-            blocked = self.verification.require_verified(name)
-            if blocked is not None:
-                return blocked.as_tool_result()
         from app.ai.guardrails.tool_policy import agent_runtime_decision
 
         if not agent_runtime_decision(name).allowed:

@@ -1,15 +1,32 @@
 """Multi-provider LLM factory.
 
-একই কোডে তিনটা AI চলে — ক্লায়েন্ট প্রতি আলাদা করে বেছে নেওয়া যায়:
+একই কোডে চারটা AI চলে — ক্লায়েন্ট প্রতি আলাদা করে বেছে নেওয়া যায়:
 
-    openai     -> gpt-4o-mini        সবচেয়ে দ্রুত, সস্তা, tool calling নিখুঁত
-    anthropic  -> claude-haiku-4-5   সবচেয়ে natural কথা বলে, কম hallucinate করে
-    google     -> gemini-2.0-flash   সবচেয়ে সস্তা, বহু ভাষা, লম্বা context
+    openai     -> gpt-4o-mini            সবচেয়ে দ্রুত, সস্তা, tool calling নিখুঁত
+    anthropic  -> claude-haiku-4-5       সবচেয়ে natural কথা বলে, কম hallucinate করে
+    google     -> gemini-3.5-flash-lite  সবচেয়ে সস্তা, বহু ভাষা, লম্বা context
+    groq       -> openai/gpt-oss-20b     LPU-তে সবচেয়ে কম latency, সস্তা
 
-কেন তিনটাই দরকার?
+কেন চারটাই দরকার?
   1. একটা provider ডাউন হলে fallback লাগে (ফোন কল অপেক্ষা করে না)
   2. ক্লায়েন্টভেদে খরচ/মান আলাদা — ডেন্টাল ক্লিনিকে haiku, রেস্টুরেন্টে flash
   3. Upwork-এ "multi-LLM, provider-agnostic" লিখলে রেট বাড়ে
+
+Model IDs are live, not historical (A3)
+---------------------------------------
+Two defaults this file used to name are now dead upstream, and a dead model is
+worse than a slow one: the first call fails outright.
+
+* ``gemini-2.0-flash`` — **shut down 2026-06-01**; Google's deprecation table
+  lists ``gemini-3.6-flash`` / ``gemini-3.5-flash-lite`` as the replacements
+  (https://ai.google.dev/gemini-api/docs/deprecations).
+* Groq's ``llama-3.3-70b-versatile`` / ``llama-3.1-8b-instant`` —
+  **deprecated with an 2026-08-16 shutdown** for developer-tier keys; Groq
+  documents ``openai/gpt-oss-120b`` and ``openai/gpt-oss-20b`` as the
+  replacements (https://console.groq.com/docs/deprecations).
+
+The preset names are part of the tenant-facing contract, so they stay; only the
+model they resolve to changed.
 
 Failure behaviour (Step 3)
 --------------------------
@@ -55,7 +72,7 @@ from app.providers.contracts import CAPABILITIES as _PROVIDER_CAPABILITIES
 
 @dataclass(frozen=True)
 class LLMChoice:
-    provider: str          # openai | anthropic | google
+    provider: str          # openai | anthropic | google | groq
     model: str
     est_latency_ms: int    # first-token, রেফারেন্স হিসেবে
     notes: str
@@ -65,18 +82,13 @@ class LLMChoice:
 PRESETS: dict[str, LLMChoice] = {
     "fast": LLMChoice("openai", "gpt-4o-mini", 250, "সবচেয়ে দ্রুত, tool calling নিখুঁত"),
     "natural": LLMChoice("anthropic", "claude-haiku-4-5", 300, "সবচেয়ে মানুষের মতো কথা"),
-    "cheap": LLMChoice("google", "gemini-2.0-flash", 280, "সবচেয়ে সস্তা, বহুভাষী"),
+    "cheap": LLMChoice("google", "gemini-3.5-flash-lite", 280, "সবচেয়ে সস্তা, বহুভাষী"),
+    "free": LLMChoice("groq", "openai/gpt-oss-20b", 120, "Groq LPU — সবচেয়ে কম latency, সস্তা"),
     "smart": LLMChoice("anthropic", "claude-sonnet-4-5", 600, "জটিল কথোপকথন, ধীর"),
 }
 
 #: The providers this factory can actually construct a service for.
-#:
-#: ``custom_ws`` (PART-1 / P0) is the customer-hosted model: the tenant runs the
-#: model behind their own WebSocket and we speak their documented frame
-#: protocol (``app.agent.providers.custom_llm_ws``). It is *not* in
-#: ``FALLBACK_ORDER``: falling back to a customer's own endpoint because an
-#: OpenAI key is missing would send a tenant's transcript to another vendor.
-SUPPORTED_PROVIDERS = ("openai", "anthropic", "google", "custom_ws")
+SUPPORTED_PROVIDERS = ("openai", "anthropic", "google", "groq")
 
 #: What each LLM provider integration can and cannot express. The pipeline
 #: consults this before registering tools: the agent's booking/escalation
@@ -86,11 +98,11 @@ SUPPORTED_PROVIDERS = ("openai", "anthropic", "google", "custom_ws")
 #: entry means the pipeline must not silently promise barge-in it cannot give.
 LLM_CAPABILITIES: dict[str, dict[str, bool]] = {
     provider: _PROVIDER_CAPABILITIES[provider]
-    for provider in ("openai", "anthropic", "google", "custom_ws")
+    for provider in ("openai", "anthropic", "google", "groq")
 }
 
 # provider ডাউন হলে এই ক্রমে চেষ্টা হবে
-FALLBACK_ORDER = ["openai", "anthropic", "google"]
+FALLBACK_ORDER = ["openai", "anthropic", "google", "groq"]
 
 
 #: Which provider a fallback lands on, and the preset that names its model.
@@ -101,7 +113,94 @@ FALLBACK_PRESETS: dict[str, str] = {
     "openai": "fast",
     "anthropic": "natural",
     "google": "cheap",
+    "groq": "free",
 }
+
+
+#: Providers whose entry tier is free of charge. A free tier is not a neutral
+#: chooser: the vendor may train on or retain the data, and there is no DPA, so
+#: regulated tenants must never be routed here (see `is_regulated_industry`).
+FREE_TIER_PROVIDERS: frozenset[str] = frozenset({"groq"})
+
+#: Industries where a caller's utterance is special-category data. Kept as data
+#: so the rule is inspectable; `Tenant.industry` is the existing signal.
+REGULATED_INDUSTRIES: frozenset[str] = frozenset(
+    {
+        "medical",
+        "healthcare",
+        "health",
+        "clinic",
+        "dental",
+        "hospital",
+        "pharmacy",
+        "mental_health",
+        "legal",
+        "insurance",
+        "financial",
+        "bank",
+    }
+)
+
+
+def is_regulated_industry(industry: str | None) -> bool:
+    """True when this tenant's industry makes a free tier unacceptable."""
+    return str(industry or "").strip().lower() in REGULATED_INDUSTRIES
+
+
+def provider_is_free_tier(provider: str) -> bool:
+    return str(provider or "").strip().lower() in FREE_TIER_PROVIDERS
+
+
+def paid_fallback_allowed() -> bool:
+    """Whether the system may move a call onto a paid provider by itself."""
+    return bool(getattr(settings, "allow_paid_llm_fallback", False))
+
+
+def permitted_fallback_order(*, industry: str | None = None) -> list[str]:
+    """The fallback chain this deployment is allowed to walk.
+
+    * a regulated (medical / PII) tenant never lands on a free tier;
+    * everyone else never lands on a *paid* provider unless
+      ``ALLOW_PAID_LLM_FALLBACK`` is on — a silent spend is a cost bug, and a
+      cost bug on a per-minute product is a business bug.
+
+    The order itself is :data:`FALLBACK_ORDER`; only the membership changes.
+    """
+    order = [p for p in FALLBACK_ORDER if p in SUPPORTED_PROVIDERS]
+    if is_regulated_industry(industry):
+        return [p for p in order if not provider_is_free_tier(p)]
+    if not paid_fallback_allowed():
+        free = [p for p in order if provider_is_free_tier(p)]
+        if free:
+            return free
+    return order
+
+
+def plan_voice_choice(choice: LLMChoice, *, industry: str | None = None) -> LLMChoice:
+    """Apply the cost/privacy policy to an *already authorised* choice.
+
+    Only two things can change here, and neither overrides an explicit choice:
+
+    * a regulated tenant may not run on a free tier — it is moved to a paid
+      provider that has a key, or the call is refused loudly;
+    * everything else is left exactly as policy decided.
+    """
+    if not (is_regulated_industry(industry) and provider_is_free_tier(choice.provider)):
+        return choice
+    for alt in permitted_fallback_order(industry=industry):
+        if _has_key(alt):
+            log.warning(
+                "llm.free_tier_refused",
+                requested=choice.provider,
+                using=alt,
+                industry=industry,
+            )
+            return _choice(alt, "")
+    raise ProviderConfigurationError(
+        "This tenant's industry requires a paid LLM with a data agreement, and "
+        "the free-tier provider selected is not permitted",
+        provider=choice.provider,
+    )
 
 
 def _api_key(provider: str) -> str:
@@ -120,10 +219,7 @@ def _api_key(provider: str) -> str:
         "openai": settings.openai_api_key,
         "anthropic": settings.anthropic_api_key,
         "google": settings.google_api_key,
-        # The customer-hosted provider's "credential" is its endpoint. The
-        # frame-signing secret is validated separately, at construction, so a
-        # half-configured deployment fails there rather than here.
-        "custom_ws": settings.custom_llm_ws_url,
+        "groq": settings.groq_api_key,
     }.get(provider, "") or "").strip()
 
 
@@ -187,7 +283,7 @@ def build_llm(
                 f"LLM API key for provider {provider!r} is not configured",
                 provider=provider,
             )
-        for alt in FALLBACK_ORDER:
+        for alt in permitted_fallback_order():
             if _has_key(alt):
                 log.warning("llm.fallback", requested=provider, using=alt)
                 provider, model = alt, PRESETS[FALLBACK_PRESETS[alt]].model
@@ -200,7 +296,10 @@ def build_llm(
 
     structured_extra: dict = {}
     if structured_output_schema:
-        if provider == "openai":
+        # Groq is deliberately in this branch: its API is OpenAI-compatible
+        # (https://console.groq.com/docs/openai) and its SDK consumes the same
+        # `response_format` object, so the schema is not re-invented per vendor.
+        if provider in {"openai", "groq"}:
             from app.agent.providers.llm_providers import structured_output_params
 
             structured_extra = {
@@ -267,18 +366,24 @@ def build_llm(
             ),
         )
 
-    # ---- Customer-hosted LLM over WebSocket (PART-1 / P0) ----------------
-    if provider == "custom_ws":
-        from app.agent.providers.custom_llm_ws_service import CustomWebSocketLLMService
+    # ---- Groq (LPU) ------------------------------------------------------
+    if provider == "groq":
+        # `GroqLLMService` rather than OpenAILLMService(base_url=...) so the
+        # default model the class carries is ours, not a retired one, and so the
+        # base_url cannot drift from Groq's documented OpenAI-compatible
+        # endpoint (https://console.groq.com/docs/openai).
+        from pipecat.services.groq.llm import GroqLLMService
 
-        return CustomWebSocketLLMService(
-            url=settings.custom_llm_ws_url,
-            secret=settings.custom_llm_ws_secret,
-            model=model or settings.custom_llm_ws_model,
-            first_token_timeout_s=settings.custom_llm_ws_first_token_timeout_s,
-            # A local stub is allowed outside production only; the validator
-            # re-checks the URL and refuses a private host in production.
-            allow_private_hosts=not settings.is_production,
+        return GroqLLMService(
+            api_key=_api_key("groq"),
+            model=model,
+            params=GroqLLMService.InputParams(
+                temperature=temperature,
+                max_tokens=max_tokens,
+                frequency_penalty=0.3,
+                presence_penalty=0.3,
+                extra=structured_extra,
+            ),
         )
 
     # Unreachable: the SUPPORTED_PROVIDERS guard above already rejected
@@ -370,12 +475,13 @@ def select_for_use(selection) -> LLMChoice:
         )
     if _has_key(provider):
         return _choice(provider, selection.model)
-    for alt in FALLBACK_ORDER:
+    for alt in permitted_fallback_order():
         if _has_key(alt):
             log.warning("llm.fallback", requested=provider, using=alt)
             return _choice(alt, "")
     raise ProviderConfigurationError(
-        "No LLM provider API key is configured",
+        "No LLM provider API key is configured (or every configured key is "
+        "excluded by ALLOW_PAID_LLM_FALLBACK)",
         provider="llm",
     )
 

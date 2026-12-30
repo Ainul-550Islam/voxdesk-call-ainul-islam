@@ -108,6 +108,25 @@ def _twiml_reply(text: str | None) -> str:
     return f'<?xml version="1.0" encoding="UTF-8"?><Response><Message>{xml_escape(text)}</Message></Response>'
 
 
+async def _owner_question_reply(session: AsyncSession, *, from_e164: str, to_e164: str, body: str) -> str | None:
+    """P21: a verified owner's text is answered from their call records. None means "not an owner"."""
+    from app.digest import ask_calls
+    from app.telephony.number_provisioning import find_tenant_for_called_number
+
+    tenant = await find_tenant_for_called_number(session, to_e164)
+    owner = await ask_calls.answer_owner_text(
+        session,
+        from_number=from_e164,
+        to_number=to_e164,
+        body=body,
+        tenant_for_to=tenant.id if tenant is not None else None,
+    )
+    if not owner.handled:
+        return None
+    await session.commit()
+    return owner.reply
+
+
 async def _record_inbound_receipt_and_keywords(
     session: AsyncSession,
     *,
@@ -636,6 +655,9 @@ async def inbound_sms_channel_webhook(
     """POST /api/channels/webhook/sms — Twilio inbound SMS webhook."""
     if not await sms_service.verify_twilio_sms_signature(request):
         return PlainTextResponse("forbidden", status_code=403)
+    owner_reply = await _owner_question_reply(session, from_e164=From, to_e164=To, body=Body)
+    if owner_reply is not None:
+        return PlainTextResponse(_twiml_reply(owner_reply), media_type="application/xml")
     res = await sms_service.process_inbound_sms(
         session,
         from_number=From,
@@ -672,6 +694,12 @@ async def inbound_whatsapp_channel_webhook(
             status_code=422,
             detail={"code": "VALIDATION_ERROR", "message": str(exc)},
         ) from None
+
+    owner_reply = await _owner_question_reply(
+        session, from_e164=event.from_e164, to_e164=event.to_e164, body=event.body
+    )
+    if owner_reply is not None:
+        return PlainTextResponse(_twiml_reply(owner_reply), media_type="application/xml")
 
     outcome = await _record_inbound_receipt_and_keywords(
         session,

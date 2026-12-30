@@ -159,7 +159,8 @@ class AlertRule(Base):
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     #: `cost_burn_per_minute | success_rate | sentiment_delta | p95_latency |
-    #: error_rate | concurrency_saturation | consent_breach | anomaly_zscore`
+    #: error_rate | concurrency_saturation | consent_breach | anomaly_zscore |
+    #: keyword`
     metric: Mapped[str] = mapped_column(String(40), nullable=False)
     window_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
     comparator: Mapped[str] = mapped_column(String(4), nullable=False)
@@ -167,6 +168,13 @@ class AlertRule(Base):
     scope_kind: Mapped[str] = mapped_column(String(16), nullable=False, default="tenant")
     scope_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     channels: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    #: F17: metric-specific configuration. For a ``keyword`` rule this is
+    #: ``{"keywords": [...], "match": "any"|"all", "boundary": "word"|"substring",
+    #: "case_sensitive": bool}``. A JSON column rather than four typed columns
+    #: because a second metric with parameters would otherwise need a second
+    #: migration; it is opaque to everything except the evaluator, which validates
+    #: it through `app/alerts/keywords.py` before use.
+    params: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     cooldown_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)

@@ -22,6 +22,14 @@ Components (each 0-100, higher is better):
 Nothing here touches the database, the clock or the network -- `LiveScorer` is a
 deterministic function of the turns it is given, which is what makes the scoring
 tests meaningful. Persistence and fan-out live in the route/service layer.
+
+F17 adds a second, independent output next to the score: **keyword hits**. A
+tenant watching for "cancel" or "refund" wants to know while the call is still
+happening, not fifteen minutes later when the windowed alert rule runs. The
+scorer therefore matches caller turns against a `KeywordSpec` as they arrive and
+reports which configured keywords have been heard, once per call. It is still a
+pure function of its input -- the spec is injected, nothing is read from the
+database, and the alert *event* is written by whoever called us.
 """
 
 from __future__ import annotations
@@ -32,6 +40,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
 
+from app.alerts.keywords import KeywordSpec, match_keywords
 from app.core.logging import log
 
 #: Band edges. `critical` is the band the auto-action engine reacts to.
@@ -57,6 +66,11 @@ DEFAULT_WINDOW = 12
 
 #: Below this many turns a score would be noise, so we return ``None`` instead.
 MIN_SAMPLES = 3
+
+#: F17: how many distinct keyword hits are remembered per call. A caller who says
+#: fifteen of the tenant's words is a long conversation, not fifteen alerts; the
+#: cap keeps the score payload (and the supervisor socket) bounded.
+DEFAULT_MAX_KEYWORD_HITS = 12
 
 #: Agent share of words that scores full marks. Below it the agent is passive,
 #: above it the caller cannot get a word in.
@@ -146,6 +160,8 @@ class LiveScore:
     weights: dict[str, float]
     sample_count: int
     reasons: tuple[str, ...] = field(default_factory=tuple)
+    #: F17: which configured keywords the caller has said so far, in rule order.
+    keyword_hits: tuple[str, ...] = field(default_factory=tuple)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -155,6 +171,7 @@ class LiveScore:
             "weights": {k: round(v, 4) for k, v in self.weights.items()},
             "sample_count": self.sample_count,
             "reasons": list(self.reasons),
+            "keyword_hits": list(self.keyword_hits),
         }
 
 
@@ -265,8 +282,15 @@ def score_turns(
     *,
     weights: Mapping[str, float] | None = None,
     min_samples: int = MIN_SAMPLES,
+    keyword_hits: Sequence[str] = (),
 ) -> LiveScore | None:
-    """Score a sequence of turns, or ``None`` when there is not enough signal."""
+    """Score a sequence of turns, or ``None`` when there is not enough signal.
+
+    ``keyword_hits`` is passed through untouched: F17's matcher runs per turn in
+    :class:`LiveScorer`, because a hit must survive even when there are still too
+    few samples for a score (two turns is not a score, but "the caller said
+    cancel" is already true).
+    """
     window = list(turns)
     if len(window) < min_samples:
         return None
@@ -288,6 +312,7 @@ def score_turns(
         weights=effective,
         sample_count=len(window),
         reasons=_reasons(components, window),
+        keyword_hits=tuple(keyword_hits),
     )
 
 
@@ -304,18 +329,50 @@ class LiveScorer:
         *,
         window: int = DEFAULT_WINDOW,
         weights: Mapping[str, float] | None = None,
+        keywords: KeywordSpec | None = None,
+        max_keyword_hits: int = DEFAULT_MAX_KEYWORD_HITS,
     ) -> None:
         if window < MIN_SAMPLES:
             raise ValueError(f"window must be >= {MIN_SAMPLES}")
         self._window = window
         self._weights = normalise_weights(weights)
         self._turns: dict[str, deque[Turn]] = {}
+        #: F17. ``None`` means the tenant has no keyword rule, so nothing is
+        #: matched and the score payload carries an empty list.
+        self._keywords = keywords
+        self._max_hits = max(0, int(max_keyword_hits))
+        self._hits: dict[str, list[str]] = {}
 
     def observe(self, call_id: str, turn: Turn) -> LiveScore | None:
         key = str(call_id)
         bucket = self._turns.setdefault(key, deque(maxlen=self._window))
         bucket.append(turn)
-        return score_turns(bucket, weights=self._weights)
+        self._record_hits(key, turn)
+        return score_turns(
+            bucket, weights=self._weights, keyword_hits=self._hits.get(key, ())
+        )
+
+    def _record_hits(self, key: str, turn: Turn) -> None:
+        """Match one turn. Only the caller's words are read, and only once per keyword."""
+        if self._keywords is None or self._max_hits == 0:
+            return
+        if turn.speaker != "caller":
+            return
+        hits = match_keywords(turn.text, self._keywords)
+        if not hits:
+            return
+        recorded = self._hits.setdefault(key, [])
+        for word in hits:
+            if word not in recorded and len(recorded) < self._max_hits:
+                recorded.append(word)
+
+    def keyword_hits(self, call_id: str) -> tuple[str, ...]:
+        """Which configured keywords this call has said so far."""
+        return tuple(self._hits.get(str(call_id), ()))
+
+    def clear_keyword_hits(self, call_id: str) -> None:
+        """Forget the hits for a call without forgetting its score window."""
+        self._hits.pop(str(call_id), None)
 
     def add(
         self,
@@ -334,14 +391,19 @@ class LiveScorer:
         bucket = self._turns.get(str(call_id))
         if not bucket:
             return None
-        return score_turns(bucket, weights=self._weights)
+        return score_turns(
+            bucket,
+            weights=self._weights,
+            keyword_hits=self._hits.get(str(call_id), ()),
+        )
 
     def sample_count(self, call_id: str) -> int:
         return len(self._turns.get(str(call_id), ()))
 
     def forget(self, call_id: str) -> None:
-        """Drop a call's window (called when the call ends)."""
+        """Drop a call's window and its keyword hits (called when the call ends)."""
         self._turns.pop(str(call_id), None)
+        self._hits.pop(str(call_id), None)
 
     def active_calls(self) -> list[str]:
         return list(self._turns)

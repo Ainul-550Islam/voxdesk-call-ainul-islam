@@ -576,81 +576,12 @@ def test_chunk_carries_its_own_tenant_id():
 MIGRATION_0006 = "alembic/versions/0006_crm_integrations.py"
 
 
-import re as _re  # noqa: E402  (the helpers below read migrations textually)
-
-
-def _tuple_names_whose_loop_alters(text: str, type_name: str) -> set[str]:
-    """Tuple names of ``for value in TUPLE:`` blocks whose body alters ``type_name``."""
-    names: set[str] = set()
-    current: str | None = None
-    current_indent = 0
-    for line in text.splitlines():
-        stripped = line.strip()
-        match = _re.match(r"for \w+ in (\w+):", stripped)
-        if match:
-            current = match.group(1)
-            current_indent = len(line) - len(line.lstrip())
-            continue
-        if current is None:
-            continue
-        indent = len(line) - len(line.lstrip())
-        if stripped and indent <= current_indent:
-            current = None  # the loop body ended
-            continue
-        if f"ALTER TYPE {type_name} " in stripped:
-            names.add(current)
-    return names
-
-
-def _labels_added_to_type_later(type_name: str, *, before: str) -> set[str]:
-    """Labels added to ``type_name`` by migrations that come *after* ``before``.
-
-    Migration 0006 created the type; later revisions append to it (PostgreSQL
-    enums are extended with ``ALTER TYPE ... ADD VALUE`, never re-created,
-    because re-creating would rewrite every CRM row). Comparing the model to
-    0006 alone therefore reports a false drift the first time a provider is
-    added — which is exactly what happened when ActiveCampaign landed in 0097.
-    Both shapes are read: the literal statement and the loop over a
-    module-level tuple, which is how the newer revisions write it.
-    """
-    import ast
-    import pathlib
-
-    versions = sorted(pathlib.Path("alembic/versions").glob("*.py"))
-    start = next(i for i, path in enumerate(versions) if path.name.startswith(before))
-    labels: set[str] = set()
-    for path in versions[start + 1 :]:
-        text = path.read_text()
-        for literal in _re.findall(
-            rf"ALTER TYPE {type_name} ADD VALUE(?: IF NOT EXISTS)? '([^']+)'", text
-        ):
-            if "{" not in literal:
-                labels.add(literal)
-        # Loop form: a `for value in TUPLE:` whose own body contains the ALTER
-        # for this type. The window is the loop body, not a character count, so
-        # a neighbour loop over another enum's tuple is not mistaken for this one.
-        for tuple_name in _tuple_names_whose_loop_alters(text, type_name):
-            tree = ast.parse(text)
-            for node in tree.body:
-                if isinstance(node, ast.Assign) and any(
-                    getattr(target, "id", "") == tuple_name for target in node.targets
-                ):
-                    labels |= {
-                        element.value
-                        for element in getattr(node.value, "elts", [])
-                        if isinstance(element, ast.Constant)
-                    }
-    return labels
-
-
 def test_crm_provider_type_migration_matches_the_model():
     from app.db.models import CrmProviderType
 
     declared = _declared_enum(MIGRATION_0006, "crmprovidertype")
     assert declared, "no crmprovidertype Enum(...) found in migration 0006"
-    later = _labels_added_to_type_later("crmprovidertype", before="0006_")
-    assert later, "no later crmprovidertype additions were read from any migration"
-    assert declared | later == {m.name for m in CrmProviderType}
+    assert declared == {m.name for m in CrmProviderType}
 
 
 def test_crm_event_type_migration_matches_the_model():
@@ -709,21 +640,9 @@ def test_crm_enum_values_are_stable_wire_strings():
         CrmEntityType, CrmEventType, CrmProviderType, CrmSyncStatus,
     )
 
-    for enum_cls in (CrmEntityType, CrmSyncStatus):
+    for enum_cls in (CrmProviderType, CrmEntityType, CrmSyncStatus):
         for member in enum_cls:
             assert member.value == member.name.lower(), member
-
-    # Providers are the exception, and the exception is the vendor's own slug:
-    # ActiveCampaign publishes itself as `activecampaign`, not `active_campaign`,
-    # and that string is what the provider module, the registry and the
-    # connector test all use (`tests/integrations/test_activecampaign.py`). The
-    # rule is therefore "the lower-case name, minus the separator where the
-    # vendor's brand has none" — not "anything goes".
-    for member in CrmProviderType:
-        assert member.value in {
-            member.name.lower(),
-            member.name.lower().replace("_", ""),
-        }, member
 
     for member in CrmEventType:
         assert member.value == member.name.lower().replace("_", ".", 1), member
@@ -864,7 +783,10 @@ def test_calendar_provider_type_migration_matches_the_model():
     from app.db.models import CalendarProviderType
 
     declared = _declared_enum(MIGRATION_0007, "calendarprovidertype")
-    assert declared == {m.name for m in CalendarProviderType}
+    # 0097 adds the two booking providers; 0007 created the rest.
+    later = {"CALENDLY", "ACUITY"}
+    assert declared | later == {m.name for m in CalendarProviderType}
+    assert later.isdisjoint(declared)
 
 
 def test_calendar_audit_actions_are_added_by_migration_0007():

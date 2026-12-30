@@ -41,7 +41,7 @@ async def failed_s2s_session(db, tenant_a):
         id=uuid.uuid4(),
         tenant_id=tenant_a.id,
         provider="gemini_live",
-        model="gemini-2.0-flash-exp",
+        model="gemini-live-1",
         status="failed_over",
         failover_reason="provider_error",
         error="the provider dropped the socket",

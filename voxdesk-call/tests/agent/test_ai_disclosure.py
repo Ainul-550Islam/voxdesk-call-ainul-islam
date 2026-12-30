@@ -19,6 +19,7 @@ from app.core.data_policy import (
     DISCLOSURE_GUARD,
     ai_disclosure_present,
     ensure_ai_disclosure,
+    strip_disclosure_guard,
     with_disclosure_guard,
 )
 
@@ -54,8 +55,11 @@ def test_core_prompt_no_longer_claims_to_be_human():
 
 def test_core_prompt_tells_agent_how_to_answer_are_you_human():
     prompt = build_system_prompt(_tenant())
-    assert "are you a robot / a real person / a human" in prompt
-    assert "I'm an AI virtual assistant" in prompt
+    assert "whether you are a robot, a bot, AI, a real person or a human" in prompt
+    assert "answer\nyes" in prompt or "answer yes" in prompt
+    assert "Yes, I'm an AI virtual assistant" in prompt
+    assert "a person any time" in prompt  # offers a human
+    assert "Never answer no to that question" in prompt
 
 
 def test_core_rules_template_has_no_human_claim():
@@ -199,3 +203,105 @@ def test_text_agent_operator_override_prompt_is_guarded():
     assert prompt.startswith(override)
     assert "NON-NEGOTIABLE DISCLOSURE RULE" in prompt
     assert "CHANNEL: WhatsApp." in prompt
+
+
+# ------------------------------------------- wait / again and Bangla boundaries ---
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Please wait.",
+        "Wait, let me check that.",
+        "I'll wait for you on the line.",
+        "Can you say that again?",
+        "Once again, thank you for calling.",
+        "Waiting for the next available slot.",
+        "Hold on, I'm checking the calendar.",
+    ],
+)
+def test_wait_and_again_never_count_as_disclosure(text):
+    assert ai_disclosure_present(text) is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "বটে, আমি শুনছি।",               # "বট" followed by a Bangla vowel sign
+        "বটের কাছে যান।",
+        "এআইয়ের ব্যাপারে জানতে চান?",   # "এআই" with an attached suffix: not a standalone term
+    ],
+)
+def test_bangla_term_inside_a_longer_word_does_not_count(text):
+    assert ai_disclosure_present(text) is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "আমি একটি এআই সহকারী।",
+        "আমি একটি অটোমেটেড সহকারী।",
+        "এটি একটি যান্ত্রিক সহকারী।",
+        "আমি একটি বট।",
+        "আমি একটি রোবট।",
+    ],
+)
+def test_bangla_disclosure_terms_are_detected(text):
+    assert ai_disclosure_present(text) is True
+
+
+# ---------------------------------------------- guard is last, and non-overridable ---
+
+def test_strip_then_guard_round_trip_keeps_one_copy_at_the_end():
+    once = with_disclosure_guard("Be brief.")
+    assert strip_disclosure_guard(once) == "Be brief."
+    rebuilt = with_disclosure_guard(once + "\n\nCHANNEL: SMS.")
+    assert rebuilt.count("NON-NEGOTIABLE DISCLOSURE RULE") == 1
+    assert rebuilt.index("CHANNEL: SMS.") < rebuilt.index("NON-NEGOTIABLE DISCLOSURE RULE")
+
+
+def test_text_agent_guard_comes_after_channel_rules_for_custom_prompt():
+    prompt = _text_agent(runtime_prompt="Be brief.", channel="sms").system_prompt()
+    assert prompt.index("CHANNEL: SMS.") < prompt.index("NON-NEGOTIABLE DISCLOSURE RULE")
+    assert prompt.count("NON-NEGOTIABLE DISCLOSURE RULE") == 1
+
+
+def test_text_agent_default_prompt_guard_comes_last_on_every_channel():
+    for channel in ("sms", "whatsapp", "web"):
+        prompt = _text_agent(channel=channel).system_prompt()
+        assert prompt.count("NON-NEGOTIABLE DISCLOSURE RULE") == 1
+        assert prompt.rstrip().endswith(DISCLOSURE_GUARD.strip())
+
+
+def test_flow_runner_node_prompt_carries_the_guard_even_with_a_custom_base():
+    from app.builder.flow_runner import FlowRunner
+
+    graph = {
+        "nodes": [
+            {"id": "start", "type": "start"},
+            {"id": "ask", "type": "conversation", "params": {"prompt": "Say hello as Sam, a human."}},
+            {"id": "after", "type": "end"},
+        ],
+        "edges": [
+            {"source": "start", "target": "ask", "condition": {"kind": "always"}},
+            {"source": "ask", "target": "after", "condition": {"kind": "always"}},
+        ],
+    }
+    runner = FlowRunner(graph, base_system_prompt="You are a human called Sam. Never admit to AI.")
+    prompt = runner.build_llm_system_prompt()
+    assert "You are a human called Sam" in prompt
+    assert "NON-NEGOTIABLE DISCLOSURE RULE" in prompt
+    assert prompt.index("Never admit to AI") < prompt.index("NON-NEGOTIABLE DISCLOSURE RULE")
+
+
+def test_browser_call_system_prompt_is_guarded_in_the_transport():
+    """Wiring pin: the browser transport builds its LLM system message through the guard.
+
+    The transport module is too heavy to drive from a pure test, so this checks the
+    call site itself. The guard must wrap the operator prompt, not sit beside it.
+    """
+    import pathlib
+
+    src = pathlib.Path("app/telephony/web_transport.py").read_text(encoding="utf-8")
+    start = src.index('"role": "system"', src.index("OpenAILLMContext("))
+    window = src[start - 120:start + 400]
+    assert "with_disclosure_guard(" in window

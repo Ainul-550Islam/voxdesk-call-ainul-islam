@@ -136,6 +136,28 @@ class Settings(BaseSettings):
     recording_url_ttl_seconds: int = 120
     telephony_media_dir: str = ""
 
+    # ---- F2: fixed-phrase audio cache ----
+    # Repeating a sentence must not re-buy it. Only texts registered in
+    # `app/agent/tts_cache.py::FIXED_PHRASES` can ever be cached, so this switch
+    # cannot turn caller data into a file on disk.
+    phrase_cache_enabled: bool = True
+    phrase_cache_dir: str = "var/phrase-cache"
+    phrase_cache_ttl_seconds: int = 60 * 60 * 24 * 30
+    phrase_cache_max_bytes_per_phrase: int = 2_000_000
+
+    # ---- F9: inbound caller blocking ----
+    # A tenant can refuse a caller id before a Call row exists. The enforcement
+    # runs on every inbound call, so it is switchable: an operator whose business
+    # number is shared with a trading partner's lines may need blocking off
+    # entirely, and a silent 200-with-hangup is much worse than no policy at all.
+    # Blocking is *not* a regulatory DNC list (that is `compliance:write` and a
+    # different table); see `app/telephony/caller_block.py`.
+    caller_block_enforcement_enabled: bool = True
+    #: Said to a blocked caller before the call is hung up. Kept deliberately
+    #: generic: naming the business, the agent or the reason would tell the caller
+    #: they are being refused.
+    caller_block_reject_message: str = "This number cannot be reached. Goodbye."
+
     # ---- Real-call E2E (Step 5, scale-compliance) ----
     # The only way a *real* telephone call may exercise the AI voice pipeline
     # outside normal production traffic is a genuine, human-controlled test:
@@ -184,25 +206,12 @@ class Settings(BaseSettings):
     aws_region: str = "us-east-1"
     custom_openai_api_key: str = ""
     custom_openai_base_url: str = ""
-    # PART-1 / P0: the customer-hosted LLM WebSocket. The customer runs the
-    # model; we run the call and speak their documented frame protocol
-    # (app/agent/providers/custom_llm_ws.py). The URL is deployment
-    # configuration, never tenant data, and it is validated as an outbound
-    # destination before a socket is opened.
-    custom_llm_ws_url: str = ""
-    custom_llm_ws_secret: str = ""          # HMAC key for inbound frames
-    custom_llm_ws_model: str = "customer-model"
-    custom_llm_ws_first_token_timeout_s: float = 2.0
-
-    # PART-1 / P0: deployment-level provider tokens for knowledge sources.
-    # A multi-tenant install stores each tenant's OAuth credential in the
-    # secret store behind a `connectors` row; these exist for a single-tenant
-    # install that has not connected the provider through OAuth yet, and they
-    # are read only by `app.knowledge.sync_jobs.load_credentials`.
-    gdrive_access_token: str = ""
-    notion_access_token: str = ""
-    onedrive_access_token: str = ""
-    default_llm_preset: str = "natural"   # fast | natural | cheap | smart
+    default_llm_preset: str = "natural"   # fast | natural | cheap | free | smart
+    #: A3 cost guard. When False (the default) a *fallback* may not move a live
+    #: call onto a paid provider; only free-tier providers are eligible. An
+    #: explicit provider choice is always honoured — this only governs what the
+    #: system does on its own when the chosen provider is unavailable.
+    allow_paid_llm_fallback: bool = False
 
     # ElevenLabs & multi-provider STT/TTS (2C)
     elevenlabs_api_key: str = ""
@@ -239,13 +248,57 @@ class Settings(BaseSettings):
     # Channels
     whatsapp_enabled: bool = False
     twilio_whatsapp_number: str = ""      # e.g. whatsapp:+14155238886 (sandbox)
-    # P12 WhatsApp Business Calling. The SIDs are Twilio **Content** template
-    # SIDs (`HX...`) created from the approved WhatsApp templates:
-    #  • voice call button  -> kind `twilio/card` with an action of type VOICE_CALL
-    #  • call permission    -> kind `twilio/call-to-action` with VOICE_CALL_REQUEST
-    # See https://www.twilio.com/docs/voice/whatsapp-business-calling
-    twilio_whatsapp_voice_template_sid: str = ""
-    twilio_whatsapp_call_request_template_sid: str = ""
+
+    # WhatsApp Cloud Calling API (F5). Messaging and calling are different
+    # products on the same app: `twilio_whatsapp_number` above is the Twilio
+    # sandbox, while the four values here are Meta's own app credentials.
+    #: Meta app secret — the HMAC key behind `X-Hub-Signature-256`.
+    whatsapp_app_secret: str = ""
+    #: The verify token typed into the app dashboard; only used by the GET probe.
+    whatsapp_verify_token: str = ""
+    #: System-user token with `whatsapp_business_messaging`.
+    whatsapp_access_token: str = ""
+    #: The business phone number id that places calls (`POST /<id>/calls`).
+    whatsapp_phone_number_id: str = ""
+    #: Graph API version and host. A deployment pins the version its app is
+    #: registered against; nothing in this repository asserts a version number,
+    #: because Meta retires them and a pinned constant would become a lie.
+    whatsapp_graph_version: str = "v23.0"
+    whatsapp_graph_base_url: str = "https://graph.facebook.com"
+    # Telegram channel (F7). A bot token is the whole credential; the webhook
+    # secret is what proves an update came from the webhook this deployment set,
+    # because Telegram does not sign request bodies.
+    telegram_bot_token: str = ""
+    telegram_webhook_secret: str = ""
+
+    # Messenger Platform (F8). The page token sends, the app secret verifies
+    # `X-Hub-Signature-256`, and the verify token is the GET handshake.
+    messenger_page_token: str = ""
+    messenger_app_secret: str = ""
+    messenger_verify_token: str = ""
+    #: Comma-separated hosts an inbound audio attachment may be fetched from.
+    #: Empty means "refuse": Meta hosts those URLs on infrastructure this
+    #: repository has not verified, and a webhook body is attacker-influenced.
+    messenger_media_hosts: str = ""
+
+    # WhatsApp voice notes (F6). A voice note arrives as audio media with an
+    # empty body, so it has to be downloaded and transcribed before any keyword
+    # rule can see what the customer actually said.
+    #: Empty means "use `deepgram_api_key`"; a separate value lets a deployment
+    #: run messaging transcription on a different account from real-time calls.
+    voice_note_stt_api_key: str = ""
+    #: Same model family as the streaming path; separate because pre-recorded
+    #: availability can lag streaming for a new model.
+    voice_note_stt_model: str = "nova-3"
+    #: The locale a voice note is transcribed as. The tenant's language wins
+    #: upstream; this is the fallback, not a guess made per message.
+    voice_note_language: str = "en"
+    voice_note_max_bytes: int = 16 * 1024 * 1024
+
+    #: Cloud calling carries media over WebRTC, which needs an SDP answer from a
+    #: media stack this repository does not ship. Until that bridge exists an
+    #: inbound call is rejected rather than accepted into silence.
+    whatsapp_media_bridge_enabled: bool = False
     telnyx_messaging_profile_id: str = ""
     telnyx_from_number: str = ""
     vonage_from_number: str = ""
@@ -725,6 +778,34 @@ class Settings(BaseSettings):
     telephony_webhook_secret: str = ""
     stripe_publishable_key: str = ""      # safe for a browser; not a secret
 
+    # ---- Bangladesh payment rails (F13) ----
+    # bKash Tokenized Checkout: a merchant app key/secret plus the username and
+    # password of the merchant account. Never logged, never returned by an API.
+    bkash_app_key: str = ""
+    bkash_app_secret: str = ""
+    bkash_username: str = ""
+    bkash_password: str = ""
+    # Nagad PGW: merchant id plus the RSA key pair. The *private* key signs requests;
+    # the Nagad public key encrypts the per-request AES key. Multi-line PEM is
+    # supplied with literal \n and unescaped below, because an env file cannot hold a
+    # newline in a single value.
+    nagad_merchant_id: str = ""
+    nagad_merchant_private_key: str = ""
+    nagad_public_key: str = ""
+    nagad_client_ip: str = ""
+
+    # ---- Emergency escalation (F14) ----
+    # Off by default, and deliberately so: a detector that can warm-transfer a
+    # live call to a human at 3am is a promise a tenant makes to its callers, not
+    # something a deploy turns on for them. When off, the pipeline is byte-for-byte
+    # the pipeline it was before this feature.
+    emergency_escalation_enabled: bool = False
+    # The country whose published emergency number the agent is allowed to say
+    # aloud. Only countries listed in `app/agent/emergency.py` have a number; any
+    # other value makes the agent say "your local emergency number" instead of a
+    # guessed digit string. The agent never dials this number itself.
+    emergency_country: str = "BD"
+
     # Where Stripe returns the browser. Required only when checkout is used.
     billing_checkout_success_url: str = ""
     billing_checkout_cancel_url: str = ""
@@ -1004,11 +1085,42 @@ class Settings(BaseSettings):
 
         # ---- Billing (STEP 7) ----
         # Requirement 6: do not let development defaults run in production.
-        if self.billing_provider not in ("stripe", "manual"):
+        if self.billing_provider not in ("stripe", "manual", "bkash", "nagad"):
             problems.append(
-                f"BILLING_PROVIDER must be 'stripe' or 'manual', got "
-                f"{self.billing_provider!r}"
+                "BILLING_PROVIDER must be one of 'stripe', 'manual', 'bkash', "
+                f"'nagad', got {self.billing_provider!r}"
             )
+        if self.billing_provider == "bkash":
+            missing = [
+                name
+                for name, value in (
+                    ("BKASH_APP_KEY", self.bkash_app_key),
+                    ("BKASH_APP_SECRET", self.bkash_app_secret),
+                    ("BKASH_USERNAME", self.bkash_username),
+                    ("BKASH_PASSWORD", self.bkash_password),
+                    ("BILLING_CHECKOUT_SUCCESS_URL", self.billing_checkout_success_url),
+                )
+                if not str(value or "").strip()
+            ]
+            if missing:
+                problems.append(
+                    "BILLING_PROVIDER=bkash requires " + ", ".join(missing)
+                )
+        if self.billing_provider == "nagad":
+            missing = [
+                name
+                for name, value in (
+                    ("NAGAD_MERCHANT_ID", self.nagad_merchant_id),
+                    ("NAGAD_MERCHANT_PRIVATE_KEY", self.nagad_merchant_private_key),
+                    ("NAGAD_PUBLIC_KEY", self.nagad_public_key),
+                    ("BILLING_CHECKOUT_SUCCESS_URL", self.billing_checkout_success_url),
+                )
+                if not str(value or "").strip()
+            ]
+            if missing:
+                problems.append(
+                    "BILLING_PROVIDER=nagad requires " + ", ".join(missing)
+                )
         if self.billing_provider == "stripe":
             if not self.stripe_secret_key:
                 problems.append(

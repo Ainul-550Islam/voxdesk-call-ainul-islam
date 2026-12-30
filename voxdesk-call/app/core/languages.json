@@ -1,0 +1,687 @@
+{
+  "schema": "voxdesk.languages/v1",
+  "generated_by": "scripts/build_language_catalog.py --write",
+  "purpose": "Per-locale STT and TTS resolution. A locale is only listed here when the named provider documents support for it; an unsupported locale falls back to the default rather than being spoken with the wrong accent. Generated from scripts/data/{provider_languages,locale_catalog}.json — edit those, not this file.",
+  "sources": {
+    "deepgram_models": "https://developers.deepgram.com/docs/models-languages-overview",
+    "deepgram_filler_words": "https://developers.deepgram.com/docs/filler-words",
+    "deepgram_keyterm": "https://developers.deepgram.com/docs/keyterm",
+    "elevenlabs_models": "https://elevenlabs.io/docs/overview/models",
+    "azure_speech_languages": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support",
+    "deepgram_source": "https://developers.deepgram.com/docs/models-languages-overview",
+    "azure_source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support?tabs=stt"
+  },
+  "notes": [
+    "eleven_flash_v2_5 covers every eleven_multilingual_v2 language plus hu, no, vi. It does NOT cover Bengali (bn) or Turkish outside those lists, so a locale whose TTS model is not listed for it must name a different provider.",
+    "Deepgram nova-3 covers Bengali (bn) monolingually and in its multilingual model, so Bengali no longer needs the nova-2 fallback it used before.",
+    "nova-2's documented code list is written out in full: it has no bn and no ar, so it is not a Bengali or Arabic fallback, whatever a '*' placeholder once implied.",
+    "filler_words is English-only on the Nova family; it is disabled for every other locale here rather than sent and ignored.",
+    "Each stt_alternates entry carries the match kind: 'exact' is the vendor's own locale, 'base' is its bare language, 'variant' is the single other region of the same language the vendor documents (bn-BD -> Azure bn-IN)."
+  ],
+  "default": "en-US",
+  "stt_models": {
+    "deepgram": {
+      "nova-3": {
+        "covers": [
+          "ab",
+          "ady",
+          "af",
+          "af-ZA",
+          "ak",
+          "sq",
+          "am",
+          "ar",
+          "ar-AE",
+          "ar-SA",
+          "ar-QA",
+          "ar-KW",
+          "ar-SY",
+          "ar-LB",
+          "ar-PS",
+          "ar-JO",
+          "ar-EG",
+          "ar-SD",
+          "ar-TD",
+          "ar-MA",
+          "ar-DZ",
+          "ar-TN",
+          "ar-IQ",
+          "ar-IR",
+          "hy",
+          "as",
+          "as-IN",
+          "az",
+          "eu",
+          "be",
+          "bn",
+          "brx",
+          "bs",
+          "bg",
+          "ca",
+          "ckb",
+          "zh",
+          "zh-CN",
+          "zh-Hans",
+          "zh-HK",
+          "zh-TW",
+          "zh-Hant",
+          "hr",
+          "cs",
+          "cs-CZ",
+          "da",
+          "da-DK",
+          "dv",
+          "nl",
+          "nl-BE",
+          "mhr",
+          "en",
+          "en-US",
+          "en-AU",
+          "en-GB",
+          "en-IN",
+          "en-NZ",
+          "et",
+          "fi",
+          "fr",
+          "fr-CA",
+          "gl",
+          "ka",
+          "ka-GE",
+          "de",
+          "de-DE",
+          "de-AT",
+          "de-CH",
+          "el",
+          "gu",
+          "gu-IN",
+          "ha",
+          "he",
+          "hi",
+          "hu",
+          "is",
+          "is-IS",
+          "id",
+          "it",
+          "ja",
+          "kbd",
+          "kab",
+          "kln",
+          "kn",
+          "ks",
+          "kk",
+          "kk-KZ",
+          "rw",
+          "kok",
+          "ko",
+          "ko-KR",
+          "ky",
+          "lv",
+          "lt",
+          "lg",
+          "luo",
+          "mk",
+          "ms",
+          "ml",
+          "mr",
+          "mn",
+          "ne",
+          "kmr",
+          "no",
+          "or",
+          "ps",
+          "ps-AF",
+          "fa",
+          "pl",
+          "pt",
+          "pt-BR",
+          "pt-PT",
+          "pa",
+          "pa-IN",
+          "ro",
+          "ru",
+          "sat",
+          "sr",
+          "sd",
+          "si",
+          "sk",
+          "sl",
+          "nr",
+          "es",
+          "es-419",
+          "sw",
+          "sv",
+          "sv-SE",
+          "tl",
+          "dav",
+          "ta",
+          "te",
+          "th",
+          "th-TH",
+          "tn",
+          "tr",
+          "tr-TR",
+          "uk",
+          "ur",
+          "ug",
+          "uz",
+          "uz-UZ",
+          "ve",
+          "vi",
+          "cy",
+          "fy",
+          "yo",
+          "zu"
+        ],
+        "supports_keyterm": true,
+        "supports_keywords": false,
+        "filler_words": true,
+        "source": "https://developers.deepgram.com/docs/models-languages-overview"
+      },
+      "nova-2": {
+        "covers": [
+          "bg",
+          "ca",
+          "zh",
+          "zh-CN",
+          "zh-Hans",
+          "zh-TW",
+          "zh-Hant",
+          "zh-HK",
+          "cs",
+          "da",
+          "da-DK",
+          "nl",
+          "nl-BE",
+          "en",
+          "en-US",
+          "en-AU",
+          "en-GB",
+          "en-NZ",
+          "en-IN",
+          "et",
+          "fi",
+          "fr",
+          "fr-CA",
+          "de",
+          "de-CH",
+          "el",
+          "hi",
+          "hu",
+          "id",
+          "it",
+          "ja",
+          "ko",
+          "ko-KR",
+          "lv",
+          "lt",
+          "ms",
+          "no",
+          "pl",
+          "pt",
+          "pt-BR",
+          "pt-PT",
+          "ro",
+          "ru",
+          "sk",
+          "es",
+          "es-419",
+          "sv",
+          "sv-SE",
+          "th",
+          "th-TH",
+          "tr",
+          "uk",
+          "vi"
+        ],
+        "supports_keyterm": false,
+        "supports_keywords": true,
+        "filler_words": true,
+        "source": "https://developers.deepgram.com/docs/models-languages-overview"
+      }
+    },
+    "azure": {
+      "default": {
+        "covers": [
+          "ar-AE",
+          "bn-IN",
+          "de-DE",
+          "en-AU",
+          "en-GB",
+          "en-US",
+          "es-MX",
+          "es-US",
+          "fr-FR",
+          "hi-IN",
+          "it-IT",
+          "nl-NL",
+          "pt-BR"
+        ],
+        "supports_keyterm": false,
+        "supports_keywords": true,
+        "filler_words": false,
+        "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+      }
+    }
+  },
+  "provider_coverage_file": "provider_coverage.json",
+  "locales": {
+    "en-US": {
+      "name": "English (US)",
+      "native": "English",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "dollars",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "en-US",
+        "filler_words": true
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2",
+        "language": "en",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "en-US",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "en-GB": {
+      "name": "English (UK)",
+      "native": "English",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "pounds",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "en-GB",
+        "filler_words": true
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2",
+        "language": "en",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "en-GB",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "en-AU": {
+      "name": "English (Australia)",
+      "native": "English",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "dollars",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "en-AU",
+        "filler_words": true
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2",
+        "language": "en",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "en-AU",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "es-US": {
+      "name": "Spanish (US)",
+      "native": "Español",
+      "rtl": false,
+      "meridiem": [
+        "de la mañana",
+        "de la tarde"
+      ],
+      "currency_word": "dollars",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "es",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "es",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "es-US",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "es-MX": {
+      "name": "Spanish (Mexico)",
+      "native": "Español",
+      "rtl": false,
+      "meridiem": [
+        "de la mañana",
+        "de la tarde"
+      ],
+      "currency_word": "pesos",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "es",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "es",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "es-MX",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "fr-FR": {
+      "name": "French",
+      "native": "Français",
+      "rtl": false,
+      "meridiem": [
+        "du matin",
+        "de l'après-midi"
+      ],
+      "currency_word": "euros",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "fr",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "fr",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "fr-FR",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "de-DE": {
+      "name": "German",
+      "native": "Deutsch",
+      "rtl": false,
+      "meridiem": [
+        "Uhr vormittags",
+        "Uhr nachmittags"
+      ],
+      "currency_word": "euros",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "de-DE",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "de",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "de-DE",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "pt-BR": {
+      "name": "Portuguese (Brazil)",
+      "native": "Português",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "reais",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "pt-BR",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "pt",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "pt-BR",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "it-IT": {
+      "name": "Italian",
+      "native": "Italiano",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "euros",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "it",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "it",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "it-IT",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "nl-NL": {
+      "name": "Dutch",
+      "native": "Nederlands",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "euros",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "nl",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "nl",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "nl-NL",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "hi-IN": {
+      "name": "Hindi",
+      "native": "हिन्दी",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "rupees",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "hi",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "hi",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "hi-IN",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "ar-AE": {
+      "name": "Arabic",
+      "native": "العربية",
+      "rtl": true,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "dirhams",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "ar-AE",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "ar",
+        "voice": null
+      },
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "ar-AE",
+          "match": "exact",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    },
+    "bn-BD": {
+      "name": "Bengali (Bangladesh)",
+      "native": "বাংলা",
+      "rtl": false,
+      "meridiem": [
+        "সকাল",
+        "বিকাল"
+      ],
+      "currency_word": "taka",
+      "stt": {
+        "provider": "deepgram",
+        "model": "nova-3",
+        "language": "bn",
+        "filler_words": false
+      },
+      "tts": {
+        "provider": "azure",
+        "model": "bn-BD-NabanitaNeural",
+        "language": "bn-BD",
+        "voice": "bn-BD-NabanitaNeural",
+        "voice_male": "bn-BD-PradeepNeural"
+      },
+      "tts_fallback": [
+        {
+          "provider": "elevenlabs",
+          "model": "eleven_v3",
+          "language": "bn",
+          "voice": null
+        },
+        {
+          "provider": "google",
+          "model": "bn-IN-Wavenet-A",
+          "language": "bn-IN",
+          "voice": "bn-IN-Wavenet-A"
+        }
+      ],
+      "stt_alternates": [
+        {
+          "provider": "azure",
+          "model": "default",
+          "language": "bn-IN",
+          "match": "variant",
+          "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support"
+        }
+      ]
+    }
+  }
+}

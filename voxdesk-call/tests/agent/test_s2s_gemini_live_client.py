@@ -181,7 +181,7 @@ async def test_the_setup_message_carries_the_model_and_the_voice() -> None:
         async with _running(session):
             await _wait_for(provider.received, 1)
             setup = provider.received[0]["setup"]
-            assert setup["model"] == "models/gemini-2.0-flash-exp"
+            assert setup["model"] == "models/gemini-live-1"
             assert setup["system_instruction"] == {
                 "parts": [{"text": "You are a receptionist."}]
             }

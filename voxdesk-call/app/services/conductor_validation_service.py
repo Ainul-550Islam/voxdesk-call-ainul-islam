@@ -49,19 +49,19 @@ SUPPORTED_LLM_PROVIDERS: dict[str, set[str]] = {
         "claude-3-opus",
         "claude-3-7-sonnet",
     },
+    # A3: every Llama/Mixtral ID Groq used to serve is retired; the allowlist
+    # named only dead models, so a tenant on Groq could not pass this validator.
     "groq": {
-        "llama-3.3-70b-versatile",
-        "llama-3.1-8b-instant",
-        "mixtral-8x7b-32768",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
     },
     "azure": {
         "gpt-4o",
         "gpt-4o-mini",
     },
     "gemini": {
-        "gemini-1.5-pro",
-        "gemini-1.5-flash",
-        "gemini-2.0-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
     },
 }
 

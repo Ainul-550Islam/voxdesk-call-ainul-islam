@@ -97,19 +97,6 @@ class JobType:
     EVALUATION = "evaluation"
     WORKFLOW_EXECUTION = "workflow.execution"
 
-    # PART-1 / P0: knowledge-collection source sync (URL, Drive, Notion,
-    # OneDrive). Enqueued by `app/api/knowledge_base_routes.add_source` and by
-    # `reindex_collection`, executed by `app.knowledge.sync_jobs`.
-    KNOWLEDGE_SOURCE_SYNC = "knowledge.source_sync"
-
-    # PART-2/3 trust layer. Enqueued by `app.trust.promises.enqueue_extraction`,
-    # `app.trust.promises.enqueue_breach_scan` and
-    # `app.trust.receipts.enqueue_receipt_send`; executed by `app.trust.jobs`,
-    # which `app.jobs.registry.bootstrap()` imports.
-    PROMISE_EXTRACT = "promise.extract"
-    PROMISE_BREACH_SCAN = "promise.breach_scan"
-    RECEIPT_SEND = "receipt.send"
-
     # BATCH04:contact_center_v2_job_types
     # Contact-center v2 (Batch 04) durable jobs. These exact strings are also
     # enqueued by ``app.contact_center_v2.dialer.dialer_service`` (start/tick)
@@ -133,6 +120,12 @@ class JobType:
     WL_SENDER_DOMAIN_CHECK = "wl.sender_domain_check"
     MOBILE_PUSH_RETRY = "mobile.push_retry"
     MOBILE_TOKEN_GC = "mobile.token_gc"
+    # P18 (Part 5): read a business website into a reviewed agent draft.
+    SITE_SETUP = "site_setup"
+    # P19 (Part 5): run a draft's approved facts as questions against an agent.
+    SELFTEST_RUN = "selftest.run"
+    # P21 (Part 5): short per-call summary to the owner's verified channel.
+    CALL_DIGEST = "call.digest"
 
     #: Every type this codebase knows. Not the registry: a type can be known
     #: (validated at enqueue) before a domain wires its execution handler.
@@ -154,10 +147,6 @@ class JobType:
             DEPLOYMENT,
             EVALUATION,
             WORKFLOW_EXECUTION,
-            KNOWLEDGE_SOURCE_SYNC,
-            PROMISE_EXTRACT,
-            PROMISE_BREACH_SCAN,
-            RECEIPT_SEND,
             CC2_DIALER_START,
             CC2_DIALER_TICK,
             CC2_ASSIST_TURN,
@@ -171,6 +160,9 @@ class JobType:
             WL_SENDER_DOMAIN_CHECK,
             MOBILE_PUSH_RETRY,
             MOBILE_TOKEN_GC,
+            SITE_SETUP,
+            SELFTEST_RUN,
+            CALL_DIGEST,
         }
     )
 

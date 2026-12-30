@@ -851,9 +851,32 @@ class TestVoiceTools:
         await db.commit()
 
         tools = SchedulingTools(db, tenant, None, now=ny(TUESDAY, 6))
+        _confirm_phone_on(tools, "+15551230000")
         result = await tools.confirm_appointment(customer_phone="+15551230000")
         assert result["outcome"] == "CONFIRMED"
         assert "not fully confirmed" in result["message"]
+
+    async def test_confirm_refuses_an_unconfirmed_phone_and_reveals_no_time(self, db, tenant):
+        """P13 privacy gap: an unread phone must not get back someone's appointment time."""
+        from app.integrations.calendar.tools import SchedulingTools
+
+        await book(db, tenant, 10)
+        tools = SchedulingTools(db, tenant, None, now=ny(TUESDAY, 6))
+        result = await tools.confirm_appointment(customer_phone="+15551230000")
+        assert result["outcome"] == "NEEDS_CONFIRMATION"
+        assert "2" not in result["message"] or "14:00" not in result["message"]
+        assert "booked" not in result["message"]
+        assert "appointment_id" not in result
+
+    async def test_confirm_with_a_confirmed_phone_still_reads_back(self, db, tenant):
+        from app.integrations.calendar.tools import SchedulingTools
+
+        await book(db, tenant, 10)
+        tools = SchedulingTools(db, tenant, None, now=ny(TUESDAY, 6))
+        _confirm_phone_on(tools, "+15551230000")
+        result = await tools.confirm_appointment(customer_phone="+15551230000")
+        assert result["outcome"] == "CONFIRMED"
+        assert "booked" in result["message"]
 
     async def test_a_tool_cannot_reach_another_tenants_diary(
         self, db, tenant, other

@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import CallerBlocksPanel from "@/components/caller-blocks-panel";
+import PhoneNumberProvisioning from "@/components/phone-number-provisioning";
 
 interface AgentSummary {
   id: string;
@@ -137,6 +139,10 @@ export default function PhoneNumbersPage() {
         </div>
       )}
 
+      {/* F4: buying a number used to be an API-only operation, so a new tenant could
+          sign up and find no way to obtain the thing the product answers calls on. */}
+      <PhoneNumberProvisioning onProvisioned={() => void loadData()} />
+
       <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
         <table className="min-w-full divide-y divide-slate-200 text-sm">
           <thead className="bg-slate-50">
@@ -176,6 +182,10 @@ export default function PhoneNumbersPage() {
           </tbody>
         </table>
       </div>
+
+      {/* F9: the door policy. Sits under the numbers it applies to, because a
+          blocklist is only meaningful in the context of the lines it protects. */}
+      <CallerBlocksPanel />
     </div>
   );
 }

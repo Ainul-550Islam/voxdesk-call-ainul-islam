@@ -145,18 +145,6 @@ PUBLIC_ROUTES: dict[str, str] = {
     "/api/integrations/crm/inbound/{provider}/{token}": "CRM inbound webhook, path token verified",
     "/api/calendar/webhooks/{provider}/{token}": "calendar push notification, path token verified",
     "/api/billing/webhook/{provider}": "billing provider webhook, signature verified",
-    # ---- caller-facing receipt links and the bKash callback (PART 1/3) ----
-    # The receipt token *is* the credential: it is unguessable, stored hashed,
-    # expires, can be revoked, answers 404 for unknown/expired/revoked alike, and
-    # both the address and the token are rate-limited (app/api/public_receipt_routes.py).
-    "/r/{token}": "public receipt link, expiring token is the credential",
-    "/r/{token}/corrections": "public receipt correction, same expiring token + per-token rate limit",
-    "/r/{token}/confirm": "public receipt confirmation, same expiring token + per-token rate limit",
-    # bKash calls this URL back; there is no signature to check on that product,
-    # so the handler re-reads the payment from the provider and matches it to a
-    # stored PaymentIntent before trusting anything, and the address is
-    # rate-limited per IP (app/api/payment_webhook_routes.py).
-    "/api/webhooks/bkash": "bKash payment callback, provider re-query + per-IP rate limit",
     "/api/billing/license/verify": "offline licence verification, signature checked",
     # ---- invitation acceptance (signed invite token) ----------------------
     "/api/organizations/{organization_id}/invitations/accept": "invite token is the credential",
@@ -167,13 +155,23 @@ PUBLIC_ROUTES: dict[str, str] = {
     "/api/mobile/oauth/refresh": "refresh-token rotation; the presented high-entropy token is the credential",
     "/api/mobile/oauth/revoke": "token-family revocation; the presented high-entropy refresh token is the credential",
     "/api/public/web-calls": "anonymous web-call widget, widget token + rate limit",
-    # ---- public call links (P11) -----------------------------------------
-    # A stranger holding a printed or forwarded link is the caller; there is no
-    # account. The slug is the whole credential, the link row decides the agent,
-    # and every cap (per-IP rate limit, call ceiling, daily minutes) is enforced
-    # server-side in app/services/call_link_service.py.
-    "/api/public/call-links/{slug}": "public call-link config, slug is the credential, no tenant data",
-    "/api/public/call-links/{slug}/calls": "public call-link start, slug + per-IP rate limit + daily minutes cap",
+    # F3 public call links: the `vdcl_` key in the path is the credential, hashed
+    # at rest, bounded by a per-link daily cap and a per-IP rate limit.
+    "/api/public/call-links/{public_key}": "public call link, link key + rate limit",
+    "/api/public/call-links/{public_key}/qr.png": "public call link QR, link key + rate limit",
+    "/api/public/call-links/{public_key}/session": "public call link session, link key + daily cap + rate limit",
+    # F5 WhatsApp Cloud calling: Meta posts here, so the "credential" is the
+    # X-Hub-Signature-256 HMAC over the raw body. Without a valid signature the
+    # handler answers 403 and writes nothing; without a configured secret it
+    # answers 503 rather than accepting an unverifiable body.
+    "/api/whatsapp/calls/webhook": "WhatsApp Cloud calling webhook, X-Hub-Signature-256 HMAC + fail-closed without a secret",
+    # F7: Telegram does not sign webhook bodies. The `secret_token` given to
+    # `setWebhook` is echoed in a header and compared in constant time; without a
+    # configured secret the handler answers 409 rather than accepting anything.
+    "/api/channels/webhook/telegram": "Telegram webhook, X-Telegram-Bot-Api-Secret-Token header + fail-closed without a secret",
+    # F8: Messenger signs bodies, so the HMAC is checked before the JSON is parsed;
+    # an unset app secret answers 409 instead of trusting an unsigned page event.
+    "/api/channels/webhook/messenger": "Messenger webhook, X-Hub-Signature-256 HMAC over raw bytes + fail-closed without a secret",
     "/api/v1/analytics/dashboards/shared/{share_token}": "shareable dashboard link, share token is the credential",
     "/api/v1/agents/lifecycle/health": "agent runtime health, no tenant data",
     "/api/v1/agents/{agent_id}/health": "agent runtime health, per-agent status only",

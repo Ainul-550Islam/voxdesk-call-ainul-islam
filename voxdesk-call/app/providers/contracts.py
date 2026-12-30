@@ -66,10 +66,11 @@ CAPABILITIES: dict[str, dict[str, bool]] = {
         "supports_streaming": True,
         "supports_interruptions": True,
     },
-    # Customer-hosted model over WebSocket (PART-1 / P0). It streams text
-    # frames and can ask us to run tools, so both are declared; barge-in is
-    # ours (the pipeline stops TTS), not the provider's.
-    "custom_ws": {
+    # A3: groq was in the provider registry but missing here, so
+    # `llm_factory.LLM_CAPABILITIES` would have raised KeyError the moment groq
+    # became a supported provider. GPT-OSS on Groq does tool calling and streams
+    # over an OpenAI-compatible API (https://console.groq.com/docs/tool-use).
+    "groq": {
         "supports_tool_calling": True,
         "supports_streaming": True,
         "supports_interruptions": True,
@@ -78,7 +79,7 @@ CAPABILITIES: dict[str, dict[str, bool]] = {
 
 #: Providers this system can actually construct a service for (mirrors
 #: ``llm_factory.SUPPORTED_PROVIDERS`` for the LLM family).
-LLM_PROVIDERS = frozenset({"openai", "anthropic", "google", "custom_ws"})
+LLM_PROVIDERS = frozenset({"openai", "anthropic", "google"})
 
 VOICE_PROVIDERS = frozenset({"deepgram", "elevenlabs"})
 

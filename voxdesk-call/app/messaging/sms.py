@@ -25,13 +25,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.data_policy import ensure_ai_disclosure
 from app.core.logging import log
-from app.core.safety_phrases import (
-    keyword_action as safety_keyword_action,
-    localized_reply,
-    normalize_keyword as normalize_safety_keyword,
-    opt_out_words,
-)
 from app.db.enterprise_models import DncEntry, MessageChannel
 from app.db.models import Agent, AgentVersion, MessageWebhookReceipt, Tenant
 from app.db.retell_models import ChatAgent, ChatAgentStatusEnum, ChatSession, ChatSessionStatusEnum
@@ -81,7 +76,7 @@ def detect_channel(address: str) -> str:
 
 
 def normalize_keyword(body: str) -> str:
-    return normalize_safety_keyword(body)
+    return re.sub(r"[^a-z]", "", (body or "").strip().lower())
 
 
 def twiml_reply(message: str | None) -> str:
@@ -93,25 +88,12 @@ def twiml_reply(message: str | None) -> str:
     return str(resp)
 
 
-def opt_out_confirmation(business: str, language: str | None = None) -> str:
-    return localized_reply(language or "en-US", "opt_out", business, fallback=True)
+def opt_out_confirmation(business: str) -> str:
+    return f"You have been unsubscribed from {business} and added to the Do-Not-Call/SMS list. Reply START to opt back in."
 
 
-def opt_in_confirmation(business: str, language: str | None = None) -> str:
-    return localized_reply(language or "en-US", "opt_in", business, fallback=True)
-
-
-def help_text(business: str, language: str | None = None) -> str:
-    return localized_reply(language or "en-US", "help", business, fallback=True)
-
-
-def compliance_keywords(language: str | None = None) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
-    """Legacy English sets augmented with complete localized command phrases."""
-    try:
-        stops = set(STOP_WORDS).union(normalize_safety_keyword(word) for word in opt_out_words(language or "en-US"))
-    except ValueError:
-        stops = set(STOP_WORDS)
-    return frozenset(stops), START_WORDS, HELP_WORDS
+def help_text(business: str) -> str:
+    return f"{business}: reply with your question and our assistant will help. Reply STOP to unsubscribe."
 
 
 def _channel_credentials_configured(channel: MessageChannel | None) -> tuple[bool, dict[str, str]]:
@@ -375,7 +357,7 @@ async def _resolve_or_create_chat_agent(
         )
     ).scalar_one_or_none()
     sys_prompt = f"You are the SMS assistant for {tenant.name}."
-    greeting = f"Hello from {tenant.name}! How can I help you today?"
+    greeting = f"Hello from {tenant.name}, an AI virtual assistant. How can I help you today?"
     if voice_agent is not None:
         ver_row = (
             await session.execute(
@@ -391,7 +373,7 @@ async def _resolve_or_create_chat_agent(
         if ver_row is not None and isinstance(ver_row.config_snapshot, dict):
             snap = ver_row.config_snapshot
             sys_prompt = str(snap.get("system_prompt") or sys_prompt)
-            greeting = str(snap.get("greeting") or snap.get("first_message") or greeting)
+            greeting = ensure_ai_disclosure(str(snap.get("greeting") or snap.get("first_message") or greeting))
 
     created = await chat_agent_service.create_agent(
         session,
@@ -472,22 +454,13 @@ async def process_inbound_sms(
             }
 
     keyword = normalize_keyword(body)
-    language = getattr(tenant, "language", "en-US") or "en-US"
-    action = safety_keyword_action(body, language)
-    stops, starts, helps = compliance_keywords(language)
-    if action is None and keyword in stops:
-        action = "opt_out"
-    if action is None and keyword in starts and len(keyword) > 2:
-        action = "opt_in"
-    if action is None and keyword in helps:
-        action = "help"
 
     # 1. STOP / opt-out keywords -> DNC (1B) BEFORE LLM
-    if action == "opt_out":
+    if keyword in STOP_WORDS:
         await record_sms_opt_out(
             session, tenant, norm_from, opted_out=True, source=f"{channel_kind}:stop"
         )
-        reply = opt_out_confirmation(tenant.name, language)
+        reply = opt_out_confirmation(tenant.name)
         await session.commit()
         return {
             "action": "opt_out",
@@ -498,11 +471,11 @@ async def process_inbound_sms(
         }
 
     # 2. START / opt-in keywords
-    if action == "opt_in":
+    if keyword in START_WORDS and len(keyword) > 2:
         await record_sms_opt_out(
             session, tenant, norm_from, opted_out=False, source=f"{channel_kind}:start"
         )
-        reply = opt_in_confirmation(tenant.name, language)
+        reply = f"You're subscribed to {tenant.name} again."
         await session.commit()
         return {
             "action": "opt_in",
@@ -513,8 +486,8 @@ async def process_inbound_sms(
         }
 
     # 3. HELP keywords
-    if action == "help":
-        reply = help_text(tenant.name, language)
+    if keyword in HELP_WORDS:
+        reply = help_text(tenant.name)
         await session.commit()
         return {
             "action": "help",

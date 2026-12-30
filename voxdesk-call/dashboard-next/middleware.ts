@@ -26,6 +26,24 @@ export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png).*)"],
 };
 
+/**
+ * F3: the shareable call page, `/call/<vdcl_...>`.
+ *
+ * It is public by design — the link key in the path is the credential, the page
+ * carries no session and the API behind it is `/api/public/call-links/*`. This
+ * middleware never gated login (the dashboard guards itself through
+ * `lib/api.ts`, which redirects on a failed refresh), so the exemption's real
+ * job is the one thing only a header can do: grant the page the microphone.
+ * Without `Permissions-Policy: microphone=(self)` a deployment that sets a
+ * restrictive default — or an embedding frame — makes `getUserMedia` fail with
+ * a message that looks like a browser bug to the visitor.
+ */
+const PUBLIC_CALL_PATH = /^\/call\/[A-Za-z0-9_-]+\/?$/;
+
+export function isPublicCallPath(pathname: string): boolean {
+  return PUBLIC_CALL_PATH.test(pathname);
+}
+
 function buildPolicy(nonce: string): string {
   return [
     "default-src 'self'",
@@ -52,26 +70,6 @@ function buildPolicy(nonce: string): string {
   ].join("; ");
 }
 
-/**
- * Routes that capture audio, and are therefore the only ones allowed to ask for
- * the microphone.
- *
- * `/c/<slug>` is the public call page (P11). Without `microphone=(self)` the
- * browser refuses `getUserMedia` before any of our code runs, and a page whose
- * one button is "Call" becomes a page that cannot call — a blanket deny is not
- * hardening there, it is breakage. Every other device API stays denied
- * everywhere, and the microphone is `(self)`, so a third-party frame still
- * cannot ask (frames are blocked outright by `frame-src 'none'` as well).
- */
-const AUDIO_ROUTES: RegExp[] = [/^\/c\/[^/]+/, /^\/dashboard\/agents\/[^/]+\/test-call/];
-
-function permissionsPolicy(pathname: string): string {
-  if (AUDIO_ROUTES.some((pattern) => pattern.test(pathname))) {
-    return "microphone=(self), camera=(), geolocation=(), payment=(), usb=()";
-  }
-  return "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
-}
-
 export function middleware(request: NextRequest): NextResponse {
   const nonce = crypto.randomUUID().replace(/-/g, "");
   const policy = buildPolicy(nonce);
@@ -84,6 +82,17 @@ export function middleware(request: NextRequest): NextResponse {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", policy);
-  response.headers.set("Permissions-Policy", permissionsPolicy(request.nextUrl.pathname));
+
+  if (isPublicCallPath(request.nextUrl.pathname)) {
+    // Microphone for this document only; camera/geolocation stay denied.
+    response.headers.set(
+      "Permissions-Policy",
+      "microphone=(self), camera=(), geolocation=()"
+    );
+    // A public call page must never be cached or indexed: the HTML contains a
+    // working credential in its URL.
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
   return response;
 }

@@ -173,8 +173,6 @@ from app.api.simulation_routes import router as simulation_router
 from app.api.call_routes import router as call_test_router
 from app.api.web_call_routes import router as web_call_router
 from app.api.web_call_live_routes import router as web_call_live_router
-from app.api.call_link_routes import router as call_link_router  # P11: public call links
-from app.api.whatsapp_calling_routes import router as whatsapp_calling_router  # P12: WhatsApp voice
 from app.api.phone_call_routes import router as phone_call_router
 from app.api.conductor_routes import router as conductor_router
 from app.api.conductor_review_routes import router as conductor_review_router
@@ -536,8 +534,6 @@ app.include_router(simulation_router)
 app.include_router(call_test_router)
 app.include_router(web_call_router)
 app.include_router(web_call_live_router)
-app.include_router(call_link_router)  # P11: /api/call-links + /api/public/call-links
-app.include_router(whatsapp_calling_router)  # P12: /api/whatsapp-calling
 app.include_router(phone_call_router)
 app.include_router(conductor_router)
 app.include_router(conductor_review_router)
@@ -610,16 +606,23 @@ app.include_router(alert_rule_router)
 app.include_router(role_router)
 app.include_router(batch_test_router)
 
-# PART 2/3/4/5 -- the trust layer. `trust` is authenticated and tenant-scoped;
-# `public_receipt` is token-only (the signed expiring link is the credential);
-# `payment_webhook` trusts nothing and re-verifies every callback with bKash.
-from app.api.trust_routes import router as trust_router  # noqa: E402
-from app.api.public_receipt_routes import router as public_receipt_router  # noqa: E402
-from app.api.payment_webhook_routes import router as payment_webhook_router  # noqa: E402
+# PART 4 / P13 -- tenant vocabulary for speech-to-text accuracy
+from app.api.vocabulary_routes import router as vocabulary_router  # noqa: E402
 
-app.include_router(trust_router)
-app.include_router(public_receipt_router)
-app.include_router(payment_webhook_router)
+app.include_router(vocabulary_router)
+
+# P18 (Part 5): website instant setup drafts.
+from app.api.site_setup_routes import router as site_setup_router  # noqa: E402
+
+app.include_router(site_setup_router)
+
+from app.api.spam_routes import router as spam_router  # noqa: E402
+
+app.include_router(spam_router)
+
+from app.api.digest_routes import router as digest_router  # noqa: E402
+
+app.include_router(digest_router)
 
 # Quarantine synthetic route generators before the application starts serving.
 # Their `/endpoint-N` handlers return fabricated identifiers/counts/timestamps;

@@ -19,6 +19,7 @@ from app.core.safety_phrases import (
     keyword_action,
     load_safety_phrases,
     localized_reply,
+    normalize_keyword,
 )
 from app.services import language_catalog_service as catalog
 
@@ -104,6 +105,36 @@ def test_opt_out_requires_a_complete_command_not_a_sentence() -> None:
     assert keyword_action("please stop by at 3", "en-US") is None
     assert keyword_action("I want to stop by the shop", "en-US") is None
     assert keyword_action("", "en-US") is None
+
+
+def test_multiword_opt_out_commands_require_the_complete_command() -> None:
+    """Behavioral contract only; this is not linguistic approval of the copy."""
+    checked = 0
+    for code in ("kk", "ky", "tg"):
+        record = get_safety_phrases(code)
+        commands = [word for word in record.opt_out_words if len(word.split()) > 1]
+        assert commands, code
+        for command in commands:
+            assert keyword_action(command, code) == "opt_out", (code, command)
+            assert keyword_action(f"please {command} now", code) is None, (code, command)
+            checked += 1
+    assert checked > 0
+
+
+def test_localized_command_groups_do_not_overlap() -> None:
+    """An ambiguous command must never silently select a different action."""
+    for code, record in load_safety_phrases().items():
+        groups = {
+            action: {normalize_keyword(word) for word in words}
+            for action, words in (
+                ("opt_out", record.opt_out_words),
+                ("opt_in", record.opt_in_words),
+                ("help", record.help_words),
+            )
+        }
+        for left, right in (("opt_out", "opt_in"), ("opt_out", "help"), ("opt_in", "help")):
+            overlap = groups[left] & groups[right]
+            assert not overlap, (code, left, right, sorted(overlap))
 
 
 def test_localized_replies_and_disclosure_checks() -> None:

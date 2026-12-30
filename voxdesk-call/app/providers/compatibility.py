@@ -289,3 +289,91 @@ def require_capability(provider: str, capability: str) -> CapabilityReport:
     if capability not in report.capabilities:
         raise ProviderCompatibilityError(f"{provider} does not expose {capability}", provider=provider)
     return report
+
+
+# ------------------------------------------------- real pipecat service classes ---
+
+def load_service_class(
+    provider: str,
+    module: str,
+    symbol: str,
+    *,
+    required_module: str | None = None,
+) -> type:
+    """Import a real pipecat service class, or fail with a typed provider error.
+
+    `require_deepgram` hand-rolls the same idea for one provider because the
+    Deepgram adapter also needs `LiveOptions`. Every other provider only needs
+    "the class exists and its vendor SDK imports", so this is the generic form.
+
+    `required_module` names the *vendor* SDK that the pipecat module imports at
+    module scope (pipecat's `azure` services import
+    `azure.cognitiveservices.speech`, its `fish` services import `ormsgpack`).
+    Checking it first turns an opaque ``Exception: Missing module`` raised from a
+    module body into a message an operator can act on.
+    """
+    if required_module:
+        try:
+            import_module(required_module)
+        except ImportError as exc:
+            raise ProviderDependencyMissingError(
+                f"{provider} needs the {required_module!r} package; install the "
+                f"matching pipecat extra",
+                provider=provider,
+            ) from exc
+    try:
+        target = import_module(module)
+    except ImportError as exc:
+        raise ProviderDependencyMissingError(
+            f"{provider} service module {module!r} is unavailable: {exc}",
+            provider=provider,
+        ) from exc
+    service_class = getattr(target, symbol, None)
+    if service_class is None:
+        raise ProviderCompatibilityError(
+            f"{module} does not expose {symbol}", provider=provider
+        )
+    return service_class
+
+
+def pipecat_language(code: str | None):
+    """Map a BCP-47 tag onto pipecat's `Language` enum.
+
+    Several pipecat services type their `language` argument as `Language` rather
+    than `str`, and pass it straight into the vendor SDK, so a bare string only
+    works by accident. An unknown tag degrades to en-US: a bad locale must not be
+    able to abort a live call.
+    """
+    from pipecat.transcriptions.language import Language
+
+    raw = str(code or "").strip()
+    if raw:
+        for candidate in (
+            raw,
+            raw.replace("_", "-"),
+            raw.split("-")[0],
+            raw.split("-")[0].lower(),
+        ):
+            try:
+                return Language(candidate)
+            except ValueError:
+                continue
+    return Language.EN_US
+
+
+def require_credentials_file(path: str, provider: str) -> str:
+    """Return `path` if it is a readable file, else raise an actionable error.
+
+    Google's services accept `credentials_path` and only fail when the SDK first
+    touches it, producing a bare ``FileNotFoundError`` from inside a worker task
+    during a live call. Check it where the operator can still fix the config.
+    """
+    from pathlib import Path as _Path
+
+    if not path or not _Path(path).is_file():
+        raise ProviderDependencyMissingError(
+            f"{provider} credentials file {path!r} does not exist; set "
+            "GOOGLE_CREDENTIALS_JSON to a service-account JSON file",
+            provider=provider,
+        )
+    return path

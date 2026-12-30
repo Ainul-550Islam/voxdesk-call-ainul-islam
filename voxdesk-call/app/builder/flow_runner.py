@@ -39,6 +39,7 @@ from app.builder.node import (
     FlowNode,
     VariableSpec,
 )
+from app.core.data_policy import with_disclosure_guard
 from app.core.logging import log
 
 #: Nodes that hand the conversation to the caller and therefore wait for a reply.
@@ -394,7 +395,7 @@ class FlowRunner:
             kb_names = ", ".join(str(kb.get("name") or kb.get("id")) for kb in matched_kbs)
             parts.append(f"[Active Knowledge Collections: {kb_names}]")
 
-        return "\n\n".join(parts).strip()
+        return with_disclosure_guard("\n\n".join(parts).strip())
 
     def build_llm_tools(self, node: FlowNode | None = None) -> list[dict[str, Any]]:
         """Build the OpenAI-format tool list scoped to ``node``."""

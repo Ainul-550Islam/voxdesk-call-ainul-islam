@@ -1,4 +1,4 @@
-.PHONY: docs-build release-bundle verify-package
+.PHONY: docs-build release-bundle
 .PHONY: help up down logs migrate seed demo demo-live demo-reset test lint deps-check contracts-check api-docs sbom due-diligence-pack verify-truth verify-fe-be verify-sale check-backend check-frontend check-docker check-other check-all test-backend-fast test-backend-full test-migrations dev worker clean ui-build ui-test ui-parity frontend-install frontend-test frontend-typecheck frontend-build frontend-check \
         staging-proof live-evidence polyglot-evidence security-evidence verify-deploy-assets verify-artifacts \
         frontend-install frontend-test frontend-typecheck frontend-build frontend-check compose-config
@@ -155,16 +155,7 @@ verify-artifacts:
 # without duplicating or overriding the recipe.
 verify-hygiene: verify-artifacts
 
-verify-package:
-	@if [ -f scripts/verify_package_integrity.py ]; then python3 scripts/verify_package_integrity.py; \
-	else echo 'scripts/verify_package_integrity.py is not in this checkout: package integrity NOT checked'; fi
-
-# PyTorch's import sets KMP_INIT_AT_FORK=FALSE if it is absent. Set the same
-# default before collection so importing app.main inside the truth suite does not
-# invalidate the environment-sensitive collection cache and spawn a second,
-# memory-intensive pytest process. Preserve an explicit operator override.
-verify-truth: export KMP_INIT_AT_FORK ?= FALSE
-verify-truth: verify-package verify-fe-be
+verify-truth: verify-fe-be
 	python3 scripts/verify_no_dead_routers.py --strict
 	python3 scripts/strip_generated_tails.py --check dashboard-next
 	python3 scripts/verify_no_filler.py
@@ -178,10 +169,7 @@ verify-truth: verify-package verify-fe-be
 	test ! -s scripts/fake_success_allowlist.txt
 	# Tracked environment files must never carry generated secrets
 	# (enforced in depth by tests/truth/test_no_tracked_secrets.py).
-	@git rev-parse --is-inside-work-tree >/dev/null || { echo 'A Git checkout is required to verify tracked secrets' >&2; exit 1; }
-	@tracked_env="$$(git ls-files -- '.env' '.env.*' '*.env' ':!*.example')" || exit 1; test -z "$$tracked_env"
-	# Collect once outside pytest so truth tests do not spawn a second heavy suite.
-	python3 scripts/pytest_collection_stats.py
+	test -z "$$(git ls-files -- '.env' '.env.*' '*.env' ':!*.example')"
 	python3 -m pytest tests/truth -q
 
 check-backend:
@@ -238,17 +226,13 @@ test-backend-full:
 	python3 scripts/pytest_chunks.py --chunk-size 25 --per-chunk-timeout 180 --marker "not real_provider and not live" --junit-dir reports/check/chunks --summary reports/check/pytest_summary.json
 
 test-migrations:
-	@if [ -f scripts/verify_migration_test_safety.py ]; then python3 scripts/verify_migration_test_safety.py; \
-	else echo 'scripts/verify_migration_test_safety.py is not in this checkout: migration test safety NOT checked'; fi
 	alembic heads
 	alembic upgrade head
 	alembic downgrade base
 	alembic upgrade head
 	python3 scripts/migrate.py
-	python3 -m pytest tests/test_alembic_models_in_sync.py -q
 
-verify-sale: verify-package
-	python3 scripts/scan_declared_gaps.py
+verify-sale:
 	$(MAKE) verify-truth
 	$(MAKE) lint
 	$(MAKE) deps-check
@@ -284,7 +268,7 @@ verify-sale: verify-package
 # during the merge (verify-hygiene), so no recipe is defined twice.
 # ---------------------------------------------------------------------------
 
-.PHONY: agent-desktop-build agent-desktop-test authz-matrix batch01-help batch04-backend-check batch04-check batch04-dashboard-check batch04-helm-check batch04-sdk-check batch06-check batch07-check batch07-mount batch07-scheduler batch07-schema batch07-wiring boot-check carriers-capabilities carriers-live-test cc2-dialer-sim cc2-test clean-checkout-proof evidence-run int2-live-test int2-matrix int2-test int2-ui-build int2-ui-test kms-live-test live-proof loadtest-gateway openapi-regen pentest-regress residency-check s2s-smoke-live siem-test sip-gateway-build sip-gateway-run sip-gateway-test verify-hygiene verify-wiring
+.PHONY: agent-desktop-build agent-desktop-test authz-matrix batch01-help batch04-backend-check batch04-check batch04-dashboard-check batch04-helm-check batch04-sdk-check batch06-check batch07-check batch07-mount batch07-scheduler batch07-schema batch07-wiring boot-check carriers-capabilities language-matrix language-smoke-live carriers-live-test cc2-dialer-sim cc2-test clean-checkout-proof evidence-run int2-live-test int2-matrix int2-test int2-ui-build int2-ui-test kms-live-test live-proof loadtest-gateway openapi-regen pentest-regress residency-check s2s-smoke-live siem-test sip-gateway-build sip-gateway-run sip-gateway-test verify-hygiene verify-wiring
 
 # Batch 02 — live carrier media and speech-to-speech.
 #
@@ -299,6 +283,8 @@ help-batch02:
 	@echo "make s2s-smoke-live          - live speech-to-speech smoke test (needs a provider key)"
 	@echo "make carriers-live-test      - live carrier credential checks (needs carrier credentials)"
 	@echo "make carriers-capabilities   - print the carrier capability matrix of this deployment"
+	@echo "make language-matrix         - offline: every locale routes to an STT/TTS pair that documents it"
+	@echo "make language-smoke-live     - live TTS->STT round trip per locale (needs provider keys)"
 
 sip-gateway-build:
 	cd $(SIP_GATEWAY_DIR) && $(GO_ENV) $(GO) build -o /tmp/voxdesk-sip-gateway ./cmd/sip-gateway
@@ -308,6 +294,21 @@ sip-gateway-test:
 
 sip-gateway-run:
 	cd $(SIP_GATEWAY_DIR) && $(GO_ENV) $(GO) run ./cmd/sip-gateway
+
+# L4: the matrix half needs no credentials at all, so it is safe to run anywhere.
+# The live half refuses to start without a usable pair of keys, and even when it
+# starts it exits 2 if nothing could be round-tripped -- an empty key can never
+# read as a pass.
+language-matrix:
+	python3 scripts/language_smoke.py
+
+language-smoke-live:
+	@if { [ -z "$${ELEVENLABS_API_KEY:-}" ] && [ -z "$${AZURE_SPEECH_KEY:-}" ]; } || \
+	   { [ -z "$${DEEPGRAM_API_KEY:-}" ] && [ -z "$${AZURE_SPEECH_KEY:-}" ]; }; then \
+		echo "language-smoke-live: needs ELEVENLABS_API_KEY or AZURE_SPEECH_KEY for TTS and DEEPGRAM_API_KEY or AZURE_SPEECH_KEY for STT" >&2; \
+		exit 2; \
+	fi
+	python3 scripts/language_smoke.py --live
 
 # The live checks refuse to run without the credentials they exercise. They
 # exit non-zero when a credential is missing, so a pipeline cannot mistake

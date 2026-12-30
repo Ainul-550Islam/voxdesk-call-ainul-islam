@@ -82,7 +82,7 @@ async def test_failed_invocation_releases_the_reservation(db, tenant_a, owner_a)
     tenant_a.llm_preset = "fast"
     await save_policy(
         db, tenant_a.id, token_ceiling=10, ceiling_supplied=True,
-        disabled_providers=["anthropic", "google"],
+        disabled_providers=["anthropic", "google", "groq"],
     )
     await db.commit()
     seen: list = []
@@ -241,7 +241,7 @@ async def test_fallback_candidates_are_independently_policy_valid(db, tenant_a, 
     provider is never a landing spot, so the failure surfaces instead."""
     tenant_a.llm_preset = "fast"
     await save_policy(
-        db, tenant_a.id, disabled_providers=["anthropic", "google"],
+        db, tenant_a.id, disabled_providers=["anthropic", "google", "groq"],
         token_ceiling=10, ceiling_supplied=True,
     )
     await db.commit()
@@ -420,7 +420,9 @@ def test_policy_denial_is_never_a_fallback_trigger():
         tenant_id=uuid.uuid4(),
         status="active",
         allowed_presets=(),
-        disabled_providers=("openai", "anthropic", "google"),
+        # A3: groq is now a fourth supported provider, so "denied everywhere"
+        # has to deny it too or this fixture silently stops meaning everywhere.
+        disabled_providers=("openai", "anthropic", "google", "groq"),
         development_only_presets=(),
         token_ceiling=None,
         persisted=True,

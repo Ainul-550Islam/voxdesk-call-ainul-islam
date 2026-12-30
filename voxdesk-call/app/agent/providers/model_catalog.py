@@ -116,8 +116,11 @@ CATALOG: tuple[ModelSpec, ...] = (
     # ---- Speech-to-speech ------------------------------------------------------------------
     ModelSpec("openai", "gpt-4o-realtime-preview", "s2s", "balanced", None, supports_tools=True,
               supports_realtime=True, notes="live-tested only with provider keys (PART 11)"),
-    ModelSpec("google", "models/gemini-2.0-flash-exp", "s2s", "balanced", None,
-              supports_realtime=True),
+    # A4: the 2.0 Live ids are shut down; the bare id matches every other entry
+    # here (the session adds the `models/` prefix on the wire itself).
+    ModelSpec("google", "gemini-live-1", "s2s", "balanced", None,
+              supports_realtime=True, supports_tools=True,
+              notes="stable BidiGenerateContent default; gemini-4-live is the free-tier variant"),
 )
 
 _BY_KEY: dict[tuple[str, str], ModelSpec] = {(spec.provider, spec.model_id): spec for spec in CATALOG}

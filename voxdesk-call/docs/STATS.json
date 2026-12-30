@@ -1,9 +1,9 @@
 {
   "schema": "voxdesk.repo_stats/v1",
-  "generated_date": "2026-12-28",
+  "generated_date": "2026-12-29",
   "provenance": {
-    "source_inputs_sha256": "83e3f79270939bfca0b8146151a207a3582d9ecd6c7c4aa5e606a709344d20b9",
-    "source_input_files": 2940,
+    "source_inputs_sha256": "08a20682514bc82aefc1c4c6d2cc9db4c0873cfa779bfc4d3add9d4ada90d372",
+    "source_input_files": 2933,
     "methods": {
       "source_files": "File count under app, services, dashboard-next, sdk; SOURCE_SUFFIXES only; generated/vendor/build directories pruned.",
       "source_physical_lines": "splitlines() count over the exact same source-file set, not logical LOC.",
@@ -16,19 +16,9 @@
     },
     "artifacts": {
       "evidence/junit/feature_evidence.xml": {
-        "sha256": "98e5e9f3de74acc8b3d056531f56d427885e66abf39f683182783edd07c95d06",
+        "sha256": "da72dd2ea3e52d4690198ee8962166c23627096dd5def89f0810aa27102be37f",
         "suite_timestamps": [
-          "2026-12-28T03:06:54.996666+00:00",
-          "2026-12-28T03:07:24.081974+00:00",
-          "2026-12-28T03:09:04.959826+00:00",
-          "2026-12-28T03:09:43.579120+00:00",
-          "2026-12-28T03:10:16.133821+00:00",
-          "2026-12-28T03:10:48.628766+00:00",
-          "2026-12-28T03:11:28.690411+00:00",
-          "2026-12-28T03:12:02.759031+00:00",
-          "2026-12-28T03:12:35.353665+00:00",
-          "2026-12-28T03:13:06.370188+00:00",
-          "2026-12-28T03:13:49.786011+00:00"
+          "2026-12-29T16:19:28.283782+00:00"
         ],
         "scope": "artifact execution totals; not a deduplicated fresh full-suite result"
       },
@@ -55,17 +45,17 @@
       }
     }
   },
-  "source_files": 1995,
-  "source_physical_lines": 464331,
-  "registered_routes": 1699,
-  "collected_pytest_nodes": 8454,
-  "junit_passed_tests": 1680,
+  "source_files": 1990,
+  "source_physical_lines": 455271,
+  "registered_routes": 1683,
+  "collected_pytest_nodes": 8527,
+  "junit_passed_tests": 1413,
   "junit_failed_tests": 0,
   "junit_skipped_tests": 18,
   "junit_suites": {
     "feature_evidence": {
-      "tests": 848,
-      "passed": 840,
+      "tests": 581,
+      "passed": 573,
       "failures": 0,
       "errors": 0,
       "skipped": 8
@@ -92,11 +82,11 @@
       "skipped": 10
     }
   },
-  "alembic_head": "0103_call_channel",
+  "alembic_head": "0097_booking_providers",
   "feature_matrix": {
-    "total": 53,
-    "LIVE": 48,
-    "API_ONLY": 2,
+    "total": 43,
+    "LIVE": 39,
+    "API_ONLY": 1,
     "NOT_CONFIGURED": 1,
     "PLANNED": 1,
     "PARTIAL": 1

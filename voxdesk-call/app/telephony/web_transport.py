@@ -17,10 +17,9 @@ Transport architecture decision (P11-10):
 
 from __future__ import annotations
 
-import asyncio
 import json
 import time
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterator
@@ -71,6 +70,7 @@ from app.agent.pipeline import (
     requires_runtime_stt,
 )
 from app.agent.prompts import build_system_prompt
+from app.core.data_policy import with_disclosure_guard
 from app.agent.stt import build_stt, build_stt_for_runtime
 from app.agent.tts import build_tts, build_tts_for_runtime
 from app.agent.turn_taking import build_turn_config
@@ -726,13 +726,11 @@ async def _run_live_browser_pipecat_session(
         messages=[
             {
                 "role": "system",
-                "content": (
+                "content": with_disclosure_guard(
                     (
                         runtime_cfg.system_prompt
                         or prepared.system_prompt
-                        or build_system_prompt(
-                            tenant, choice.provider, channel=getattr(call, "channel", None)
-                        )
+                        or build_system_prompt(tenant, choice.provider)
                     )
                     + language_instruction
                 ),
@@ -879,103 +877,6 @@ async def _run_live_browser_pipecat_session(
         await session.commit()
 
 
-#: Close code sent when a public call link's ceiling ends the call.
-CALL_LINK_MAX_LENGTH_CLOSE_CODE = 4408
-
-#: The `transfer_context` key a call link stamps its ceiling under (P11).
-CALL_LINK_CEILING_KEY = "call_link_max_seconds"
-
-
-def _call_link_ceiling_seconds(call: Any) -> float | None:
-    """The ceiling a call link set for this call, in seconds, if any.
-
-    Ordinary web calls (the dashboard's "test your agent" panel, the embeddable
-    widget) carry no ceiling and keep their existing behaviour. A call started
-    from a public link carries the link's `max_call_seconds`, and that number is
-    enforced here rather than in the browser: the page also counts down, but a
-    page can be closed, throttled or edited.
-    """
-    context = getattr(call, "transfer_context", None) or {}
-    if not isinstance(context, dict):
-        return None
-    raw = context.get(CALL_LINK_CEILING_KEY)
-    try:
-        value = float(raw)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return None
-    if value <= 0:
-        return None
-    return min(value, 3600.0)
-
-
-async def _end_call_at_ceiling(
-    *,
-    websocket: WebSocket,
-    session: AsyncSession,
-    call: Any,
-    ceiling: float,
-    started_at: datetime,
-) -> None:
-    """Hang up at the ceiling and record the call as finished.
-
-    The close happens first so the browser stops streaming; the row is written
-    afterwards. Both steps are guarded: a socket that is already gone must not
-    stop the call from being billed, and a failed write must not leave the
-    socket open.
-    """
-    with suppress(Exception):
-        await websocket.close(
-            code=CALL_LINK_MAX_LENGTH_CLOSE_CODE, reason="CALL_LINK_MAX_LENGTH"
-        )
-    with suppress(Exception):
-        if getattr(call, "status", None) == CallStatus.IN_PROGRESS:
-            ended = datetime.now(timezone.utc)
-            elapsed = max(0.0, (ended - started_at).total_seconds())
-            call.status = CallStatus.COMPLETED
-            call.ended_at = ended
-            call.duration_seconds = min(ceiling, round(elapsed, 2))
-            session.add(call)
-            await session.commit()
-
-
-async def _run_with_ceiling(
-    *,
-    websocket: WebSocket,
-    session: AsyncSession,
-    call: Any,
-    ceiling: float,
-    started_at: datetime,
-    session_coro: Any,
-) -> None:
-    """Run the media session, but never for longer than ``ceiling`` seconds."""
-    session_task = asyncio.ensure_future(session_coro)
-    timer_task = asyncio.ensure_future(asyncio.sleep(ceiling))
-    done, pending = await asyncio.wait(
-        {session_task, timer_task}, return_when=asyncio.FIRST_COMPLETED
-    )
-    if session_task in done:
-        timer_task.cancel()
-        with suppress(asyncio.CancelledError):
-            await timer_task
-        # Surface the session's own exception, if it raised.
-        session_task.result()
-        return
-
-    # The clock won: end the call, then stop the media session.
-    await _end_call_at_ceiling(
-        websocket=websocket,
-        session=session,
-        call=call,
-        ceiling=ceiling,
-        started_at=started_at,
-    )
-    session_task.cancel()
-    with suppress(asyncio.CancelledError, Exception):
-        await session_task
-    for task in pending:
-        task.cancel()
-
-
 @router.websocket("/telephony/web/ws")
 async def web_call_websocket_endpoint(
     websocket: WebSocket,
@@ -1047,7 +948,7 @@ async def web_call_websocket_endpoint(
                 active_fake = WebCallProviderFake(is_mock_provider=True)
 
             if active_fake is not None:
-                session_coro = _run_provider_fake_session(
+                await _run_provider_fake_session(
                     websocket=websocket,
                     session=session,
                     tenant=tenant,
@@ -1056,26 +957,12 @@ async def web_call_websocket_endpoint(
                     fake=active_fake,
                 )
             else:
-                session_coro = _run_live_browser_pipecat_session(
+                await _run_live_browser_pipecat_session(
                     websocket=websocket,
                     session=session,
                     tenant=tenant,
                     call=call,
                     runtime_cfg=runtime_cfg,
-                )
-
-            ceiling = _call_link_ceiling_seconds(call)
-            if ceiling is None:
-                await session_coro
-            else:
-                # A public link's call ends at its ceiling, server-side.
-                await _run_with_ceiling(
-                    websocket=websocket,
-                    session=session,
-                    call=call,
-                    ceiling=ceiling,
-                    started_at=now,
-                    session_coro=session_coro,
                 )
         finally:
             media_gateway_manager.close_session(call.id)

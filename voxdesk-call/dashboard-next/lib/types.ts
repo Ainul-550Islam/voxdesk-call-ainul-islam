@@ -7,124 +7,6 @@
 
 export type Role = "owner" | "admin" | "manager" | "agent" | "viewer";
 
-/** P31/P32 language catalog contracts.  These are deliberately not a fixed
- * 13-locale list: provider support, configuration, safety readiness and test
- * status are separate pieces of server-side evidence. */
-export type LanguageTestStatus = "tested" | "untested";
-export type LanguageProviderCategory = "stt" | "tts";
-
-export interface ProviderStatus {
-  category: LanguageProviderCategory | string;
-  provider: string;
-  display_name?: string;
-  default_model?: string;
-  configured: boolean;
-  installed: boolean;
-  selectable: boolean;
-  implemented: boolean;
-  supported_languages: string[];
-  language_status: "catalogued" | "not_catalogued" | string;
-  reachable?: string;
-  authenticated?: string;
-  runtime_probe?: string;
-  reason?: string | null;
-}
-
-export interface LanguageProviderCapability {
-  category: LanguageProviderCategory;
-  provider: string;
-  language: string;
-  locale: string;
-  provider_code: string;
-  source?: string;
-  configured: boolean;
-  selectable: boolean;
-  implemented: boolean;
-  default_model?: string | null;
-  reason?: string | null;
-  tested: boolean;
-  roundtrip_passed?: boolean | null;
-}
-
-export interface Language {
-  code: string;
-  requested_code: string;
-  label: string;
-  native: string;
-  variants: string[];
-  supported: boolean;
-  routeable: boolean;
-  enableable: boolean;
-  tested: boolean;
-  status: LanguageTestStatus;
-  roundtrip_passed?: boolean | null;
-  stt: LanguageProviderCapability[];
-  tts: LanguageProviderCapability[];
-  stt_providers: string[];
-  tts_providers: string[];
-  available_stt_providers: string[];
-  available_tts_providers: string[];
-  safety_ready: boolean;
-  missing: string[];
-  provider_status: ProviderStatus[];
-  safety?: {
-    code: string;
-    source_code: string;
-    label: string;
-    ai_disclosure: string;
-    disclosure_patterns: string[];
-    opt_out_words: string[];
-    opt_in_words: string[];
-    help_words: string[];
-    human_request: string[];
-    complaint: string[];
-    opt_out_confirmation: string;
-    opt_out_failed: string;
-    opt_in_confirmation: string;
-    help_reply: string;
-    sample_sentence: string;
-  };
-  sample_sentence?: string;
-}
-
-export interface LanguageCatalog {
-  languages: Language[];
-  count: number;
-  distinct_language_count: number;
-  routeable_count: number;
-  tested_count: number;
-  providers: ProviderStatus[];
-  source: string;
-  live_probe: string;
-  note: string;
-}
-
-export interface LanguageRoundtripResult {
-  language: string;
-  requested_code: string;
-  sentence: string;
-  transcribed: string;
-  similarity: number;
-  passed: boolean;
-  tested: boolean;
-  status: LanguageTestStatus;
-  roundtrip_status: "passed" | "failed";
-  live_provider_call: boolean;
-  real_world_accuracy_verified: boolean;
-  audio_wav_base64?: string;
-  sample_rate?: number;
-  comparison?: string;
-  error?: string;
-  note?: string;
-}
-
-export interface LanguageRoundtripInput {
-  sentence?: string;
-  tts_provider?: string;
-  stt_provider?: string;
-  voice_id?: string;
-}
-
 export type CallStatus =
   | "ringing"
   | "in_progress"
@@ -570,3 +452,132 @@ export interface LlmPreset {
   latency_ms: number;
   notes: string;
 }
+
+// ---- speech-to-text vocabulary (P13) ----
+
+export type VocabularyKind = "product" | "person" | "place" | "other";
+
+export interface VocabularyTerm {
+  id: string;
+  term: string;
+  kind: VocabularyKind;
+  boost: number;
+  created_at: string;
+}
+
+// ---- website instant setup (P18) ----
+export type SiteSetupStatus = "queued" | "crawling" | "draft" | "approved" | "published" | "failed";
+
+export interface SiteSetupFact {
+  index: number;
+  kind: string;
+  key: string;
+  value: string;
+  source_url: string;
+  quote: string;
+}
+
+export interface SiteSetupDraft {
+  id: string;
+  source_url: string;
+  status: SiteSetupStatus;
+  error: string;
+  pages_visited: string[];
+  facts: SiteSetupFact[];
+  approved_facts: number[];
+  created_at: string;
+  published_at: string | null;
+}
+
+export interface SiteSetupPublished extends SiteSetupDraft {
+  published_keys: string[];
+}
+
+// ---- website setup self-test (P19) ----
+export interface SelftestItem {
+  fact_index: number;
+  question: string;
+  expected: string;
+  source_url: string;
+  reply: string;
+  passed: boolean;
+  reason: string;
+}
+
+export interface SelftestRun {
+  id: string;
+  draft_id: string;
+  agent_id: string;
+  agent_version_number: number;
+  status: "queued" | "running" | "done" | "failed";
+  total: number;
+  passed: number;
+  error: string;
+  created_at: string;
+  finished_at: string | null;
+  items: SelftestItem[];
+}
+
+export interface SelftestInput {
+  agent_id: string;
+  agent_version_number: number;
+  agent_kind: "voice" | "chat";
+}
+
+// ---- spam shield (P20) ----
+export interface SpamEntry {
+  id: string;
+  phone: string;
+  list_kind: "allow" | "block";
+  reason: string;
+  source: string;
+  created_at: string;
+  removed_at: string | null;
+}
+
+export interface SpamEntryInput {
+  phone: string;
+  list_kind: "allow" | "block";
+  reason: string;
+}
+
+export interface SpamEvent {
+  id: string;
+  call_sid: string;
+  from_number: string;
+  decision: "blocked" | "flagged";
+  rule: string;
+  detail: string;
+  reversed: boolean;
+  created_at: string;
+}
+
+// ---- owner call digest (P21) ----
+export type DigestChannel = "sms" | "whatsapp" | "email";
+
+export interface DigestPreference {
+  id: string;
+  channel: DigestChannel;
+  destination: string;
+  enabled: boolean;
+  verified: boolean;
+  verified_at: string | null;
+  created_at: string;
+}
+
+export interface DigestPreferenceAdded extends DigestPreference {
+  code_sent: boolean;
+}
+
+export interface VocabularyTermInput {
+  term: string;
+  kind?: VocabularyKind;
+  boost?: number;
+}
+
+export interface VocabularyImportResult {
+  added: string[];
+  skipped: string[];
+  errors: string[];
+}
+

@@ -26,6 +26,9 @@ class CalendarError(Exception):
 
     retryable: bool = False
     code: str = "calendar_error"
+    #: The provider's own short reason ("Event is already canceled"), kept off `str(self)` so
+    #: it never reaches a log or a caller. Adapters read it to tell one case from another.
+    provider_detail: str = ""
 
     def __init__(self, message: str = "", *, provider: str | None = None):
         super().__init__(message or self.__class__.__name__)

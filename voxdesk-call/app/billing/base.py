@@ -18,11 +18,12 @@ import enum
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Mapping
 
 import httpx
 
 from app.billing.errors import (
+    BillingConfigurationError,
     BillingError,
     BillingTemporaryError,
     BillingTimeout,
@@ -44,6 +45,8 @@ class BillingCapability(str, enum.Enum):
     LIST_INVOICES = "list_invoices"
     GET_INVOICE = "get_invoice"
     CHECKOUT_SESSION = "create_checkout_session"
+    #: A one-off payment link for a caller, not a subscription purchase. F12.
+    PAYMENT_LINK = "create_payment_link"
     PORTAL_SESSION = "create_customer_portal_session"
     VERIFY_WEBHOOK = "verify_webhook"
     HEALTH_CHECK = "health_check"
@@ -111,6 +114,26 @@ class RemoteSession:
 
 
 @dataclass(frozen=True)
+class RemotePaymentLink:
+    """A one-off payment link the provider actually created.
+
+    Only ever produced by an adapter that has just received the URL *from the
+    provider*. Nothing in this codebase constructs one from a template, because a
+    plausible-looking URL invented on our side is a caller typing their card
+    details into somebody else's page.
+
+    ``amount_minor`` and ``currency`` are echoed back so the caller can assert the
+    provider charged what the catalogue said, rather than what we hoped.
+    """
+
+    external_id: str
+    url: str
+    amount_minor: int
+    currency: str
+    expires_at: datetime | None = None
+
+
+@dataclass(frozen=True)
 class WebhookEvent:
     """
     A verified provider event.
@@ -150,6 +173,32 @@ class BillingContextConfig:
     cancel_url: str = ""
     return_url: str = ""
     base_url: str = ""
+    #: Provider-specific settings for adapters whose credential set does not fit the
+    #: Stripe-shaped trio above — bKash needs app key/secret plus a username and
+    #: password, Nagad needs an RSA key pair. A mapping rather than eight typed
+    #: fields so adding a rail does not widen every other adapter's constructor;
+    #: `require()` is the typed accessor, and `__repr__` prints only the count.
+    extra: Mapping[str, str] = field(default_factory=dict)
+
+    def require(self, *names: str) -> tuple[str, ...]:
+        """Read these settings, or refuse with a message that names the missing key.
+
+        Fail-closed at the point of use rather than at construction: an adapter is
+        built per operation, and a missing key must be a typed error the caller can
+        surface, not an AttributeError deep in a request.
+        """
+        values: list[str] = []
+        missing: list[str] = []
+        for setting in names:
+            value = str(self.extra.get(setting, "") or "").strip()
+            if not value:
+                missing.append(setting.upper())
+            values.append(value)
+        if missing:
+            raise BillingConfigurationError(
+                "missing provider settings: " + ", ".join(missing)
+            )
+        return tuple(values)
 
     def __repr__(self) -> str:
         # A config in a traceback must not print an API key. Tracebacks get
@@ -157,6 +206,7 @@ class BillingContextConfig:
         return (
             f"BillingContextConfig(has_secret={bool(self.secret_key)}, "
             f"has_webhook_secret={bool(self.webhook_secret)}, "
+            f"extra_keys={len(self.extra)}, "
             f"timeout={self.timeout_seconds})"
         )
 
@@ -274,6 +324,22 @@ class BillingProvider:
             f"{self.name}.create_checkout_session", provider=self.name
         )
 
+    async def create_payment_link(
+        self, *, amount_minor: int, currency: str, description: str,
+        tenant_id: str, metadata: dict[str, str] | None = None,
+        idempotency_key: str = "",
+    ) -> RemotePaymentLink:
+        """A one-off payment link for this exact amount.
+
+        Separate from ``create_checkout_session`` on purpose: that one is a
+        *subscription* purchase for a plan the tenant is buying from us, with a
+        price id from our catalogue. This one is money a **caller** owes the
+        tenant, in an amount the tenant configured. Conflating them would mean a
+        caller's payment appearing as tenant revenue.
+        """
+        self._require(BillingCapability.PAYMENT_LINK)
+        raise BillingUnsupportedError(f"{self.name}.create_payment_link", provider=self.name)
+
     async def create_portal_session(self, *, external_customer_id: str) -> RemoteSession:
         self._require(BillingCapability.PORTAL_SESSION)
         raise BillingUnsupportedError(
@@ -309,6 +375,7 @@ class BillingProvider:
         url: str,
         *,
         form: dict | None = None,
+        json_body: dict | None = None,
         params: dict | None = None,
         headers: dict[str, str] | None = None,
         idempotency_key: str | None = None,
@@ -320,6 +387,12 @@ class BillingProvider:
         `idempotency_key` is first-class: Stripe honours `Idempotency-Key` on
         every POST, and a mutating billing call without one turns a network
         blip into a double charge.
+
+        `json_body` exists because the rails disagree about encoding: Stripe is
+        form-encoded, bKash and Nagad take JSON. The alternative — each adapter
+        building its own `httpx` client — would put the timeout and status
+        classification that make this method trustworthy in three places instead of
+        one.
         """
         merged = self._headers()
         if idempotency_key:
@@ -329,7 +402,7 @@ class BillingProvider:
         try:
             async with httpx.AsyncClient(timeout=self.config.timeout_seconds) as client:
                 response = await client.request(
-                    method, url, data=form, params=params, headers=merged
+                    method, url, data=form, json=json_body, params=params, headers=merged
                 )
         except httpx.TimeoutException as exc:
             raise BillingTimeout(

@@ -83,6 +83,23 @@ class CalendarContext:
         )
 
 
+def _provider_message(body: str) -> str:
+    """The short `message` a provider put in its JSON error, if it did. Bounded, never a secret."""
+    import json
+
+    try:
+        data = json.loads(body or "")
+    except (ValueError, TypeError):
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    for key in ("message", "error"):
+        value = data.get(key)
+        if isinstance(value, str) and value:
+            return value[:200]
+    return ""
+
+
 class CalendarProvider:
     """
     Base adapter. Subclasses set `name` and `capabilities`, then override only
@@ -241,7 +258,9 @@ class CalendarProvider:
             response.status_code, provider=self.name, body=body,
             retry_after=_retry_after(response),
         )
-        raise refine_403(error, body, provider=self.name)
+        error = refine_403(error, body, provider=self.name)
+        error.provider_detail = _provider_message(body)
+        raise error
 
     async def _timed_health_check(self, probe) -> HealthResult:
         """Run a cheap read-only probe, time it, normalize the failure."""

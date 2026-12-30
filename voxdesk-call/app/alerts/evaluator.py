@@ -16,6 +16,14 @@ four independent decisions:
               ``(rule, scope, window bucket, sequence)``. Two workers that both
               fire land on the same key; the loser writes nothing and reports
               ``suppressed_dedupe``.
+
+F17 adds a ninth metric, ``keyword``, which is not a number sampled from a health
+table but a count of *caller turns* that contain words the tenant chose. It reuses
+every one of the four decisions above rather than growing a parallel alert path:
+the sample is "how many caller utterances in the window hit", the threshold is
+"fire at N", and cooldown and dedupe work exactly as they do for latency. The
+matching primitive lives in :mod:`app.alerts.keywords` so the live scorer can use
+it without importing SQLAlchemy.
 """
 
 from __future__ import annotations
@@ -30,8 +38,16 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.alerts.keywords import (
+    KEYWORD_METRIC,
+    KeywordRuleError,
+    KeywordSpec,
+    describe_spec,
+    match_keywords,
+    parse_keyword_params,
+)
 from app.core.logging import log
-from app.db.models import Call, CallStatus
+from app.db.models import Call, CallStatus, Speaker, Turn
 from app.db.monitoring_models import AlertEvent, AlertRule
 
 #: Every metric a rule may name. Kept in one place so the route validators and
@@ -45,10 +61,8 @@ METRICS: tuple[str, ...] = (
     "concurrency_saturation",
     "consent_breach",
     "anomaly_zscore",
-    # PART-2 (P2): promises the agent made and then missed, counted from the
-    # Promise Ledger. A tenant rule on this metric is how a breach reaches a
-    # human: same rules, same cooldown, same delivery path as every other alert.
-    "promise_breaches",
+    # F17: a count of caller utterances matching the rule's keywords.
+    "keyword",
 )
 
 COMPARATORS: dict[str, Callable[[float, float], bool]] = {
@@ -99,6 +113,8 @@ class AlertRuleView:
     scope_id: str | None = None
     channels: tuple[Any, ...] = ()
     enabled: bool = True
+    #: F17: metric-specific configuration; see :mod:`app.alerts.keywords`.
+    params: Mapping[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_row(cls, row: AlertRule) -> "AlertRuleView":
@@ -114,6 +130,7 @@ class AlertRuleView:
             scope_id=row.scope_id,
             channels=tuple(row.channels or ()),
             enabled=bool(row.enabled),
+            params=dict(row.params or {}),
         )
 
 
@@ -405,6 +422,72 @@ async def _anomaly_zscore(
     return round(abs(float(result.score)), 4)
 
 
+#: How many caller turns a keyword rule will read in one window. A monitor that
+#: scans a hundred thousand sentences every fifteen minutes is a report generator,
+#: not an alert, and it would hold a database connection while it did it.
+MAX_KEYWORD_SCAN = 500
+
+
+@dataclass(frozen=True, slots=True)
+class KeywordSample:
+    """How many caller turns hit, and which configured keywords did."""
+
+    count: int
+    keywords: tuple[str, ...]
+    turns_read: int
+
+
+def keyword_spec(params: Mapping[str, Any] | None) -> KeywordSpec:
+    """The validated spec, or raise :class:`KeywordRuleError` with a usable message."""
+    return parse_keyword_params(params)
+
+
+async def _keyword_sample(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    start: datetime,
+    end: datetime,
+    spec: KeywordSpec,
+    *,
+    scope_kind: str = "tenant",
+    scope_id: str | None = None,
+) -> KeywordSample:
+    """Count caller utterances in the window that contain the rule's keywords.
+
+    Only ``Speaker.USER`` rows are read. The agent's own words are excluded on
+    purpose: an agent that says "I cannot process refunds" must not trip a rule
+    watching for "refund", or every call would page the on-call engineer.
+    """
+    extra = _scope_filter(scope_kind, scope_id)
+    query = (
+        select(Turn.text)
+        .join(Call, Call.id == Turn.call_id)
+        .where(
+            Call.tenant_id == tenant_id,
+            Turn.speaker == Speaker.USER,
+            Turn.created_at >= start,
+            Turn.created_at < end,
+        )
+        .order_by(Turn.created_at.asc())
+        .limit(MAX_KEYWORD_SCAN)
+    )
+    if extra is not None:
+        query = query.where(extra)
+    texts = list((await session.scalars(query)).all())
+
+    count = 0
+    seen: list[str] = []
+    for text in texts:
+        hits = match_keywords(text, spec)
+        if not hits:
+            continue
+        count += 1
+        for word in hits:
+            if word not in seen:
+                seen.append(word)
+    return KeywordSample(count=count, keywords=tuple(seen), turns_read=len(texts))
+
+
 async def sample_metric(
     session: AsyncSession,
     *,
@@ -414,8 +497,15 @@ async def sample_metric(
     now: datetime | None = None,
     scope_kind: str = "tenant",
     scope_id: str | None = None,
+    params: Mapping[str, Any] | None = None,
 ) -> float | None:
-    """Current value of one metric, or ``None`` when the window has no data."""
+    """Current value of one metric, or ``None`` when the window has no data.
+
+    ``params`` carries metric-specific configuration; only ``keyword`` uses it.
+    An invalid keyword configuration raises :class:`KeywordRuleError` rather than
+    returning ``None``, because "never fires" and "not configured" must not look
+    the same to the operator who wrote the rule.
+    """
     moment = now or utcnow_naive()
     minutes = max(1, int(window_minutes))
     start = moment - timedelta(minutes=minutes)
@@ -427,12 +517,17 @@ async def sample_metric(
         return await _concurrency_saturation(session, tenant_id)
     if metric == "consent_breach":
         return await _consent_breach(session, tenant_id, start, end)
-    if metric == "promise_breaches":
-        # Imported here, not at module import: the trust layer imports this
-        # module when a scan escalates, and a top-level import would be a cycle.
-        from app.trust.promises import promise_breach_count
-
-        return float(await promise_breach_count(session, tenant_id, since=start))
+    if metric == KEYWORD_METRIC:
+        sample = await _keyword_sample(
+            session,
+            tenant_id,
+            start,
+            end,
+            keyword_spec(params),
+            scope_kind=scope_kind,
+            scope_id=scope_id,
+        )
+        return float(sample.count)
     if metric == "sentiment_delta":
         current = await _mean_sentiment(
             session, tenant_id, start, end, scope_kind=scope_kind, scope_id=scope_id
@@ -507,6 +602,47 @@ async def evaluate_rule(
     """
     moment = now or utcnow_naive()
     value = observed
+    matched_keywords: tuple[str, ...] = ()
+    if rule.metric == KEYWORD_METRIC:
+        try:
+            spec = keyword_spec(rule.params)
+        except KeywordRuleError as exc:
+            # A rule whose keywords cannot be parsed must be visibly broken, not
+            # silently dead: the event history is where an operator looks.
+            log.warning(
+                "alerts.keyword_rule_invalid",
+                rule_id=str(rule.id),
+                code=exc.code,
+                error=exc.message[:160],
+            )
+            return Evaluation(
+                rule_id=rule.id,
+                rule_name=rule.name,
+                metric=rule.metric,
+                observed=None,
+                threshold=rule.threshold,
+                state=None,
+                detail={"invalid_params": exc.message},
+            )
+        if value is None:
+            sample = await _keyword_sample(
+                session,
+                tenant_id,
+                moment - timedelta(minutes=max(1, int(rule.window_minutes))),
+                moment,
+                spec,
+                scope_kind=rule.scope_kind,
+                scope_id=rule.scope_id,
+            )
+            value = float(sample.count)
+            matched_keywords = sample.keywords
+        else:
+            # A caller supplied the count (a test, or the live path, which already
+            # matched the batch). The keywords in the detail are the configured
+            # ones that the caller reported, when it reported any.
+            matched_keywords = tuple(
+                str(word) for word in (rule.params or {}).get("matched_keywords", ())
+            )
     if value is None:
         value = await sample_metric(
             session,
@@ -516,6 +652,7 @@ async def evaluate_rule(
             now=moment,
             scope_kind=rule.scope_kind,
             scope_id=rule.scope_id,
+            params=rule.params,
         )
     base = Evaluation(
         rule_id=rule.id,
@@ -581,6 +718,9 @@ async def evaluate_rule(
         )
 
     detail: dict[str, Any] = {"bucket": bucket, "sequence": sequence}
+    if matched_keywords:
+        # Which *configured* keywords hit -- never the caller's sentence.
+        detail["matched_keywords"] = list(matched_keywords)
     if last_fired is not None:
         detail["last_fired_at"] = last_fired.isoformat()
     return Evaluation(
@@ -635,6 +775,21 @@ async def evaluate_tenant(
 
 def describe(rule: AlertRuleView) -> str:
     """One line a human can read in a chat channel."""
+    if rule.metric == KEYWORD_METRIC:
+        try:
+            spec = keyword_spec(rule.params)
+        except KeywordRuleError as exc:
+            return f"keyword rule with invalid configuration: {exc.message}"
+        scope = (
+            rule.scope_kind
+            if rule.scope_kind == "tenant"
+            else f"{rule.scope_kind} {rule.scope_id}"
+        )
+        return (
+            f"{describe_spec(spec)} in caller speech over {rule.window_minutes}m; "
+            f"fires at {rule.comparator} {rule.threshold:g} matching turns "
+            f"(scope: {scope})"
+        )
     direction = "above" if rule.comparator in ("gt", "gte") else "below"
     scope = rule.scope_kind if rule.scope_kind == "tenant" else f"{rule.scope_kind} {rule.scope_id}"
     return (

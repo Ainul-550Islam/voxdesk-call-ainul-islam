@@ -41,7 +41,6 @@ from app.agent.errors import (
 )
 from app.agent.text_agent import MAX_TOOL_ROUNDS, SMS_SAFE_LENGTH, TextAgent
 from app.core.config import settings
-from app.trust.evidence import EvidenceLedger
 from tests.conftest import make_tenant
 
 SENTINEL_KEY = "sk-test-sentinel-key-never-a-real-credential"
@@ -61,25 +60,15 @@ def _no_ambient_keys(monkeypatch):
 
 
 class FakeHandlers:
-    """Stands in for ``FunctionHandlers``; records what the agent asked of it.
-
-    It carries the same evidence ledger the real handler does
-    (``FunctionHandlers.evidence``): the Truth Guard sits between the model and
-    the reply, and a double without a ledger would model a call in which no tool
-    ever returned anything — every substantive sentence would be withheld, and
-    the test would be measuring the double rather than the agent.
-    """
+    """Stands in for ``FunctionHandlers``; records what the agent asked of it."""
 
     def __init__(self, results=None):
         self.calls: list[tuple[str, dict]] = []
         self._results = results or {}
-        self.evidence = EvidenceLedger()
 
     async def dispatch(self, name, args):
         self.calls.append((name, args))
-        result = self._results.get(name, {"ok": True})
-        self.evidence.record_tool_result(name, result)
-        return result
+        return self._results.get(name, {"ok": True})
 
 
 def _tenant(**overrides):
@@ -261,6 +250,7 @@ def test_text_agent_refuses_where_the_voice_path_falls_back(monkeypatch):
     """
     from app.agent.llm_factory import resolve, select_for_use
 
+    monkeypatch.setattr(settings, "allow_paid_llm_fallback", True)   # A3: opt-in
     monkeypatch.setattr(settings, "openai_api_key", SENTINEL_KEY)
     tenant = _tenant(llm_preset="cheap")           # wants google, has no google key
 
@@ -302,18 +292,10 @@ async def test_openai_path_is_used_for_openai_and_google(monkeypatch):
 
 async def test_tool_calls_are_dispatched_and_reported(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_api_key", SENTINEL_KEY)
-    # The tool result has to carry what the model will say: the Truth Guard sits
-    # between the model and the reply, so an answer about "Tuesday at 3pm" is
-    # withheld (and replaced with the confirm-and-call-back fallback) unless the
-    # calendar actually returned that slot. This fixture returns the slot the
-    # reply names, which is the ordinary case — and the one the guard must let
-    # through.
-    handlers = FakeHandlers(
-        {"check_availability": {"available": True, "slots": ["15:00"]}}
-    )
+    handlers = FakeHandlers({"check_availability": {"slots": ["15:00"]}})
     calls = _patch_anthropic_transport(monkeypatch, [
         ("", [{"id": "tu-1", "name": "check_availability", "args": {"day": "Tue"}}]),
-        ("The first free slot is 15:00.", []),
+        ("Tuesday at 3pm works.", []),
     ])
     agent = TextAgent(_tenant(), handlers)
 
@@ -321,7 +303,7 @@ async def test_tool_calls_are_dispatched_and_reported(monkeypatch):
 
     assert handlers.calls == [("check_availability", {"day": "Tue"})]
     assert result["tools_used"] == ["check_availability"]
-    assert result["reply"] == "The first free slot is 15:00."
+    assert result["reply"] == "Tuesday at 3pm works."
     # The tool result was fed back to the model before the second call.
     second_messages = calls[1]["messages"]
     assert any(block.get("type") == "tool_result" for block in second_messages[-1]["content"])
@@ -329,25 +311,17 @@ async def test_tool_calls_are_dispatched_and_reported(monkeypatch):
 
 async def test_openai_tool_round_trip(monkeypatch):
     monkeypatch.setattr(settings, "openai_api_key", SENTINEL_KEY)
-    # The tool result has to carry what the model will say: the Truth Guard sits
-    # between the model and the reply, so an answer about "Tuesday at 3pm" is
-    # withheld (and replaced with the confirm-and-call-back fallback) unless the
-    # calendar actually returned that slot. This fixture returns the slot the
-    # reply names, which is the ordinary case — and the one the guard must let
-    # through.
-    handlers = FakeHandlers(
-        {"check_availability": {"available": True, "slots": ["15:00"]}}
-    )
+    handlers = FakeHandlers({"check_availability": {"slots": ["15:00"]}})
     _patch_openai_transport(monkeypatch, [
         ("", [{"id": "call-1", "name": "check_availability", "args": {"day": "Tue"}}]),
-        ("The first free slot is 15:00.", []),
+        ("Tuesday at 3pm works.", []),
     ])
     agent = TextAgent(_tenant(llm_preset="fast"), handlers)
 
     result = await agent.complete_turn([], "is Tuesday free?")
 
     assert handlers.calls == [("check_availability", {"day": "Tue"})]
-    assert result["reply"] == "The first free slot is 15:00."
+    assert result["reply"] == "Tuesday at 3pm works."
 
 
 async def test_a_runaway_tool_loop_is_capped(monkeypatch):

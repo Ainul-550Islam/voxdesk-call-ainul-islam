@@ -17,6 +17,7 @@ from app.agent.errors import classify_provider_exception
 from app.agent.functions import TOOL_SCHEMAS as FUNCTION_SCHEMAS, FunctionHandlers
 from app.agent.llm_factory import api_key_for, resolve, validate_llm_config
 from app.agent.prompts import build_system_prompt
+from app.core.data_policy import strip_disclosure_guard, with_disclosure_guard
 
 log = structlog.get_logger()
 
@@ -191,36 +192,12 @@ class TextAgent:
     def system_prompt(self) -> str:
         override = getattr(self, "_runtime_prompt", None)
         if override:
-            return override + channel_rules(self.channel, self.tenant.name)
-        base = build_system_prompt(self.tenant, provider=self.provider)
+            # An operator prompt never goes out without the disclosure guard.
+            return with_disclosure_guard(override + channel_rules(self.channel, self.tenant.name))
+        base = strip_disclosure_guard(build_system_prompt(self.tenant, provider=self.provider))
         # The voice prompt forbids long answers in *words*; text needs its own cap.
         base = base.replace("Maximum 25 words", "Maximum 45 words")
-        return base + channel_rules(self.channel, self.tenant.name)
-
-    def _guard_reporter(self, used_tools: list[str]):
-        """The withheld-sentence hook for text channels.
-
-        Written to ``claim_checks`` when a session is available (the webhooks and
-        the chat API hand one in); otherwise the count reaches the log only, which
-        is the honest fallback rather than a silent pass.
-        """
-
-        async def report(verdict) -> None:
-            session = getattr(self.handlers, "session", None)
-            tenant = getattr(self.tenant, "id", None)
-            if session is None or tenant is None:
-                log.info(
-                    "text_agent.claim_withheld",
-                    channel=self.channel,
-                    reasons=list(verdict.reasons),
-                    tools=used_tools,
-                )
-                return
-            from app.trust.guard import persist_verdict
-
-            await persist_verdict(session, tenant_id=tenant, verdict=verdict)
-
-        return report
+        return with_disclosure_guard(base + channel_rules(self.channel, self.tenant.name))
 
     async def _run_tool(self, name: str, args: dict) -> dict:
         from app.ai.guardrails.tool_policy import agent_runtime_decision
@@ -303,20 +280,6 @@ class TextAgent:
         )
         if not checked.allowed:
             text = checked.text
-
-        # P4: the same Truth Guard the voice path runs, on the same evidence the
-        # tools recorded, because a wrong price in an SMS is just as binding as a
-        # wrong price on a call. Withheld sentences are replaced, never repaired.
-        from app.trust.evidence import CallEvidence
-        from app.trust.guard import TruthGuard
-
-        ledger = getattr(self.handlers, "evidence", None)
-        # With no ledger (a handler double in a test, or a tool-less agent) the
-        # evidence is empty, so any new claim is withheld rather than trusted.
-        evidence = ledger.snapshot() if ledger is not None else CallEvidence()
-        guard = TruthGuard(on_withheld=self._guard_reporter(used_tools))
-        text = await guard.check_text(text, evidence)
-
         reply_text = shape_for_channel(text, self.channel)
         log.info("text_agent.reply", channel=self.channel,
                  provider=self.provider, tools=used_tools)

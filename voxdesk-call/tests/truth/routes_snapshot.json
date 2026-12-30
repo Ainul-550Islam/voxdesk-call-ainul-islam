@@ -1,6 +1,6 @@
 {
   "dashboard_build_present": false,
-  "route_count": 1699,
+  "route_count": 1683,
   "routes": [
     {
       "methods": [
@@ -3207,20 +3207,6 @@
     },
     {
       "methods": [
-        "POST"
-      ],
-      "name": "run_audio_simulation_endpoint",
-      "path": "/api/v1/testing/audio-simulations/run"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "run_asr_transcription_check_endpoint",
-      "path": "/api/v1/testing/audio-simulations/transcription-check"
-    },
-    {
-      "methods": [
         "GET",
         "HEAD"
       ],
@@ -3275,64 +3261,6 @@
       ],
       "name": "serve_widget_embed_script",
       "path": "/widget/embed.js"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "create_call_link_endpoint",
-      "path": "/api/call-links"
-    },
-    {
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "name": "list_call_links_endpoint",
-      "path": "/api/call-links"
-    },
-    {
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "name": "get_whatsapp_calling",
-      "path": "/api/whatsapp-calling"
-    },
-    {
-      "methods": [
-        "PUT"
-      ],
-      "name": "save_whatsapp_sender",
-      "path": "/api/whatsapp-calling/sender"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "set_voice_application",
-      "path": "/api/whatsapp-calling/voice-application"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "run_setup_check",
-      "path": "/api/whatsapp-calling/setup-check"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "send_call_button",
-      "path": "/api/whatsapp-calling/call-button"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "send_call_permission",
-      "path": "/api/whatsapp-calling/call-permission"
     },
     {
       "methods": [
@@ -5005,76 +4933,75 @@
         "GET",
         "HEAD"
       ],
-      "name": "list_promises",
-      "path": "/api/trust/promises"
+      "name": "list_vocabulary",
+      "path": "/api/vocabulary/terms"
     },
     {
       "methods": [
         "POST"
       ],
-      "name": "run_breach_scan",
-      "path": "/api/trust/promises/breach-scan"
-    },
-    {
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "name": "list_receipts",
-      "path": "/api/trust/receipts"
-    },
-    {
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "name": "list_disputes",
-      "path": "/api/trust/disputes"
+      "name": "add_vocabulary_term",
+      "path": "/api/vocabulary/terms"
     },
     {
       "methods": [
         "POST"
       ],
-      "name": "preview_claim_check",
-      "path": "/api/trust/claim-checks/preview"
-    },
-    {
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "name": "list_claim_checks",
-      "path": "/api/trust/claim-checks"
+      "name": "import_vocabulary",
+      "path": "/api/vocabulary/terms/import"
     },
     {
       "methods": [
         "POST"
       ],
-      "name": "publish_check",
-      "path": "/api/trust/publish-check"
+      "name": "start_site_setup",
+      "path": "/api/site-setup/drafts"
     },
     {
       "methods": [
         "GET",
         "HEAD"
       ],
-      "name": "list_payments",
-      "path": "/api/trust/payments"
+      "name": "list_site_setup",
+      "path": "/api/site-setup/drafts"
     },
     {
       "methods": [
         "GET",
         "HEAD"
       ],
-      "name": "bkash_callback_get",
-      "path": "/api/webhooks/bkash"
+      "name": "list_entries",
+      "path": "/api/spam/entries"
     },
     {
       "methods": [
         "POST"
       ],
-      "name": "bkash_callback_post",
-      "path": "/api/webhooks/bkash"
+      "name": "add_entry",
+      "path": "/api/spam/entries"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "list_events",
+      "path": "/api/spam/events"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "list_preferences",
+      "path": "/api/digest/preferences"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "add_preference",
+      "path": "/api/digest/preferences"
     },
     {
       "methods": [
@@ -9279,14 +9206,6 @@
         "GET",
         "HEAD"
       ],
-      "name": "get_audio_simulation_endpoint",
-      "path": "/api/v1/testing/audio-simulations/{run_id}"
-    },
-    {
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
       "name": "get_call_test_run",
       "path": "/api/v1/testing/calls/runs/{run_id}"
     },
@@ -9319,58 +9238,6 @@
       ],
       "name": "end_web_call_endpoint",
       "path": "/api/web-calls/{call_id}/end"
-    },
-    {
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "name": "get_call_link_endpoint",
-      "path": "/api/call-links/{link_id}"
-    },
-    {
-      "methods": [
-        "PATCH"
-      ],
-      "name": "update_call_link_endpoint",
-      "path": "/api/call-links/{link_id}"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "rotate_call_link_endpoint",
-      "path": "/api/call-links/{link_id}/rotate"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "disable_call_link_endpoint",
-      "path": "/api/call-links/{link_id}/disable"
-    },
-    {
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "name": "call_link_qr_endpoint",
-      "path": "/api/call-links/{link_id}/qr.png"
-    },
-    {
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "name": "public_call_link_config_endpoint",
-      "path": "/api/public/call-links/{slug}"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "start_public_call_endpoint",
-      "path": "/api/public/call-links/{slug}/calls"
     },
     {
       "methods": [
@@ -11298,67 +11165,82 @@
     },
     {
       "methods": [
-        "PATCH"
+        "DELETE"
       ],
-      "name": "update_promise",
-      "path": "/api/trust/promises/{promise_id}"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "extract_promises",
-      "path": "/api/trust/calls/{call_id}/promises/extract"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "draft_receipt",
-      "path": "/api/trust/calls/{call_id}/receipt"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "publish_receipt",
-      "path": "/api/trust/receipts/{receipt_id}/publish"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "revoke_receipt",
-      "path": "/api/trust/receipts/{receipt_id}/revoke"
-    },
-    {
-      "methods": [
-        "POST"
-      ],
-      "name": "resolve_dispute",
-      "path": "/api/trust/disputes/{correction_id}/resolve"
+      "name": "remove_vocabulary_term",
+      "path": "/api/vocabulary/terms/{term_id}"
     },
     {
       "methods": [
         "GET",
         "HEAD"
       ],
-      "name": "read_receipt",
-      "path": "/r/{token}"
+      "name": "get_site_setup",
+      "path": "/api/site-setup/drafts/{draft_id}"
     },
     {
       "methods": [
         "POST"
       ],
-      "name": "create_correction",
-      "path": "/r/{token}/corrections"
+      "name": "approve_site_setup",
+      "path": "/api/site-setup/drafts/{draft_id}/approve"
     },
     {
       "methods": [
         "POST"
       ],
-      "name": "confirm_receipt",
-      "path": "/r/{token}/confirm"
+      "name": "publish_site_setup",
+      "path": "/api/site-setup/drafts/{draft_id}/publish"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "start_selftest",
+      "path": "/api/site-setup/drafts/{draft_id}/selftest"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "get_selftest",
+      "path": "/api/site-setup/selftests/{run_id}"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "remove_entry",
+      "path": "/api/spam/entries/{entry_id}/remove"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "reverse_event",
+      "path": "/api/spam/events/{event_id}/reverse"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "verify_preference",
+      "path": "/api/digest/preferences/{pref_id}/verify"
+    },
+    {
+      "methods": [
+        "POST"
+      ],
+      "name": "set_enabled",
+      "path": "/api/digest/preferences/{pref_id}/enabled"
+    },
+    {
+      "methods": [
+        "DELETE"
+      ],
+      "name": "delete_preference",
+      "path": "/api/digest/preferences/{pref_id}"
     },
     {
       "methods": [

@@ -58,7 +58,12 @@ class GeminiLiveSession(S2SSession):
         self,
         *,
         api_key: str,
-        model: str = "gemini-2.0-flash-exp",
+        # A4: gemini-2.0-flash-exp / -live-001 were shut down (the Live models were
+        # retired on 2025-12-09). Google's model list marks `gemini-live-1` as the
+        # stable, production default for BidiGenerateContent, with `gemini-4-live`
+        # only for free-tier access or history seeding.
+        # https://ai.google.dev/gemini-api/docs/models
+        model: str = "gemini-live-1",
         system_prompt: str = "",
         voice: str = "Puck",
         tools: list[dict[str, Any]] | None = None,
@@ -226,8 +231,12 @@ class GeminiLiveSession(S2SSession):
         return self._ws
 
     def _setup_payload(self) -> dict[str, Any]:
+        # The wire wants "models/<id>"; the catalogue and the carrier settings carry
+        # the bare id (and older rows carried the prefix), so normalise instead of
+        # sending "models/models/...".
+        model_id = str(self.model or "").strip().removeprefix("models/")
         setup: dict[str, Any] = {
-            "model": f"models/{self.model}",
+            "model": f"models/{model_id}",
             "generation_config": {
                 "response_modalities": ["AUDIO"],
                 "speech_config": {

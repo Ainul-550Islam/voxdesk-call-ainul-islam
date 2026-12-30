@@ -388,6 +388,16 @@ class SchedulingTools:
         unless provider acceptance has occurred — so a PENDING appointment is
         described honestly as not yet confirmed.
         """
+        # P13: this is read-only, but it returns the caller's appointment time. Without
+        # a read-back phone, a stranger could learn someone else's booking, so the gate
+        # runs before the lookup, the same as cancel_appointment.
+        refusal = check_write_gate(
+            self.entity_ledger,
+            phone=customer_phone,
+            require_all=False,
+        )
+        if refusal is not None:
+            return refusal
         appointment = await self._find_upcoming(customer_phone)
         if appointment is None:
             return BookingResult(

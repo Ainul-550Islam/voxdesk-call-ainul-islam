@@ -59,6 +59,16 @@ class InboundMessageEvent(BaseModel):
     to_e164: str
     body: str
     media_urls: list[str] = Field(default_factory=list)
+    #: Declared content types, index-aligned with `media_urls`. Empty when the
+    #: provider does not say; a caller must not assume audio from a URL alone.
+    media_content_types: list[str] = Field(default_factory=list)
+    #: Set only when an attachment is audio — a WhatsApp voice note.
+    voice_note_url: str | None = None
+    voice_note_content_type: str | None = None
+    #: Telegram attaches audio by `file_id`, not by URL: the bot must call
+    #: `getFile` to learn a short-lived download path. Kept separate from
+    #: `voice_note_url` so nothing mistakes a file id for something fetchable.
+    voice_note_file_id: str | None = None
     keyword: KeywordDisposition = KeywordDisposition.NONE
     raw_event_type: str = "message.received"
 

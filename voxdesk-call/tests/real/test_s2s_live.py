@@ -111,7 +111,7 @@ async def test_gemini_live_s2s_audio_roundtrip_and_latency(
     sample_speech_wav_bytes: bytes,
 ) -> None:
     env = require_provider_env("gemini_live", request=request, evidence_writer=evidence_writer)
-    model = os.environ.get("GEMINI_LIVE_MODEL", "models/gemini-2.0-flash-exp").strip()
+    model = os.environ.get("GEMINI_LIVE_MODEL", "models/gemini-live-1").strip()
     pcm_bytes = wav_to_pcm16_mono_at_rate(sample_speech_wav_bytes, 16_000)
     uri = (
         "wss://generativelanguage.googleapis.com/ws/"

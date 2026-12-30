@@ -17,11 +17,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.alerts import evaluator, notifier
+from app.alerts.keywords import KEYWORD_METRIC, KeywordRuleError, parse_keyword_params
 from app.alerts.models import AlertEvent, AlertRule
 from app.auth.dependencies import TenantContext, require_permission
 from app.auth.permissions import Permission
@@ -44,7 +45,22 @@ class RuleBody(BaseModel):
     scope_id: str | None = Field(default=None, max_length=120)
     channels: list[Any] = Field(default_factory=list)
     enabled: bool = True
+    #: F17. Metric-specific configuration; a keyword rule needs
+    #: ``{"keywords": [...]}`` here and nothing else may carry a non-empty value.
+    params: dict[str, Any] = Field(default_factory=dict)
     tenant_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _params_match_metric(self) -> "RuleBody":
+        if self.metric == KEYWORD_METRIC:
+            # Raises a readable message; `parse_keyword_params` is the single
+            # definition of what a usable keyword rule is.
+            parse_keyword_params(self.params)
+        elif self.params:
+            raise ValueError(
+                f"params is only used by the {KEYWORD_METRIC!r} metric"
+            )
+        return self
 
     @field_validator("metric")
     @classmethod
@@ -87,6 +103,9 @@ class RulePatch(BaseModel):
     channels: list[Any] | None = None
     enabled: bool | None = None
     scope_id: str | None = Field(default=None, max_length=120)
+    #: F17: replace a keyword rule's configuration wholesale. Validated against
+    #: the rule's metric in the handler, because the metric is not in this body.
+    params: dict[str, Any] | None = None
 
 
 class TestFireBody(BaseModel):
@@ -106,6 +125,7 @@ def _rule_dict(rule: AlertRule) -> dict[str, Any]:
         "scope_kind": rule.scope_kind,
         "scope_id": rule.scope_id,
         "channels": list(rule.channels or []),
+        "params": dict(rule.params or {}),
         "enabled": bool(rule.enabled),
         "description": evaluator.describe(
             evaluator.AlertRuleView.from_row(rule)
@@ -196,6 +216,7 @@ async def create_rule(
         scope_kind=payload.scope_kind,
         scope_id=(payload.scope_id or None),
         channels=list(payload.channels),
+        params=dict(payload.params),
         enabled=payload.enabled,
         created_by=str(ctx.user_id) if ctx.user_id else None,
     )
@@ -216,6 +237,23 @@ async def patch_rule(
     changes = payload.model_dump(exclude_unset=True)
     if "channels" in changes and changes["channels"] is not None:
         RuleBody._channels_shape(changes["channels"])
+    if "params" in changes and changes["params"] is not None:
+        if rule.metric == KEYWORD_METRIC:
+            try:
+                parse_keyword_params(changes["params"])
+            except KeywordRuleError as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail={"code": exc.code, "message": exc.message},
+                ) from exc
+        elif changes["params"]:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "ALERT_PARAMS_UNSUPPORTED",
+                    "message": f"params is only used by the {KEYWORD_METRIC!r} metric",
+                },
+            )
     for field, value in changes.items():
         if value is None and field not in ("scope_id",):
             continue
@@ -249,14 +287,21 @@ async def test_fire(
     view = evaluator.AlertRuleView.from_row(rule)
     observed = payload.observed
     if observed is None:
-        observed = await evaluator.sample_metric(
-            session,
-            tenant_id=ctx.tenant_id,
-            metric=view.metric,
-            window_minutes=view.window_minutes,
-            scope_kind=view.scope_kind,
-            scope_id=view.scope_id,
-        )
+        try:
+            observed = await evaluator.sample_metric(
+                session,
+                tenant_id=ctx.tenant_id,
+                metric=view.metric,
+                window_minutes=view.window_minutes,
+                scope_kind=view.scope_kind,
+                scope_id=view.scope_id,
+                params=view.params,
+            )
+        except KeywordRuleError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": exc.code, "message": exc.message},
+            ) from exc
     would_breach = observed is not None and evaluator.breaches(
         observed, view.comparator, view.threshold
     )

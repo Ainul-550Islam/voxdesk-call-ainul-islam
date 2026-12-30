@@ -79,6 +79,10 @@ CREDENTIAL_FIELDS: dict[CalendarProviderType, tuple[str, ...]] = {
         "access_token", "refresh_token", "client_id", "client_secret", "scope",
     ),
     CalendarProviderType.CALCOM: ("api_key",),
+    # P22: Calendly takes a personal access token (sent as a bearer token).
+    CalendarProviderType.CALENDLY: ("access_token",),
+    # P22: Acuity uses HTTP Basic, user ID as the username and API key as the password.
+    CalendarProviderType.ACUITY: ("user_id", "api_key"),
     CalendarProviderType.GOOGLE_SERVICE_ACCOUNT: (),
     CalendarProviderType.INTERNAL: (),
 }
@@ -93,6 +97,12 @@ CONFIG_FIELDS: dict[CalendarProviderType, tuple[str, ...]] = {
     ),
     CalendarProviderType.CALCOM: (
         "event_type_id", "api_version", "language", "base_url",
+    ),
+    CalendarProviderType.CALENDLY: (
+        "event_type_uri", "duration_minutes", "booking_url", "base_url",
+    ),
+    CalendarProviderType.ACUITY: (
+        "appointment_type_id", "calendar_id", "duration_minutes", "booking_url", "base_url",
     ),
     CalendarProviderType.GOOGLE_SERVICE_ACCOUNT: ("calendar_id",),
     CalendarProviderType.INTERNAL: (),
@@ -713,11 +723,27 @@ def _validated_config(provider_type: CalendarProviderType, config: dict) -> dict
                    "made against an event type",
         )
 
+    if provider_type is CalendarProviderType.CALENDLY:
+        for required in ("event_type_uri", "duration_minutes"):
+            if required not in cleaned:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Calendly requires config.{required}",
+                )
+    if provider_type is CalendarProviderType.ACUITY:
+        for required in ("appointment_type_id", "duration_minutes"):
+            if required not in cleaned:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Acuity requires config.{required}",
+                )
+
     # SSRF guard (Step 9): `base_url` receives a bearer access token and
     # `token_url` receives the tenant's client_secret + refresh_token, so both
     # must be https and must not point at loopback, link-local, RFC 1918, the
-    # cloud metadata endpoint, or special-use hostnames.
-    for field in ("base_url", "token_url"):
+    # cloud metadata endpoint, or special-use hostnames. `booking_url` is the
+    # link VoxDesk texts to callers, so it gets the same check.
+    for field in ("base_url", "token_url", "booking_url"):
         value = cleaned.get(field)
         if value is not None:
             try:

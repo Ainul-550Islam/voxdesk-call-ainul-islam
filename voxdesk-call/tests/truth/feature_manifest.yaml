@@ -1,7 +1,8 @@
 version: 2
-description: Canonical feature verification manifest for VoxDesk (`voxdesk-call`). `docs/SALES/FEATURE_MATRIX_VERIFIED.md` and `docs/EVIDENCE_STATUS.md` are generated exclusively from this file, JUnit XML
-  test execution reports (`evidence/junit/feature_evidence.xml`), and real external provider integration ledgers (`evidence/real-integrations/<date>/real_integrations.json`). Both JUnit test runs and real-provider
-  evidence enforce a <= 7 day freshness window.
+description: Canonical feature verification manifest for VoxDesk (`voxdesk-call`). `docs/SALES/FEATURE_MATRIX_VERIFIED.md`
+  and `docs/EVIDENCE_STATUS.md` are generated exclusively from this file, JUnit XML test execution reports (`evidence/junit/feature_evidence.xml`),
+  and real external provider integration ledgers (`evidence/real-integrations/<date>/real_integrations.json`). Both
+  JUnit test runs and real-provider evidence enforce a <= 7 day freshness window.
 features:
 - id: 1
   name: End-to-end latency
@@ -33,9 +34,6 @@ features:
   evidence_tests:
   - tests/agent/test_failover.py::test_failover_switches_after_two_failures_and_increments_metric
   - tests/agent/test_s2s_smoke.py::test_s2s_provider_roundtrip_emits_audio_tool_call_and_latency[openai_realtime]
-  - tests/agent/test_custom_llm_ws_pipeline.py::test_the_governed_runtime_builds_the_customer_provider_from_the_tenant_row
-  - tests/agent/test_custom_llm_ws_pipeline.py::test_a_turn_answered_by_the_customer_model_reaches_tts
-  - tests/agent/test_custom_llm_ws_pipeline.py::test_the_output_guardrail_sits_between_the_customer_model_and_tts
 - id: 4
   name: STT / TTS provider choice
   status: LIVE
@@ -73,6 +71,9 @@ features:
   - tests/agent/test_voice_settings_mapping.py::test_map_voice_settings_across_all_tts_providers
   - tests/agent/test_ambient_denoise_flags.py::test_ambient_mixer_loads_all_five_presets_and_mixes_audio
   - tests/agent/test_ambient_denoise_flags.py::test_denoise_filter_toggle_and_filtering
+  - tests/agent/test_stt_keyterm_routing.py::test_nova3_sends_keyterm_and_never_keywords
+  - tests/agent/test_stt_keyterm_routing.py::test_nova3_merges_medical_terms_into_keyterm
+  - tests/agent/test_stt_keyterm_routing.py::test_nova2_keeps_the_weighted_keywords_parameter
 - id: 7
   name: Multilingual / language switching
   status: LIVE
@@ -82,6 +83,16 @@ features:
   - tests/agent/test_voice_settings_mapping.py::test_multilingual_auto_detect_and_boosted_keywords
   - tests/test_i18n.py::test_non_english_forces_multilingual_model
   - tests/test_i18n.py::test_non_english_instruction_forbids_drifting_to_english
+  - tests/test_i18n.py::test_bengali_uses_nova3_not_nova2
+  - tests/test_i18n.py::test_catalog_is_internally_consistent
+  - tests/test_i18n.py::test_every_locale_names_a_tts_engine_that_documents_it
+  - tests/test_i18n.py::test_tts_fallbacks_are_different_engines_not_other_voices
+  - tests/agent/test_language_matrix.py::test_every_locale_has_an_stt_model_that_documents_it[bn-BD]
+  - tests/agent/test_language_matrix.py::test_every_locale_has_a_tts_engine_and_a_voice[bn-BD]
+  - tests/agent/test_language_matrix.py::test_bengali_is_not_sent_to_a_model_without_bengali
+  - tests/agent/test_language_matrix.py::test_bengali_no_longer_falls_back_to_the_older_model
+  - tests/agent/test_language_matrix.py::test_the_three_catalogs_agree
+  - tests/agent/test_language_matrix.py::test_auto_detect_mode_still_resolves[multi]
 - id: 8
   name: Visual conversation-flow builder
   status: LIVE
@@ -192,7 +203,7 @@ features:
   - tests/telephony/test_telnyx_media_path.py::test_multi_carrier_serializers_twilio_telnyx_plivo_sip_and_vonage_honesty
   - tests/telephony/test_telnyx_media_path.py::test_telnyx_inbound_voice_webhook_binds_agent_and_returns_stream
   - tests/telephony/test_vonage_capability_flag.py::test_telnyx_supports_ai_media_stream_configured_vs_unconfigured
-  - tests/telephony/test_vonage_capability_flag.py::test_capability_row_is_configured_with_full_vonage_credentials
+  - tests/telephony/test_vonage_capability_flag.py::test_capability_row_remains_unsupported_with_full_vonage_credentials
 - id: 20
   name: Branded caller ID / verified numbers
   status: LIVE
@@ -243,12 +254,6 @@ features:
   - tests/test_knowledge_pipeline.py::test_the_agent_answers_from_an_uploaded_document
   - tests/test_knowledge_pipeline.py::test_the_agent_cannot_answer_from_another_tenants_documents
   - tests/test_knowledge_retrieval.py::test_the_relevant_chunk_is_returned
-  - tests/knowledge/test_source_sync.py::test_a_url_source_reaches_synced_and_its_text_is_stored
-  - tests/knowledge/test_source_sync.py::test_gdrive_first_pass_stores_a_start_token_and_later_passes_use_delta
-  - tests/knowledge/test_source_sync.py::test_a_notion_page_becomes_a_markdown_document
-  - tests/knowledge/test_source_sync.py::test_onedrive_stores_the_delta_link_and_downloads_without_the_token
-  - tests/knowledge/test_source_sync.py::test_a_credential_is_never_lent_across_tenants
-  - tests/knowledge/test_source_sync.py::test_the_durable_handler_syncs_a_source_end_to_end
 - id: 25
   name: Webhooks (call started/ended/analyzed)
   status: LIVE
@@ -325,7 +330,7 @@ features:
   - tests/e2e/test_conductor_flow.py::test_prompt8_conductor_failure_reproduction_review_and_immutable_apply
   - tests/services/test_regression_from_calls.py::test_conductor_rejects_fabricated_call_evidence_and_applies_real_evidence_to_draft
 - id: 33
-  name: CRM (Salesforce/HubSpot/ActiveCampaign)
+  name: CRM (Salesforce/HubSpot)
   status: LIVE
   evidence_tier: LIVE_PROVIDER
   provider_evidence:
@@ -338,9 +343,6 @@ features:
   - tests/integrations/test_salesforce_provider.py::test_contact_upsert_and_call_task_logging_and_case_and_opportunity
   - tests/integrations/test_salesforce_provider.py::test_salesforce_and_crm_writeback_routes_persist_real_external_id
   - tests/integrations/test_crm_live_matrix.py::test_crm_provider_capability_matrix_complete
-  - tests/integrations/test_activecampaign.py::test_a_contact_with_an_email_is_one_contact_sync_call
-  - tests/integrations/test_activecampaign.py::test_a_phone_only_caller_is_found_before_a_second_contact_is_created
-  - tests/integrations/test_activecampaign.py::test_a_call_note_is_attached_to_the_contact_with_relid_and_reltype
 - id: 34
   name: Calendar booking
   status: LIVE
@@ -434,142 +436,797 @@ features:
   - tests/evals/guardrails/test_guardrails.py::test_benign_lookalikes_are_allowed
   - tests/evals/guardrails/test_guardrails.py::test_category_recall_across_the_set
 - id: 44
-  name: Promise ledger (what the agent promised to do)
+  name: Multi-provider voice layer (real STT/TTS clients, no pass-through adapters)
   status: LIVE
   evidence_tier: LIVE_FAKE
   provider_evidence: []
   evidence_tests:
-  - tests/trust/test_promises.py::test_english_promise_with_deadline_is_detected
-  - tests/trust/test_promises.py::test_bangla_promise_with_deadline_is_detected
-  - tests/trust/test_promises.py::test_relative_business_day_deadline_skips_the_weekend
-  - tests/trust/test_promises.py::test_extraction_is_idempotent_and_tenant_scoped
-  - tests/trust/test_promises.py::test_scan_marks_overdue_promises_breached
-  - tests/trust/test_promises.py::test_a_kept_promise_is_never_breached
-  - tests/trust/test_promises.py::test_promise_breaches_is_a_registered_alert_metric
-  - tests/trust/test_wiring.py::test_the_three_job_types_have_registered_handlers
+  - tests/agent/test_real_provider_wiring.py::test_the_pass_through_adapters_are_gone
+  - tests/agent/test_real_provider_wiring.py::test_bengali_reaches_the_azure_recogniser
+  - tests/agent/test_real_provider_wiring.py::test_bengali_voice_reaches_the_azure_synthesiser
+  - tests/agent/test_real_provider_wiring.py::test_soniox_round_trip_against_a_fake_server
+  - tests/agent/test_real_provider_wiring.py::test_hidden_tts_providers_are_not_offered
+  - tests/agent/test_real_provider_wiring.py::test_every_catalogue_locale_maps_onto_a_real_pipecat_language
 - id: 45
-  name: Caller receipts, public link and correction loop
+  name: Groq LPU provider wired end to end (and no retired default model anywhere)
   status: LIVE
   evidence_tier: LIVE_FAKE
   provider_evidence: []
   evidence_tests:
-  - tests/trust/test_receipts.py::test_payload_quotes_the_promise_verbatim
-  - tests/trust/test_receipts.py::test_the_raw_token_is_never_stored
-  - tests/trust/test_receipts.py::test_one_tenant_cannot_resolve_anothers_token
-  - tests/trust/test_receipts.py::test_the_public_payload_never_leaks_the_transcript
-  - tests/trust/test_receipts.py::test_accepting_a_correction_mints_a_regression_case
-  - tests/trust/test_corrections_regression.py::test_each_correction_still_holds
-  - tests/trust/test_wiring.py::test_an_unknown_receipt_token_is_a_404_without_a_token
+  - tests/agent/test_llm_factory_groq.py::test_groq_is_a_supported_provider
+  - tests/agent/test_llm_factory_groq.py::test_build_llm_returns_the_real_groq_service
+  - tests/agent/test_llm_factory_groq.py::test_groq_has_capabilities_rather_than_a_keyerror
+  - tests/agent/test_llm_factory_groq.py::test_structured_output_reaches_groq_as_openai_compatible_response_format
+  - tests/agent/test_llm_factory_groq.py::test_the_cheap_preset_uses_a_live_gemini_model
+  - tests/agent/test_llm_factory_groq.py::test_no_preset_names_a_retired_model
+  - tests/agent/test_llm_factory_groq.py::test_the_dependency_free_mirror_agrees_with_the_factory
+  - tests/agent/test_llm_factory_groq.py::test_the_conductor_allowlist_names_no_retired_model
+  - tests/agent/test_llm_factory_groq.py::test_a_proposal_naming_a_groq_model_sets_the_groq_provider
 - id: 46
-  name: Truth guard before speech and before publish
+  name: Speech-to-speech Live model on a live vendor id (gemini-live-1)
   status: LIVE
   evidence_tier: LIVE_FAKE
   provider_evidence: []
   evidence_tests:
-  - tests/trust/test_truth_gate.py::test_unsourced_price_is_unsupported
-  - tests/trust/test_truth_gate.py::test_asking_for_a_credential_is_always_blocked
-  - tests/trust/test_truth_gate.py::test_fallback_is_language_matched_and_invents_no_value
-  - tests/trust/test_truth_gate.py::test_the_guard_stays_inside_its_published_budget
-  - tests/trust/test_truth_gate.py::test_publish_is_blocked_when_the_script_states_an_unsourced_price
-  - tests/trust/test_truth_gate.py::test_publish_blocks_a_script_that_asks_for_a_pin
-  - tests/trust/test_wiring.py::test_both_publish_paths_call_the_truth_gate
+  - tests/agent/test_s2s_live_model.py::test_the_session_defaults_to_the_stable_live_model
+  - tests/agent/test_s2s_live_model.py::test_the_carrier_runtime_default_matches_the_session_default
+  - tests/agent/test_s2s_live_model.py::test_the_registry_row_default_matches_the_session_default
+  - tests/agent/test_s2s_live_model.py::test_the_model_catalogue_knows_the_same_live_model
+  - tests/agent/test_s2s_live_model.py::test_the_setup_message_carries_the_models_prefix_exactly_once
+  - tests/agent/test_s2s_live_model.py::test_the_default_url_pins_v1beta
+  - tests/agent/test_s2s_gemini_live_client.py::test_the_setup_message_carries_the_model_and_the_voice
 - id: 47
-  name: bKash tokenized checkout and payment webhook
+  name: Cost guard on the live LLM (paid fallback opt-in, regulated tenants off free tiers, quota fails over at once)
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/agent/test_llm_cost_policy.py::test_a_paid_fallback_needs_the_flag
+  - tests/agent/test_llm_cost_policy.py::test_the_flag_reopens_the_paid_chain
+  - tests/agent/test_llm_cost_policy.py::test_a_regulated_tenant_never_sees_a_free_tier_candidate
+  - tests/agent/test_llm_cost_policy.py::test_a_dental_tenant_is_moved_off_the_free_tier
+  - tests/agent/test_llm_cost_policy.py::test_a_dental_tenant_with_no_paid_key_is_refused_rather_than_silently_downgraded
+  - tests/agent/test_llm_cost_policy.py::test_an_explicit_paid_choice_is_never_rewritten
+  - tests/agent/test_llm_cost_policy.py::test_a_quota_wall_switches_on_the_first_failure
+  - tests/agent/test_llm_cost_policy.py::test_governed_llm_failover_refuses_a_policy_forbidden_candidate
+- id: 48
+  name: Language router (per-locale STT/TTS choice, verified price, ordered fallbacks)
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/agent/test_language_router.py::test_every_locale_routes_both_stages
+  - tests/agent/test_language_router.py::test_bengali_tts_is_the_native_azure_voice_not_the_cheaper_engine
+  - tests/agent/test_language_router.py::test_every_candidate_has_a_real_adapter
+  - tests/agent/test_language_router.py::test_prices_only_come_from_the_documented_table
+  - tests/agent/test_language_router.py::test_an_unverified_price_stays_unknown
+  - tests/agent/test_language_router.py::test_priced_fallbacks_come_before_unpriced_ones
+  - tests/agent/test_language_router.py::test_stt_does_not_offer_nova2_as_a_bengali_fallback
+  - tests/agent/test_language_router.py::test_available_filters_fallbacks
+  - tests/agent/test_language_router.py::test_the_runtime_catalogue_is_still_the_locale_catalogue
+  - tests/agent/test_language_router.py::test_the_multilingual_mode_still_short_circuits
+- id: 49
+  name: Fixed-phrase TTS cache (registered phrases only, caller data refused, real renderer)
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/agent/test_phrase_cache.py::test_only_a_registered_phrase_can_be_cached
+  - tests/agent/test_phrase_cache.py::test_caller_data_leaves_no_file_behind
+  - tests/agent/test_phrase_cache.py::test_the_key_is_the_identity_of_the_voice_not_just_the_text
+  - tests/agent/test_phrase_cache.py::test_one_voice_cannot_reuse_anothers_audio
+  - tests/agent/test_phrase_cache.py::test_a_stored_phrase_comes_back_intact
+  - tests/agent/test_phrase_cache.py::test_an_expired_entry_is_not_served
+  - tests/agent/test_phrase_cache.py::test_an_oversized_render_is_refused
+  - tests/agent/test_phrase_cache.py::test_warm_renders_only_what_is_missing
+  - tests/agent/test_phrase_cache.py::test_the_renderer_calls_the_documented_tts_endpoint
+  - tests/agent/test_phrase_cache.py::test_the_renderer_refuses_without_a_key
+  - tests/agent/test_phrase_cache.py::test_a_cache_hit_replaces_the_text_with_audio
+  - tests/agent/test_phrase_cache.py::test_caller_speech_is_never_served_from_cache
+  - tests/agent/test_phrase_cache.py::test_a_cache_hit_bills_nothing
+  - tests/agent/test_phrase_cache.py::test_build_phrase_cache_reads_the_runtime_identity
+- id: 50
+  name: Generated locale catalogue (vendor language tables -> languages.json, no invented codes)
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/test_language_catalog_build.py::test_the_committed_catalog_is_what_the_data_produces
+  - tests/test_language_catalog_build.py::test_generation_is_deterministic
+  - tests/test_language_catalog_build.py::test_the_coverage_file_is_generated_from_the_same_input
+  - tests/test_language_catalog_build.py::test_every_primary_stt_code_is_documented_by_its_provider
+  - tests/test_language_catalog_build.py::test_every_alternate_is_documented_in_the_vendors_own_list
+  - tests/test_language_catalog_build.py::test_every_locale_has_a_documented_alternate_engine
+  - tests/test_language_catalog_build.py::test_no_wildcard_survives_in_any_coverage_table
+  - tests/test_language_catalog_build.py::test_nova2_does_not_claim_bengali_or_arabic
+  - tests/test_language_catalog_build.py::test_bengali_falls_back_to_azure_bn_in_and_is_labelled_a_variant
+  - tests/test_language_catalog_build.py::test_exact_matches_are_preferred_over_the_base_language
+  - tests/test_language_catalog_build.py::test_two_foreign_regions_are_ambiguous_so_nothing_is_chosen
+  - tests/test_language_catalog_build.py::test_a_locale_with_no_documented_engine_cannot_be_built
+  - tests/test_language_catalog_build.py::test_tts_choices_are_untouched_by_the_generator
+  - tests/agent/test_language_router.py::test_every_locale_has_at_least_one_documented_stt_fallback
+  - tests/agent/test_language_router.py::test_the_bengali_fallback_is_the_documented_bn_in_model_and_says_so
+- id: 51
+  name: Public call links (key shown once, hashed at rest, daily cap spent server-side, local QR PNG, public /call page type-checked but not browser-run)
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/api/test_call_link_routes.py::test_create_returns_the_key_exactly_once
+  - tests/api/test_call_link_routes.py::test_revoke_is_immediate_and_idempotent
+  - tests/api/test_call_link_routes.py::test_a_link_is_invisible_to_another_tenant
+  - tests/api/test_call_link_routes.py::test_metadata_returns_the_minimum_and_nothing_about_the_tenant
+  - tests/api/test_call_link_routes.py::test_an_expired_link_is_refused
+  - tests/api/test_call_link_routes.py::test_the_qr_is_a_real_png_for_a_live_link
+  - tests/api/test_call_link_routes.py::test_a_revoked_link_produces_no_qr
+  - tests/api/test_call_link_routes.py::test_the_daily_cap_is_spent_by_the_link_not_by_the_visitor
+  - tests/api/test_call_link_routes.py::test_the_cap_rolls_over_on_a_new_day_without_any_job
+  - tests/api/test_call_link_routes.py::test_a_capped_link_refuses_a_public_session_before_creating_a_call
+  - tests/api/test_call_link_routes.py::test_a_public_session_spends_one_call_and_passes_the_links_limits
+  - tests/api/test_call_link_routes.py::test_two_links_never_share_a_key
+  - tests/truth/test_public_call_page.py::test_the_public_call_page_is_present
+  - tests/truth/test_public_call_page.py::test_the_public_call_page_never_uses_the_operator_api_client
+  - tests/truth/test_public_call_page.py::test_both_anonymous_requests_opt_out_of_credentials
+  - tests/truth/test_public_call_page.py::test_the_page_fetches_the_two_public_endpoints_the_backend_serves
+  - tests/truth/test_public_call_page.py::test_the_middleware_grants_the_microphone_for_call_documents
+  - tests/truth/test_public_call_page.py::test_only_call_document_paths_get_the_microphone
+  - tests/truth/test_public_call_page.py::test_the_middleware_still_mints_a_csp_nonce
+  - tests/telephony/test_widget_embed_audio.py::test_the_widget_parses_as_javascript
+  - tests/telephony/test_widget_embed_audio.py::test_float_samples_become_clamped_pcm16
+  - tests/telephony/test_widget_embed_audio.py::test_pcm_round_trips_back_to_float
+  - tests/telephony/test_widget_embed_audio.py::test_the_microphone_resampler_targets_16k
+  - tests/telephony/test_widget_embed_audio.py::test_the_playback_queue_schedules_chunks_in_order
+  - tests/telephony/test_widget_embed_audio.py::test_the_widget_exports_the_audio_helpers_it_uses
+  - tests/telephony/test_widget_embed_audio.py::test_the_widget_wires_capture_and_playback_into_the_socket_path
+- id: 52
+  name: WhatsApp Cloud calling webhook (X-Hub-Signature-256 over raw bytes, duplicate deliveries are no-ops, inbound calls rejected because this build has no WebRTC media bridge)
   status: API_ONLY
   evidence_tier: LIVE_FAKE
-  provider_evidence:
-  - provider: bkash
-    test: null
-  evidence_tests:
-  - tests/trust/test_payments.py::test_create_intent_calls_the_provider_once_and_persists
-  - tests/trust/test_payments.py::test_asking_twice_for_the_same_amount_does_not_create_two_payments
-  - tests/trust/test_payments.py::test_a_spoofed_success_callback_does_not_mark_the_intent_paid
-  - tests/trust/test_payments.py::test_a_verified_completion_marks_paid_and_settles_the_promise
-  - tests/trust/test_payments.py::test_a_completed_payment_for_the_wrong_amount_is_not_paid
-  - tests/trust/test_payments.py::test_missing_credentials_raise_instead_of_pretending
-  - tests/trust/test_wiring.py::test_the_callback_endpoint_refuses_a_missing_payment_id
-- id: 48
-  name: Customer-hosted LLM over WebSocket (custom_ws)
-  status: LIVE
-  evidence_tier: LIVE_FAKE
   provider_evidence: []
   evidence_tests:
-  - tests/agent/test_custom_ws_service.py::test_a_turn_is_answered_by_the_customers_model
-  - tests/agent/test_custom_ws_service.py::test_a_tool_call_from_the_model_runs_the_registered_function
-  - tests/agent/test_custom_ws_service.py::test_a_silent_model_fails_the_turn_instead_of_leaving_the_caller_in_silence
-  - tests/agent/test_custom_llm_ws_pipeline.py::test_the_governed_runtime_builds_the_customer_provider_from_the_tenant_row
-  - tests/agent/test_custom_llm_ws_pipeline.py::test_a_turn_answered_by_the_customer_model_reaches_tts
-  - tests/agent/test_custom_llm_ws_pipeline.py::test_the_output_guardrail_sits_between_the_customer_model_and_tts
-  - tests/agent/test_custom_llm_ws_pipeline.py::test_a_tenant_without_a_configured_endpoint_never_opens_a_socket
-- id: 49
-  name: 'Audio simulation: word error rate per noise level'
-  status: LIVE
-  evidence_tier: LIVE_FAKE
-  provider_evidence: []
-  evidence_tests:
-  - tests/services/test_audio_simulation.py::test_the_mixture_really_sits_at_the_requested_snr
-  - tests/services/test_audio_simulation.py::test_bengali_digits_and_currency_words_are_folded
-  - tests/services/test_audio_simulation.py::test_an_empty_hypothesis_is_a_total_loss_not_a_perfect_score
-  - tests/services/test_audio_simulation.py::test_each_noise_level_gets_its_own_wer_and_the_levels_degrade
-  - tests/services/test_audio_simulation.py::test_a_provider_failure_is_reported_on_its_level_not_faked_as_a_zero
-  - tests/services/test_audio_simulation.py::test_the_resolver_refuses_without_a_recogniser
-  - tests/services/test_audio_simulation.py::test_the_route_refuses_to_run_without_a_recogniser
-  - tests/services/test_audio_simulation.py::test_a_run_is_persisted_and_readable_back_within_the_tenant
-  - tests/services/test_audio_simulation.py::test_another_tenant_cannot_read_the_run
-- id: 50
-  name: 'Caller verification before sensitive tools (SMS OTP / known details)'
-  status: LIVE
-  evidence_tier: LIVE_FAKE
-  provider_evidence: []
-  evidence_tests:
-  - tests/agent/test_caller_verification.py::test_a_code_is_texted_to_the_number_on_file_and_never_spoken
-  - tests/agent/test_caller_verification.py::test_the_code_is_stored_only_as_a_hash
-  - tests/agent/test_caller_verification.py::test_the_attempt_limit_locks_the_call_and_cannot_be_reset
-  - tests/agent/test_caller_verification.py::test_a_wrong_name_or_tail_never_reveals_what_is_on_file
-  - tests/agent/test_caller_verification.py::test_the_payment_tool_is_refused_before_bkash_is_contacted
-  - tests/agent/test_caller_verification.py::test_after_verification_the_link_is_sent_and_the_claim_is_limited
-- id: 51
-  name: 'Truth Guard: unsupported claims withheld on voice and text'
-  status: LIVE
-  evidence_tier: LIVE_FAKE
-  provider_evidence: []
-  evidence_tests:
-  - tests/trust/test_truth_guard.py::test_a_price_in_either_script_is_the_same_claim
-  - tests/trust/test_truth_guard.py::test_a_tool_result_becomes_evidence_with_its_source
-  - tests/trust/test_truth_guard.py::test_a_failed_tool_result_proves_nothing
-  - tests/trust/test_truth_guard.py::test_an_unsourced_price_is_replaced_not_repaired
-  - tests/trust/test_truth_guard.py::test_asking_for_a_pin_is_never_spoken_even_with_evidence
-  - tests/trust/test_truth_guard.py::test_the_processor_rewrites_the_frame_before_tts
-  - tests/trust/test_truth_guard.py::test_a_withheld_sentence_is_written_to_claim_checks
-  - tests/trust/test_truth_guard.py::test_the_text_agent_withholds_an_unsourced_price
-  - tests/trust/test_truth_guard.py::test_the_tenants_knowledge_base_is_evidence_with_its_key
-  - tests/trust/test_truth_guard.py::test_a_slot_availability_claim_needs_evidence
-  - tests/trust/test_truth_guard.py::test_opening_hours_small_talk_is_not_withheld
-- id: 52
-  name: 'Public call link: a stranger taps a URL and talks to the agent'
-  status: LIVE
-  evidence_tier: LIVE_FAKE
-  provider_evidence: []
-  evidence_tests:
-  - tests/calls/test_call_links.py::test_an_unknown_slug_is_404_and_a_disabled_link_is_410
-  - tests/calls/test_call_links.py::test_a_wrong_origin_is_refused
-  - tests/calls/test_call_links.py::test_the_per_ip_limiter_trips_before_the_money_does
-  - tests/calls/test_call_links.py::test_the_daily_cap_stops_a_new_call
-  - tests/calls/test_call_links.py::test_the_call_is_hung_up_at_the_links_ceiling
-  - tests/calls/test_call_links.py::test_rotation_kills_the_old_url_and_the_old_key
-  - tests/calls/test_call_links.py::test_the_public_page_config_carries_no_secret
+  - tests/telephony/test_whatsapp_call_routes.py::test_the_signature_is_over_raw_bytes_not_reserialised_json
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_signature_that_cannot_be_proven_is_refused
+  - tests/telephony/test_whatsapp_call_routes.py::test_the_challenge_is_echoed_as_plain_text
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_handshake_that_does_not_match_is_refused
+  - tests/telephony/test_whatsapp_call_routes.py::test_an_unconfigured_verify_token_refuses_instead_of_echoing
+  - tests/telephony/test_whatsapp_call_routes.py::test_the_parser_reads_calls_and_carries_the_business_number_id
+  - tests/telephony/test_whatsapp_call_routes.py::test_the_parser_reads_a_terminate_with_its_duration
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_payload_that_is_not_about_calls_yields_nothing
+  - tests/telephony/test_whatsapp_call_routes.py::test_the_payload_summary_never_carries_the_sdp
+  - tests/telephony/test_whatsapp_call_routes.py::test_an_inbound_call_is_rejected_because_there_is_no_media_bridge
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_duplicate_webhook_does_not_act_twice
+  - tests/telephony/test_whatsapp_call_routes.py::test_an_unsigned_webhook_writes_nothing
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_body_swapped_after_signing_is_refused
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_call_for_an_unbound_number_is_acknowledged_and_ignored
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_terminate_is_recorded_with_its_duration_and_no_action
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_disabled_binding_does_not_answer_calls
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_messages_webhook_on_the_same_url_is_acknowledged
+  - tests/telephony/test_whatsapp_call_routes.py::test_call_control_without_credentials_records_none_not_a_fake_success
+  - tests/telephony/test_whatsapp_call_routes.py::test_an_ordering_surprise_is_stored_not_reordered
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_second_claim_by_another_tenant_is_a_conflict_that_names_nobody
+  - tests/telephony/test_whatsapp_call_routes.py::test_another_tenants_binding_is_not_deletable
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_binding_round_trips_and_deletes
+  - tests/telephony/test_whatsapp_call_routes.py::test_the_status_endpoint_says_what_this_build_cannot_do
+  - tests/telephony/test_whatsapp_call_routes.py::test_the_control_request_is_the_documented_shape
+  - tests/telephony/test_whatsapp_call_routes.py::test_connect_sends_an_offer_and_pre_accept_sends_an_answer
+  - tests/telephony/test_whatsapp_call_routes.py::test_a_graph_error_is_a_typed_failure_not_an_empty_success
+  - tests/telephony/test_whatsapp_call_routes.py::test_the_client_refuses_to_be_constructed_without_credentials
+  - tests/telephony/test_whatsapp_call_routes.py::test_the_policy_rejects_an_inbound_call_even_with_a_bridge_flag
 - id: 53
-  name: 'WhatsApp voice: a customer calls the agent from the chat app'
+  name: WhatsApp voice notes (audio found by declared content type, media fetched only from Twilio over https with a size cap, transcribed speech drives the same STOP/START/HELP rules as typed text, outbound voice notes require a fetchable https URL)
   status: LIVE
   evidence_tier: LIVE_FAKE
   provider_evidence: []
   evidence_tests:
-  - tests/telephony/test_whatsapp_voice.py::test_a_whatsapp_webhook_reaches_the_right_tenant_and_agent
-  - tests/telephony/test_whatsapp_voice.py::test_the_webhook_verifies_a_real_twilio_signature
-  - tests/telephony/test_whatsapp_voice.py::test_a_whatsapp_call_is_never_bridged_to_a_phone_number
-  - tests/telephony/test_whatsapp_voice.py::test_the_transfer_tool_is_not_offered_when_it_cannot_work
-  - tests/telephony/test_whatsapp_voice.py::test_the_second_transfer_path_applies_the_same_rule
-  - tests/telephony/test_whatsapp_voice.py::test_the_prompt_tells_the_agent_this_is_a_whatsapp_call
-  - tests/telephony/test_whatsapp_voice.py::test_the_voice_endpoint_is_set_with_the_documented_request
-  - tests/telephony/test_whatsapp_voice.py::test_saving_the_sender_stores_a_number_with_the_whatsapp_capability
-  - tests/telephony/test_whatsapp_voice.py::test_the_call_button_is_refused_until_the_setup_is_complete
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_voice_note_is_recognised_by_content_type
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_photo_is_not_a_voice_note
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_payload_without_content_types_does_not_guess
+  - tests/messaging/test_whatsapp_voice_notes.py::test_the_audio_attachment_is_found_after_an_image
+  - tests/messaging/test_whatsapp_voice_notes.py::test_content_type_matching_is_normalised_and_strict
+  - tests/messaging/test_whatsapp_voice_notes.py::test_media_from_anywhere_but_twilio_is_refused
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_download_without_credentials_is_refused
+  - tests/messaging/test_whatsapp_voice_notes.py::test_the_download_carries_the_account_credentials_and_a_size_cap
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_download_that_cannot_be_trusted_is_refused
+  - tests/messaging/test_whatsapp_voice_notes.py::test_transcription_without_a_key_is_a_refusal_not_an_empty_string
+  - tests/messaging/test_whatsapp_voice_notes.py::test_the_transcription_request_carries_the_model_and_locale
+  - tests/messaging/test_whatsapp_voice_notes.py::test_an_empty_transcript_is_an_empty_answer_not_a_failure
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_garbled_transcription_response_becomes_an_empty_transcript
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_provider_error_is_a_typed_failure
+  - tests/messaging/test_whatsapp_voice_notes.py::test_the_adapter_surfaces_the_voice_note_on_the_event
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_text_message_carries_no_voice_note
+  - tests/messaging/test_whatsapp_voice_notes.py::test_sending_a_voice_note_sets_the_media_url_and_caption
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_voice_note_that_twilio_cannot_fetch_is_refused
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_spoken_stop_opts_the_customer_out
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_spoken_sentence_that_merely_contains_stop_does_not_opt_out
+  - tests/messaging/test_whatsapp_voice_notes.py::test_spoken_punctuation_is_trimmed_but_words_are_not
+  - tests/messaging/test_whatsapp_voice_notes.py::test_an_unconfigured_transcriber_answers_with_honest_copy
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_failed_read_still_records_the_receipt
+  - tests/messaging/test_whatsapp_voice_notes.py::test_an_empty_transcript_says_so_instead_of_guessing
+  - tests/messaging/test_whatsapp_voice_notes.py::test_a_text_message_still_works_unchanged
+- id: 54
+  name: Telegram channel (webhook authenticated by the secret-token header because Telegram signs nothing, update_id de-duplication, non-message updates acknowledged, voice notes transcribed through the F6 path, no invented E.164 so opt-out is reported rather than stored)
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/messaging/test_telegram_channel.py::test_the_secret_comparison_is_constant_time_and_empty_never_matches
+  - tests/messaging/test_telegram_channel.py::test_no_configured_secret_refuses_instead_of_accepting
+  - tests/messaging/test_telegram_channel.py::test_an_unauthenticated_update_is_refused_and_not_recorded
+  - tests/messaging/test_telegram_channel.py::test_a_non_message_update_is_acknowledged_and_ignored
+  - tests/messaging/test_telegram_channel.py::test_an_invalid_body_is_a_400
+  - tests/messaging/test_telegram_channel.py::test_a_message_without_a_chat_is_a_422
+  - tests/messaging/test_telegram_channel.py::test_the_adapter_is_registered_under_its_own_pair
+  - tests/messaging/test_telegram_channel.py::test_a_text_message_parses_without_a_phone_number
+  - tests/messaging/test_telegram_channel.py::test_a_voice_message_carries_a_file_id_not_a_url
+  - tests/messaging/test_telegram_channel.py::test_an_audio_document_is_only_audio_when_it_says_so
+  - tests/messaging/test_telegram_channel.py::test_get_file_turns_an_id_into_a_token_bearing_url
+  - tests/messaging/test_telegram_channel.py::test_get_file_refuses_a_file_beyond_the_download_limit
+  - tests/messaging/test_telegram_channel.py::test_sending_a_message_uses_send_message_and_reports_the_message_id
+  - tests/messaging/test_telegram_channel.py::test_sending_a_voice_note_uses_send_voice
+  - tests/messaging/test_telegram_channel.py::test_a_telegram_error_is_typed_not_swallowed
+  - tests/messaging/test_telegram_channel.py::test_over_long_text_is_refused_before_it_is_sent
+  - tests/messaging/test_telegram_channel.py::test_missing_credentials_name_what_is_missing
+  - tests/messaging/test_telegram_channel.py::test_a_text_message_is_recorded_once
+  - tests/messaging/test_telegram_channel.py::test_a_typed_stop_is_recognised_and_the_limit_is_stated
+  - tests/messaging/test_telegram_channel.py::test_an_incoming_voice_note_is_transcribed_and_keyed
+  - tests/messaging/test_telegram_channel.py::test_a_voice_note_with_no_transcriber_says_so
+  - tests/messaging/test_telegram_channel.py::test_a_voice_note_that_cannot_be_downloaded_does_not_break_the_receipt
+  - tests/messaging/test_telegram_channel.py::test_a_telegram_file_url_from_another_host_is_refused
+  - tests/messaging/test_telegram_channel.py::test_the_webhook_answers_even_when_no_tenant_is_configured
+- id: 55
+  name: Messenger channel (X-Hub-Signature-256 over raw bytes via the shared Meta primitive, hub handshake, mid de-duplication, delivery receipts acknowledged, messaging_type RESPONSE, audio attachments refused unless the operator allowlists the media host, no invented E.164)
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/messaging/test_messenger_channel.py::test_the_hub_challenge_is_echoed_as_plain_text
+  - tests/messaging/test_messenger_channel.py::test_a_bad_handshake_is_refused
+  - tests/messaging/test_messenger_channel.py::test_an_unconfigured_verify_token_refuses
+  - tests/messaging/test_messenger_channel.py::test_the_shared_primitive_signs_bytes_not_reserialised_json
+  - tests/messaging/test_messenger_channel.py::test_an_unset_app_secret_refuses_instead_of_trusting
+  - tests/messaging/test_messenger_channel.py::test_a_missing_or_malformed_signature_is_refused
+  - tests/messaging/test_messenger_channel.py::test_a_body_swapped_after_signing_is_refused
+  - tests/messaging/test_messenger_channel.py::test_the_adapter_is_registered_and_needs_three_things
+  - tests/messaging/test_messenger_channel.py::test_a_text_message_parses_without_a_phone_number
+  - tests/messaging/test_messenger_channel.py::test_an_audio_attachment_is_recognised_by_type
+  - tests/messaging/test_messenger_channel.py::test_an_image_attachment_is_not_audio
+  - tests/messaging/test_messenger_channel.py::test_a_payload_that_is_not_a_page_event_is_rejected
+  - tests/messaging/test_messenger_channel.py::test_sending_uses_the_send_api_with_messaging_type_response
+  - tests/messaging/test_messenger_channel.py::test_sending_audio_uses_an_attachment_object
+  - tests/messaging/test_messenger_channel.py::test_a_non_https_audio_url_is_refused
+  - tests/messaging/test_messenger_channel.py::test_over_long_text_is_refused_before_sending
+  - tests/messaging/test_messenger_channel.py::test_a_send_api_error_is_typed
+  - tests/messaging/test_messenger_channel.py::test_the_media_host_allowlist_is_parsed_and_empty_means_nothing
+  - tests/messaging/test_messenger_channel.py::test_a_message_is_recorded_once
+  - tests/messaging/test_messenger_channel.py::test_a_delivery_receipt_is_acknowledged_and_ignored
+  - tests/messaging/test_messenger_channel.py::test_a_typed_stop_is_recognised_and_the_limit_stated
+  - tests/messaging/test_messenger_channel.py::test_an_audio_attachment_is_not_fetched_without_an_allowlist
+  - tests/messaging/test_messenger_channel.py::test_an_allowlisted_host_is_transcribed_and_keyed
+  - tests/messaging/test_messenger_channel.py::test_a_host_outside_the_allowlist_is_refused_by_the_downloader
+  - tests/messaging/test_messenger_channel.py::test_an_empty_allowlist_refuses_everything
+  - tests/messaging/test_messenger_channel.py::test_a_non_page_object_is_acknowledged
+  - tests/messaging/test_messenger_channel.py::test_the_webhook_answers_when_no_tenant_is_configured
+  - tests/messaging/test_messenger_channel.py::test_the_adapter_refuses_to_send_when_unconfigured
+- id: 56
+  name: Inbound caller blocking (tenant-scoped CRUD, E.164 normalisation so one caller is one row, reactivate-instead-of-duplicate, read-time expiry with no scheduler, refusal before any Call row exists, unparseable caller ids admitted rather than fail-closed)
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/telephony/test_caller_block.py::test_a_number_is_normalised_before_it_is_stored
+  - tests/telephony/test_caller_block.py::test_a_number_without_a_country_code_is_refused
+  - tests/telephony/test_caller_block.py::test_things_that_are_not_caller_numbers_are_refused
+  - tests/telephony/test_caller_block.py::test_blocking_the_same_number_twice_is_a_conflict
+  - tests/telephony/test_caller_block.py::test_the_same_number_in_another_format_is_the_same_block
+  - tests/telephony/test_caller_block.py::test_the_same_number_in_another_tenant_is_a_different_block
+  - tests/telephony/test_caller_block.py::test_a_released_number_can_be_blocked_again_and_the_row_is_reused
+  - tests/telephony/test_caller_block.py::test_an_expired_block_can_be_replaced_without_a_conflict
+  - tests/telephony/test_caller_block.py::test_an_expiry_in_the_past_is_refused_at_creation
+  - tests/telephony/test_caller_block.py::test_a_reason_longer_than_the_column_is_refused
+  - tests/telephony/test_caller_block.py::test_a_block_lapses_by_itself_at_read_time
+  - tests/telephony/test_caller_block.py::test_a_naive_expiry_from_the_database_is_treated_as_utc
+  - tests/telephony/test_caller_block.py::test_releasing_an_unknown_block_is_a_404
+  - tests/telephony/test_caller_block.py::test_releasing_twice_is_a_conflict_not_a_second_success
+  - tests/telephony/test_caller_block.py::test_releasing_someone_elses_block_is_a_404
+  - tests/telephony/test_caller_block.py::test_released_rows_are_hidden_from_the_default_list
+  - tests/telephony/test_caller_block.py::test_expired_rows_stay_in_the_list_but_are_not_effective
+  - tests/telephony/test_caller_block.py::test_the_list_is_this_tenant_only
+  - tests/telephony/test_caller_block.py::test_unparseable_caller_ids_are_admitted_not_blocked
+  - tests/telephony/test_caller_block.py::test_a_blocked_caller_is_refused_by_admit_inbound
+  - tests/telephony/test_caller_block.py::test_admit_inbound_ignores_another_tenants_block
+  - tests/telephony/test_caller_block.py::test_creating_a_block_through_the_api
+  - tests/telephony/test_caller_block.py::test_the_api_refuses_a_duplicate_with_409
+  - tests/telephony/test_caller_block.py::test_the_api_refuses_an_invalid_number_with_422
+  - tests/telephony/test_caller_block.py::test_the_api_rejects_an_unknown_field
+  - tests/telephony/test_caller_block.py::test_listing_requires_a_token
+  - tests/telephony/test_caller_block.py::test_listing_returns_only_this_tenants_blocks
+  - tests/telephony/test_caller_block.py::test_check_answers_the_same_question_the_call_path_asks
+  - tests/telephony/test_caller_block.py::test_check_reports_a_lapsed_block_as_expired_and_not_blocked
+  - tests/telephony/test_caller_block.py::test_check_refuses_a_number_it_cannot_parse
+  - tests/telephony/test_caller_block.py::test_release_through_the_api_lets_the_caller_back_in
+  - tests/telephony/test_caller_block.py::test_tenant_b_cannot_release_tenant_a_block
+  - tests/telephony/test_caller_block.py::test_a_blocked_caller_is_refused_and_creates_no_call
+  - tests/telephony/test_caller_block.py::test_a_twilio_retry_is_refused_too_and_still_creates_nothing
+  - tests/telephony/test_caller_block.py::test_the_caller_hears_the_configured_message
+  - tests/telephony/test_caller_block.py::test_an_unblocked_caller_still_reaches_the_stream
+  - tests/telephony/test_caller_block.py::test_releasing_the_block_lets_the_call_through
+  - tests/telephony/test_caller_block.py::test_an_expired_block_does_not_refuse_the_call
+  - tests/telephony/test_caller_block.py::test_switching_enforcement_off_answers_the_blocked_caller
+  - tests/telephony/test_caller_block.py::test_a_withheld_caller_is_still_answered
+- id: 57
+  name: "Daily report (one closed-day statement per tenant per local day: tenant-timezone window incl. DST-length days, answered+missed+failed == total, whole-second talk time, price-book cost with unpriced components named and unknown-vs-zero kept apart, figures frozen until an explicit counted recompute, published to the transactional outbox and never claiming delivery)"
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/jobs/test_daily_report.py::test_the_window_is_built_from_local_midnights
+  - tests/jobs/test_daily_report.py::test_a_day_with_a_dst_change_is_not_forced_to_24_hours
+  - tests/jobs/test_daily_report.py::test_an_unknown_timezone_falls_back_to_utc
+  - tests/jobs/test_daily_report.py::test_a_missing_timezone_on_the_tenant_still_produces_a_window
+  - tests/jobs/test_daily_report.py::test_a_late_utc_call_belongs_to_the_tenants_next_day
+  - tests/jobs/test_daily_report.py::test_calls_outside_the_window_are_excluded
+  - tests/jobs/test_daily_report.py::test_every_call_lands_in_exactly_one_outcome_bucket
+  - tests/jobs/test_daily_report.py::test_direction_is_counted_separately_from_outcome
+  - tests/jobs/test_daily_report.py::test_talk_time_is_whole_seconds
+  - tests/jobs/test_daily_report.py::test_unique_callers_counts_distinct_inbound_numbers_only
+  - tests/jobs/test_daily_report.py::test_leads_and_bookings_are_counted_for_the_day
+  - tests/jobs/test_daily_report.py::test_the_days_schedule_and_its_cancellations_are_counted
+  - tests/jobs/test_daily_report.py::test_another_tenants_day_is_not_counted
+  - tests/jobs/test_daily_report.py::test_usage_is_priced_through_the_shipped_price_book
+  - tests/jobs/test_daily_report.py::test_a_component_with_no_rate_is_named_rather_than_priced_at_zero
+  - tests/jobs/test_daily_report.py::test_no_usage_means_unknown_cost_not_a_confident_zero
+  - tests/jobs/test_daily_report.py::test_usage_from_another_day_is_not_priced_into_this_one
+  - tests/jobs/test_daily_report.py::test_generate_stores_one_row_and_says_it_created_it
+  - tests/jobs/test_daily_report.py::test_a_second_generate_returns_the_stored_figures_untouched
+  - tests/jobs/test_daily_report.py::test_regenerate_recomputes_and_counts_the_rewrite
+  - tests/jobs/test_daily_report.py::test_the_summary_carries_counts_and_no_caller_details
+  - tests/jobs/test_daily_report.py::test_generate_publishes_one_durable_event_and_says_queued
+  - tests/jobs/test_daily_report.py::test_generating_and_regenerating_never_publishes_twice
+  - tests/jobs/test_daily_report.py::test_publishing_can_be_switched_off_for_a_dry_run
+  - tests/jobs/test_daily_report.py::test_a_report_is_admitted_once_the_local_morning_arrives
+  - tests/jobs/test_daily_report.py::test_nothing_is_admitted_before_the_report_hour
+  - tests/jobs/test_daily_report.py::test_scheduling_twice_admits_one_job
+  - tests/jobs/test_daily_report.py::test_inactive_tenants_are_not_scheduled
+  - tests/jobs/test_daily_report.py::test_the_handler_writes_the_report_for_its_payload_date
+  - tests/jobs/test_daily_report.py::test_running_the_handler_twice_stores_one_row
+  - tests/jobs/test_daily_report.py::test_a_payload_without_a_date_is_permanent_not_retried
+  - tests/jobs/test_daily_report.py::test_a_job_for_a_deleted_tenant_is_permanent
+  - tests/jobs/test_daily_report.py::test_listing_requires_a_token
+  - tests/jobs/test_daily_report.py::test_a_generated_report_is_listed_and_readable
+  - tests/jobs/test_daily_report.py::test_a_day_with_no_report_is_404_not_an_empty_report
+  - tests/jobs/test_daily_report.py::test_the_run_endpoint_generates_a_closed_day
+  - tests/jobs/test_daily_report.py::test_the_run_endpoint_refuses_a_day_that_has_not_closed
+  - tests/jobs/test_daily_report.py::test_running_twice_returns_the_stored_day_and_says_so
+  - tests/jobs/test_daily_report.py::test_regenerate_is_an_explicit_request
+  - tests/jobs/test_daily_report.py::test_another_tenant_cannot_read_this_report
+- id: 58
+  name: "Google Sheets lead append (a captured lead is appended to a configured sheet exactly once: idempotency from the sheet's own column A plus a per-lead durable job key, the header is verified against the configured columns before every write and drift is refused rather than written into, a spreadsheet id is accepted only as an id or a pasted sheet URL, formula-shaped cells are neutralised, each failure is classified as retryable or permanent, and the credential is decrypted per tenant and never returned by the API)"
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/integrations/test_gsheets.py::test_a_bare_spreadsheet_id_is_accepted
+  - tests/integrations/test_gsheets.py::test_a_pasted_google_url_is_reduced_to_its_id
+  - tests/integrations/test_gsheets.py::test_something_that_is_not_an_id_or_a_sheet_url_is_refused[]
+  - tests/integrations/test_gsheets.py::test_something_that_is_not_an_id_or_a_sheet_url_is_refused[   ]
+  - tests/integrations/test_gsheets.py::test_something_that_is_not_an_id_or_a_sheet_url_is_refused[Leads 2026]
+  - tests/integrations/test_gsheets.py::test_something_that_is_not_an_id_or_a_sheet_url_is_refused[folder/abc]
+  - tests/integrations/test_gsheets.py::test_something_that_is_not_an_id_or_a_sheet_url_is_refused[https://drive.google.com/drive/folders/x]
+  - tests/integrations/test_gsheets.py::test_the_redacted_ref_keeps_the_ends_and_hides_the_middle
+  - tests/integrations/test_gsheets.py::test_a_title_with_an_apostrophe_is_quoted_correctly
+  - tests/integrations/test_gsheets.py::test_an_empty_title_is_refused[]
+  - tests/integrations/test_gsheets.py::test_an_empty_title_is_refused[   ]
+  - tests/integrations/test_gsheets.py::test_an_a1_range_is_quoted_and_namespaced
+  - tests/integrations/test_gsheets.py::test_column_letters_wrap_like_a_spreadsheet[1-A]
+  - tests/integrations/test_gsheets.py::test_column_letters_wrap_like_a_spreadsheet[26-Z]
+  - tests/integrations/test_gsheets.py::test_column_letters_wrap_like_a_spreadsheet[27-AA]
+  - tests/integrations/test_gsheets.py::test_column_letters_wrap_like_a_spreadsheet[52-AZ]
+  - tests/integrations/test_gsheets.py::test_column_letters_wrap_like_a_spreadsheet[702-ZZ]
+  - tests/integrations/test_gsheets.py::test_column_letters_wrap_like_a_spreadsheet[703-AAA]
+  - tests/integrations/test_gsheets.py::test_an_unknown_column_is_refused_rather_than_written_as_a_blank
+  - tests/integrations/test_gsheets.py::test_header_problems_is_silent_when_the_columns_match_ignoring_case_and_space
+  - tests/integrations/test_gsheets.py::test_a_reordered_header_names_the_first_column_that_differs
+  - tests/integrations/test_gsheets.py::test_a_wider_header_is_reported_as_a_width_mismatch
+  - tests/integrations/test_gsheets.py::test_a_lead_row_follows_the_configured_column_order
+  - tests/integrations/test_gsheets.py::test_a_user_entered_insert_keeps_the_apostrophe_that_stops_evaluation
+  - tests/integrations/test_gsheets.py::test_a_formula_shaped_cell_is_neutralised_when_google_would_evaluate_it
+  - tests/integrations/test_gsheets.py::test_a_raw_insert_needs_no_apostrophe_because_nothing_is_evaluated
+  - tests/integrations/test_gsheets.py::test_a_lead_with_a_column_outside_the_vocabulary_is_refused
+  - tests/integrations/test_gsheets.py::test_append_requests_insert_rows_and_raw_values
+  - tests/integrations/test_gsheets.py::test_a_missing_token_is_refused_before_any_request_is_made
+  - tests/integrations/test_gsheets.py::test_api_failures_are_classified_once[401-GSHEETS_AUTH_FAILED-False]
+  - tests/integrations/test_gsheets.py::test_api_failures_are_classified_once[403-GSHEETS_PERMISSION_DENIED-False]
+  - tests/integrations/test_gsheets.py::test_api_failures_are_classified_once[404-GSHEETS_NOT_FOUND-False]
+  - tests/integrations/test_gsheets.py::test_api_failures_are_classified_once[429-GSHEETS_RATE_LIMITED-True]
+  - tests/integrations/test_gsheets.py::test_api_failures_are_classified_once[500-GSHEETS_API_ERROR-True]
+  - tests/integrations/test_gsheets.py::test_too_many_rows_in_one_call_is_refused
+  - tests/integrations/test_gsheets.py::test_reading_an_empty_sheet_returns_an_empty_header
+  - tests/integrations/test_gsheets.py::test_a_lead_is_appended_and_the_counts_come_from_the_api
+  - tests/integrations/test_gsheets.py::test_a_lead_already_in_the_sheet_is_skipped_not_appended_again
+  - tests/integrations/test_gsheets.py::test_a_drifted_header_is_refused_and_no_row_is_written
+  - tests/integrations/test_gsheets.py::test_an_empty_sheet_gets_its_header_written_first
+  - tests/integrations/test_gsheets.py::test_a_missing_header_can_be_a_refusal_instead
+  - tests/integrations/test_gsheets.py::test_a_lead_without_an_id_cannot_be_deduplicated_and_is_refused
+  - tests/integrations/test_gsheets.py::test_no_connection_is_a_409_that_says_what_to_do
+  - tests/integrations/test_gsheets.py::test_a_revoked_connection_is_not_used
+  - tests/integrations/test_gsheets.py::test_a_config_without_a_spreadsheet_id_is_invalid
+  - tests/integrations/test_gsheets.py::test_a_config_naming_an_unknown_column_is_invalid
+  - tests/integrations/test_gsheets.py::test_a_connection_without_a_stored_token_is_a_409_not_a_retry
+  - tests/integrations/test_gsheets.py::test_the_stored_token_is_decrypted_for_this_tenant_and_provider
+  - tests/integrations/test_gsheets.py::test_the_service_appends_and_records_a_healthy_connection
+  - tests/integrations/test_gsheets.py::test_a_failure_is_recorded_with_a_code_and_never_a_response_body
+  - tests/integrations/test_gsheets.py::test_status_says_not_connected_when_there_is_no_connection
+  - tests/integrations/test_gsheets.py::test_status_never_returns_the_token_or_the_full_spreadsheet_id
+  - tests/integrations/test_gsheets.py::test_appending_requires_a_token
+  - tests/integrations/test_gsheets.py::test_appending_without_a_connection_is_a_409
+  - tests/integrations/test_gsheets.py::test_appending_through_the_api_writes_one_row
+  - tests/integrations/test_gsheets.py::test_a_second_append_of_the_same_lead_is_reported_as_a_skip
+  - tests/integrations/test_gsheets.py::test_another_tenants_lead_is_not_appendable
+  - tests/integrations/test_gsheets.py::test_a_rejected_batch_entry_does_not_stop_the_others
+  - tests/integrations/test_gsheets.py::test_capturing_a_lead_queues_one_append_when_a_sheet_is_configured
+  - tests/integrations/test_gsheets.py::test_a_tenant_without_a_sheet_gets_no_job_at_all
+  - tests/integrations/test_gsheets.py::test_queuing_the_same_lead_twice_yields_one_job
+  - tests/integrations/test_gsheets.py::test_the_handler_appends_the_lead_the_job_names
+  - tests/integrations/test_gsheets.py::test_the_handler_skips_a_lead_the_sheet_already_has
+  - tests/integrations/test_gsheets.py::test_the_handler_is_done_when_the_connection_was_removed_meanwhile
+  - tests/integrations/test_gsheets.py::test_a_deleted_lead_is_a_permanent_failure_not_a_retry
+  - tests/integrations/test_gsheets.py::test_a_drifted_header_is_not_retried
+  - tests/integrations/test_gsheets.py::test_a_rate_limit_is_raised_so_the_worker_retries_it
+- id: 59
+  name: "Payment link tool (the voice agent texts the caller a provider-created one-off payment link: the model names a configured option and can never supply an amount, a currency or a recipient; the price comes from the tenant's catalogue in minor units; the link is created at the provider and committed before the text is attempted, so the caller never receives a link no row records; asking twice reuses one link and one SMS, and a racing second attempt loses to the unique index without texting again; a per-call cap stops a loop; a refused, failed or unsent link is never reported to the caller as sent; the URL is never handed to the model; and the ledger contains no column that could claim a payment was made)"
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/agent/test_payment_link_tool.py::test_the_tool_takes_exactly_one_argument_and_it_is_an_option_key
+  - tests/agent/test_payment_link_tool.py::test_the_tool_name_is_the_dispatched_name
+  - tests/agent/test_payment_link_tool.py::test_the_contract_says_it_writes_billing_and_is_available_to_the_agent_runtime
+  - tests/agent/test_payment_link_tool.py::test_the_description_forbids_claiming_a_payment_was_made
+  - tests/agent/test_payment_link_tool.py::test_amounts_are_formatted_from_minor_units[2500-USD-25.00 USD]
+  - tests/agent/test_payment_link_tool.py::test_amounts_are_formatted_from_minor_units[5-USD-0.05 USD]
+  - tests/agent/test_payment_link_tool.py::test_amounts_are_formatted_from_minor_units[125000-BDT-1,250.00 BDT]
+  - tests/agent/test_payment_link_tool.py::test_amounts_are_formatted_from_minor_units[1500-JPY-1,500 JPY]
+  - tests/agent/test_payment_link_tool.py::test_amounts_are_formatted_from_minor_units[0-usd-0.00 USD]
+  - tests/agent/test_payment_link_tool.py::test_a_zero_decimal_currency_is_not_given_cents
+  - tests/agent/test_payment_link_tool.py::test_an_unusable_option_key_is_refused[Diagnostic Fee]
+  - tests/agent/test_payment_link_tool.py::test_an_unusable_option_key_is_refused[diag-fee]
+  - tests/agent/test_payment_link_tool.py::test_an_unusable_option_key_is_refused[]
+  - tests/agent/test_payment_link_tool.py::test_an_unusable_option_key_is_refused[  ]
+  - tests/agent/test_payment_link_tool.py::test_an_unusable_option_key_is_refused[x]
+  - tests/agent/test_payment_link_tool.py::test_an_unusable_option_key_is_refused[\xfcnicode]
+  - tests/agent/test_payment_link_tool.py::test_a_key_is_matched_case_insensitively_but_never_repaired
+  - tests/agent/test_payment_link_tool.py::test_the_idempotency_key_is_per_tenant_call_and_option
+  - tests/agent/test_payment_link_tool.py::test_a_configured_option_becomes_a_texted_link
+  - tests/agent/test_payment_link_tool.py::test_the_catalogue_price_is_what_the_provider_is_asked_for
+  - tests/agent/test_payment_link_tool.py::test_the_text_goes_to_the_number_that_is_on_the_call
+  - tests/agent/test_payment_link_tool.py::test_the_model_never_receives_the_url
+  - tests/agent/test_payment_link_tool.py::test_an_option_the_tenant_did_not_configure_is_refused
+  - tests/agent/test_payment_link_tool.py::test_a_retired_option_cannot_be_used
+  - tests/agent/test_payment_link_tool.py::test_another_tenants_option_is_invisible
+  - tests/agent/test_payment_link_tool.py::test_a_withheld_caller_number_cannot_be_sent_to
+  - tests/agent/test_payment_link_tool.py::test_a_tenant_with_sms_switched_off_cannot_text_a_link
+  - tests/agent/test_payment_link_tool.py::test_a_provider_that_cannot_make_payment_links_is_refused_not_faked
+  - tests/agent/test_payment_link_tool.py::test_a_provider_error_is_recorded_as_failed_and_not_announced_as_sent
+  - tests/agent/test_payment_link_tool.py::test_a_text_that_did_not_leave_is_not_reported_as_sent
+  - tests/agent/test_payment_link_tool.py::test_an_sms_gateway_exception_does_not_break_the_call
+  - tests/agent/test_payment_link_tool.py::test_asking_twice_for_the_same_option_reuses_the_link
+  - tests/agent/test_payment_link_tool.py::test_two_different_options_on_one_call_are_two_links
+  - tests/agent/test_payment_link_tool.py::test_a_call_cannot_receive_an_endless_stream_of_links
+  - tests/agent/test_payment_link_tool.py::test_configured_options_lists_active_options_with_their_prices
+  - tests/agent/test_payment_link_tool.py::test_the_catalogue_is_tenant_scoped
+  - tests/agent/test_payment_link_tool.py::test_the_ledger_has_no_column_that_could_claim_a_payment
+  - tests/agent/test_payment_link_tool.py::test_the_handler_texts_the_link_and_tells_the_model_it_was_sent
+  - tests/agent/test_payment_link_tool.py::test_the_handler_refusal_is_a_spoken_sentence_not_an_exception
+  - tests/agent/test_payment_link_tool.py::test_dispatch_reaches_the_tool_without_an_import_string
+  - tests/agent/test_payment_link_tool.py::test_a_bad_payment_argument_says_missing_information
+  - tests/agent/test_payment_link_tool.py::test_the_tool_is_withheld_when_the_business_has_no_payment_options
+  - tests/agent/test_payment_link_tool.py::test_the_description_names_the_real_options_and_prices
+  - tests/agent/test_payment_link_tool.py::test_a_handler_that_never_looked_the_catalogue_up_still_advertises_the_tool
+  - tests/agent/test_payment_link_tool.py::test_listing_options_requires_a_token
+  - tests/agent/test_payment_link_tool.py::test_an_operator_can_set_a_price
+  - tests/agent/test_payment_link_tool.py::test_the_same_key_cannot_be_created_twice
+  - tests/agent/test_payment_link_tool.py::test_a_price_that_could_charge_the_wrong_money_is_a_422[overrides0]
+  - tests/agent/test_payment_link_tool.py::test_a_price_that_could_charge_the_wrong_money_is_a_422[overrides1]
+  - tests/agent/test_payment_link_tool.py::test_a_price_that_could_charge_the_wrong_money_is_a_422[overrides2]
+  - tests/agent/test_payment_link_tool.py::test_a_price_that_could_charge_the_wrong_money_is_a_422[overrides3]
+  - tests/agent/test_payment_link_tool.py::test_a_price_that_could_charge_the_wrong_money_is_a_422[overrides4]
+  - tests/agent/test_payment_link_tool.py::test_a_price_that_could_charge_the_wrong_money_is_a_422[overrides5]
+  - tests/agent/test_payment_link_tool.py::test_a_price_can_be_changed_and_an_option_retired
+  - tests/agent/test_payment_link_tool.py::test_a_key_cannot_be_renamed_through_the_update_route
+  - tests/agent/test_payment_link_tool.py::test_updating_an_option_that_does_not_exist_is_a_404
+  - tests/agent/test_payment_link_tool.py::test_the_ledger_shows_the_operator_what_was_texted
+  - tests/agent/test_payment_link_tool.py::test_another_tenants_prices_and_links_are_invisible
+  - tests/agent/test_payment_link_tool.py::test_two_racing_attempts_text_only_one_link
+- id: 60
+  name: "bKash and Nagad payment rails (two Bangladesh providers behind the billing port: bKash Tokenized Checkout with a cached short-lived token whose HTTP-200 business failures are typed rather than treated as success, and Nagad PGW with its fixed-order canonical string, RSA SHA-256 signature and per-request AES key that is itself RSA-encrypted and provably round-trips; both refuse any currency but BDT, refuse a missing credential by name before any request, are reachable as PAYMENT_LINK for the agent tool, and neither declares a subscription, invoice or webhook capability it does not serve)"
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/billing/test_bkash_provider.py::test_bkash_is_a_registered_billing_provider
+  - tests/billing/test_bkash_provider.py::test_it_declares_only_the_two_capabilities_it_can_honestly_serve
+  - tests/billing/test_bkash_provider.py::test_minor_units_become_the_decimal_string_bkash_expects[2500-25.00]
+  - tests/billing/test_bkash_provider.py::test_minor_units_become_the_decimal_string_bkash_expects[5-0.05]
+  - tests/billing/test_bkash_provider.py::test_minor_units_become_the_decimal_string_bkash_expects[100000-1000.00]
+  - tests/billing/test_bkash_provider.py::test_a_non_positive_amount_is_refused[0]
+  - tests/billing/test_bkash_provider.py::test_a_non_positive_amount_is_refused[-1]
+  - tests/billing/test_bkash_provider.py::test_bkash_refuses_any_currency_but_bdt_before_making_a_request[USD]
+  - tests/billing/test_bkash_provider.py::test_bkash_refuses_any_currency_but_bdt_before_making_a_request[usd]
+  - tests/billing/test_bkash_provider.py::test_bkash_refuses_any_currency_but_bdt_before_making_a_request[]
+  - tests/billing/test_bkash_provider.py::test_bkash_refuses_any_currency_but_bdt_before_making_a_request[Tk]
+  - tests/billing/test_bkash_provider.py::test_the_invoice_number_is_derived_and_sanitised
+  - tests/billing/test_bkash_provider.py::test_an_underivable_invoice_number_is_refused
+  - tests/billing/test_bkash_provider.py::test_a_link_is_created_with_a_token_grant_then_a_payment
+  - tests/billing/test_bkash_provider.py::test_the_token_is_granted_once_for_a_burst_of_calls
+  - tests/billing/test_bkash_provider.py::test_the_token_is_re_granted_after_it_expires
+  - tests/billing/test_bkash_provider.py::test_an_auth_code_inside_a_200_is_an_auth_error[2024]
+  - tests/billing/test_bkash_provider.py::test_an_auth_code_inside_a_200_is_an_auth_error[2029]
+  - tests/billing/test_bkash_provider.py::test_an_auth_code_inside_a_200_is_an_auth_error[2001]
+  - tests/billing/test_bkash_provider.py::test_a_rate_code_inside_a_200_is_retryable
+  - tests/billing/test_bkash_provider.py::test_any_other_business_code_is_permanent
+  - tests/billing/test_bkash_provider.py::test_a_success_code_without_a_url_is_not_treated_as_a_link
+  - tests/billing/test_bkash_provider.py::test_a_grant_that_returns_no_token_is_an_auth_error
+  - tests/billing/test_bkash_provider.py::test_http_5xx_is_retryable_and_http_401_is_not
+  - tests/billing/test_bkash_provider.py::test_a_rejected_token_is_dropped_so_the_next_call_re_grants
+  - tests/billing/test_bkash_provider.py::test_a_missing_callback_url_is_a_configuration_error_and_no_request
+  - tests/billing/test_bkash_provider.py::test_a_missing_credential_names_the_setting[app_key]
+  - tests/billing/test_bkash_provider.py::test_a_missing_credential_names_the_setting[app_secret]
+  - tests/billing/test_bkash_provider.py::test_a_missing_credential_names_the_setting[username]
+  - tests/billing/test_bkash_provider.py::test_a_missing_credential_names_the_setting[password]
+  - tests/billing/test_bkash_provider.py::test_the_config_repr_counts_extra_settings_instead_of_printing_them
+  - tests/billing/test_bkash_provider.py::test_the_base_url_can_be_pointed_at_the_live_cluster
+  - tests/billing/test_bkash_provider.py::test_a_payment_status_query_is_normalised
+  - tests/billing/test_bkash_provider.py::test_a_query_without_a_payment_id_is_refused
+  - tests/billing/test_bkash_provider.py::test_health_check_reports_connected_when_the_token_grant_succeeds
+  - tests/billing/test_bkash_provider.py::test_health_check_reports_failure_without_leaking_the_body
+  - tests/billing/test_nagad_provider.py::test_nagad_is_a_registered_billing_provider
+  - tests/billing/test_nagad_provider.py::test_it_declares_only_the_two_capabilities_it_can_honestly_serve
+  - tests/billing/test_nagad_provider.py::test_a_missing_setting_names_itself_and_makes_no_request[merchant_id]
+  - tests/billing/test_nagad_provider.py::test_a_missing_setting_names_itself_and_makes_no_request[merchant_private_key]
+  - tests/billing/test_nagad_provider.py::test_a_missing_setting_names_itself_and_makes_no_request[nagad_public_key]
+  - tests/billing/test_nagad_provider.py::test_a_pem_that_is_not_a_key_is_a_configuration_error
+  - tests/billing/test_nagad_provider.py::test_a_private_key_from_an_env_file_with_literal_backslash_n_still_loads
+  - tests/billing/test_nagad_provider.py::test_minor_units_become_a_decimal_string[2500-25.00]
+  - tests/billing/test_nagad_provider.py::test_minor_units_become_a_decimal_string[5-0.05]
+  - tests/billing/test_nagad_provider.py::test_minor_units_become_a_decimal_string[999999-9999.99]
+  - tests/billing/test_nagad_provider.py::test_a_non_positive_amount_is_refused[0]
+  - tests/billing/test_nagad_provider.py::test_a_non_positive_amount_is_refused[-100]
+  - tests/billing/test_nagad_provider.py::test_any_currency_but_bdt_is_refused[USD]
+  - tests/billing/test_nagad_provider.py::test_any_currency_but_bdt_is_refused[inr]
+  - tests/billing/test_nagad_provider.py::test_any_currency_but_bdt_is_refused[]
+  - tests/billing/test_nagad_provider.py::test_bdt_maps_to_nagads_numeric_currency_code
+  - tests/billing/test_nagad_provider.py::test_the_order_id_is_alphanumeric_and_deterministic
+  - tests/billing/test_nagad_provider.py::test_the_canonical_string_follows_the_documented_field_order
+  - tests/billing/test_nagad_provider.py::test_a_missing_field_still_appears_as_an_empty_value
+  - tests/billing/test_nagad_provider.py::test_the_field_orders_are_the_documented_ones
+  - tests/billing/test_nagad_provider.py::test_a_payload_survives_encryption_and_decryption
+  - tests/billing/test_nagad_provider.py::test_each_request_gets_a_fresh_aes_key
+  - tests/billing/test_nagad_provider.py::test_a_signature_verifies_and_a_tampered_string_does_not
+  - tests/billing/test_nagad_provider.py::test_the_signature_is_over_the_json_payload_we_actually_send
+  - tests/billing/test_nagad_provider.py::test_a_link_is_two_signed_calls
+  - tests/billing/test_nagad_provider.py::test_the_complete_signature_covers_the_amount_and_the_callback
+  - tests/billing/test_nagad_provider.py::test_a_non_bdt_currency_never_reaches_the_network
+  - tests/billing/test_nagad_provider.py::test_a_missing_callback_url_is_refused_before_any_request
+  - tests/billing/test_nagad_provider.py::test_initialize_without_a_reference_is_permanent
+  - tests/billing/test_nagad_provider.py::test_complete_without_a_callback_url_is_permanent_not_a_link
+  - tests/billing/test_nagad_provider.py::test_http_failures_are_classified_by_the_shared_layer
+  - tests/billing/test_nagad_provider.py::test_the_base_url_can_be_pointed_at_production
+  - tests/billing/test_nagad_provider.py::test_health_check_verifies_configuration_and_says_no_call_was_made
+  - tests/billing/test_nagad_provider.py::test_health_check_is_not_connected_without_a_callback
+  - tests/billing/test_nagad_provider.py::test_health_check_is_not_connected_with_a_broken_key
+  - tests/billing/test_nagad_provider.py::test_the_config_repr_never_prints_a_key
+  - tests/billing/test_nagad_provider.py::test_the_encrypted_blob_does_not_leak_the_plaintext
+- id: 61
+  name: "Emergency detection and escalation (a lexicon with a negation guard, not a classifier: hard phrases such as 'he is not breathing', 'আগুন লেগেছে' and 'shash nite parchi na' escalate on the first utterance while ambiguous words like 'police' or 'হাসপাতাল' ask one question first; a detected emergency warm-transfers the call to the tenant's own human, whispers the kind rather than the caller's words, records one SYSTEM event, and speaks the national number aloud -- BD 999, and only countries in the module's table, which holds exactly one entry because a wrong emergency number is worse than an unstated one; VoxDesk never dials 999 itself, since a false positive cannot be cancelled, and the watcher is off unless the tenant opts in)"
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/agent/test_emergency_escalation.py::test_a_bangla_medical_emergency_escalates_on_the_first_utterance
+  - tests/agent/test_emergency_escalation.py::test_an_english_medical_emergency_escalates
+  - tests/agent/test_emergency_escalation.py::test_banglish_is_supported_because_that_is_what_a_dhaka_caller_says
+  - tests/agent/test_emergency_escalation.py::test_the_kind_is_carried_so_the_human_can_be_briefed[\u0986\u0997\u09c1\u09a8 \u09b2\u09c7\u0997\u09c7\u099b\u09c7, \u09ac\u09be\u09a1\u09bc\u09bf \u099c\u09cd\u09ac\u09b2\u099b\u09c7-fire]
+  - tests/agent/test_emergency_escalation.py::test_the_kind_is_carried_so_the_human_can_be_briefed[the kitchen is on fire-fire]
+  - tests/agent/test_emergency_escalation.py::test_the_kind_is_carried_so_the_human_can_be_briefed[\u09a1\u09be\u0995\u09be\u09a4\u09bf \u09b9\u099a\u09cd\u099b\u09c7, \u09a6\u09cd\u09b0\u09c1\u09a4 \u09aa\u09c1\u09b2\u09bf\u09b6 \u09a1\u09be\u0995\u09c7\u09a8-crime]
+  - tests/agent/test_emergency_escalation.py::test_the_kind_is_carried_so_the_human_can_be_briefed[he has a knife and is attacking me-crime]
+  - tests/agent/test_emergency_escalation.py::test_the_kind_is_carried_so_the_human_can_be_briefed[I want to kill myself-self_harm]
+  - tests/agent/test_emergency_escalation.py::test_the_kind_is_carried_so_the_human_can_be_briefed[\u0986\u09a4\u09cd\u09ae\u09b9\u09a4\u09cd\u09af\u09be \u0995\u09b0\u09a4\u09c7 \u0987\u099a\u09cd\u099b\u09c7 \u0995\u09b0\u099b\u09c7-self_harm]
+  - tests/agent/test_emergency_escalation.py::test_ambiguous_words_ask_before_they_escalate[this is an emergency, my appointment is at four]
+  - tests/agent/test_emergency_escalation.py::test_ambiguous_words_ask_before_they_escalate[police clearance certificate \u09b2\u09be\u0997\u09ac\u09c7]
+  - tests/agent/test_emergency_escalation.py::test_ambiguous_words_ask_before_they_escalate[ami accident claim korbo]
+  - tests/agent/test_emergency_escalation.py::test_ambiguous_words_ask_before_they_escalate[\u09b9\u09be\u09b8\u09aa\u09be\u09a4\u09be\u09b2\u09c7 \u09ad\u09b0\u09cd\u09a4\u09bf \u09b9\u0993\u09af\u09bc\u09be\u09b0 \u09aa\u09cd\u09b0\u0995\u09cd\u09b0\u09bf\u09af\u09bc\u09be \u0995\u09c0]
+  - tests/agent/test_emergency_escalation.py::test_a_negated_phrase_does_not_escalate[there is no emergency, I just want my appointment]
+  - tests/agent/test_emergency_escalation.py::test_a_negated_phrase_does_not_escalate[it is not an emergency, I am fine]
+  - tests/agent/test_emergency_escalation.py::test_a_negated_phrase_does_not_escalate[\u099c\u09b0\u09c1\u09b0\u09bf \u0995\u09bf\u099b\u09c1 \u09a8\u09be, \u09b6\u09c1\u09a7\u09c1 \u09b8\u09ae\u09af\u09bc \u099c\u09be\u09a8\u09a4\u09c7 \u099a\u09be\u0987]
+  - tests/agent/test_emergency_escalation.py::test_a_negated_phrase_does_not_escalate[\u0995\u09c7\u0989 \u0986\u09b9\u09a4 \u09b9\u09af\u09bc\u09a8\u09bf, \u0997\u09be\u09a1\u09bc\u09bf\u099f\u09be \u09a0\u09bf\u0995 \u0986\u099b\u09c7]
+  - tests/agent/test_emergency_escalation.py::test_ordinary_speech_never_trips_the_detector[]
+  - tests/agent/test_emergency_escalation.py::test_ordinary_speech_never_trips_the_detector[   ]
+  - tests/agent/test_emergency_escalation.py::test_ordinary_speech_never_trips_the_detector[None]
+  - tests/agent/test_emergency_escalation.py::test_ordinary_speech_never_trips_the_detector[ami agami mongolbar e appointment nite chai]
+  - tests/agent/test_emergency_escalation.py::test_ordinary_speech_never_trips_the_detector[How much is a cleaning?]
+  - tests/agent/test_emergency_escalation.py::test_ordinary_speech_never_trips_the_detector[\u0986\u09aa\u09a8\u09be\u09b0 \u09b8\u09ae\u09af\u09bc\u09b8\u09c2\u099a\u09bf \u0995\u09c0?]
+  - tests/agent/test_emergency_escalation.py::test_detection_ignores_case_and_spacing
+  - tests/agent/test_emergency_escalation.py::test_the_log_event_carries_no_caller_words
+  - tests/agent/test_emergency_escalation.py::test_the_fingerprint_is_a_hash_of_the_normalised_sentence
+  - tests/agent/test_emergency_escalation.py::test_the_bangladesh_number_is_the_one_the_plan_names
+  - tests/agent/test_emergency_escalation.py::test_a_country_without_a_verified_number_gets_no_digit_string
+  - tests/agent/test_emergency_escalation.py::test_the_reassurance_line_names_the_number_in_both_languages
+  - tests/agent/test_emergency_escalation.py::test_the_confirm_question_is_short_and_in_the_callers_language
+  - tests/agent/test_emergency_escalation.py::test_the_escalation_line_says_a_person_is_coming_not_that_999_is_calling
+  - tests/agent/test_emergency_escalation.py::test_a_soft_match_asks_first
+  - tests/agent/test_emergency_escalation.py::test_a_confirmed_soft_match_escalates_to_the_tenants_human
+  - tests/agent/test_emergency_escalation.py::test_a_call_with_no_human_still_tells_the_caller_the_number
+  - tests/agent/test_emergency_escalation.py::test_an_undialable_destination_is_treated_as_absent
+  - tests/agent/test_emergency_escalation.py::test_a_terminal_call_is_never_escalated
+  - tests/agent/test_emergency_escalation.py::test_a_transfer_already_in_flight_is_not_duplicated
+  - tests/agent/test_emergency_escalation.py::test_a_reported_emergency_warm_transfers_to_the_tenants_human
+  - tests/agent/test_emergency_escalation.py::test_the_emergency_number_is_never_dialled_by_us
+  - tests/agent/test_emergency_escalation.py::test_the_human_is_briefed_with_the_kind_and_not_the_callers_words
+  - tests/agent/test_emergency_escalation.py::test_the_transcript_records_the_escalation_once
+  - tests/agent/test_emergency_escalation.py::test_a_second_report_during_a_live_transfer_does_not_dial_again
+  - tests/agent/test_emergency_escalation.py::test_a_tenant_without_a_human_gets_an_honest_refusal
+  - tests/agent/test_emergency_escalation.py::test_a_provider_without_warm_transfer_returns_a_line_not_an_exception
+  - tests/agent/test_emergency_escalation.py::test_an_ended_call_is_not_reopened_to_transfer_it
+  - tests/agent/test_emergency_escalation.py::test_one_tenants_emergency_never_dials_another_tenants_human
+  - tests/agent/test_emergency_escalation.py::test_the_watch_is_not_built_when_the_tenant_has_not_opted_in
+  - tests/agent/test_emergency_escalation.py::test_a_hard_hit_calls_back_exactly_once_and_still_passes_the_frame
+  - tests/agent/test_emergency_escalation.py::test_a_soft_hit_asks_and_does_not_escalate
+  - tests/agent/test_emergency_escalation.py::test_an_interim_transcript_is_ignored
+  - tests/agent/test_emergency_escalation.py::test_a_failing_callback_never_breaks_the_media_path
+  - tests/agent/test_emergency_escalation.py::test_the_watch_honours_its_ceiling
+- id: 62
+  name: "Knowledge gap log (the agent's own 'I do not have that on file' branch now writes a tenant-scoped row: redacted before storage through the canonical redactor plus a Bangladesh local-mobile rule, hashed on normalised text so 'Do you take Bkash?' and 'do you take bkash' are one gap with an occurrence count, and reopened with its note kept when a resolved question comes back; read and resolve endpoints behind knowledge:read / knowledge:write where a cross-tenant id is a 404 and the resolver is taken from the token rather than the body; a knowledge-page panel that lists the backlog and closes a gap; every write path best-effort, so a storage failure never reaches the caller)"
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/knowledge/test_knowledge_gaps.py::test_an_email_a_card_and_a_phone_never_reach_the_column
+  - tests/knowledge/test_knowledge_gaps.py::test_a_bangladesh_mobile_with_a_country_code_is_redacted
+  - tests/knowledge/test_knowledge_gaps.py::test_a_local_bangladesh_mobile_is_redacted_even_without_a_country_code
+  - tests/knowledge/test_knowledge_gaps.py::test_an_order_number_is_not_mistaken_for_a_phone
+  - tests/knowledge/test_knowledge_gaps.py::test_an_ssn_is_redacted
+  - tests/knowledge/test_knowledge_gaps.py::test_control_characters_are_removed_and_whitespace_is_flattened
+  - tests/knowledge/test_knowledge_gaps.py::test_a_long_monologue_is_truncated_and_says_so
+  - tests/knowledge/test_knowledge_gaps.py::test_empty_input_redacts_to_empty
+  - tests/knowledge/test_knowledge_gaps.py::test_the_hash_ignores_case_and_punctuation_but_not_words
+  - tests/knowledge/test_knowledge_gaps.py::test_a_first_question_becomes_one_open_gap
+  - tests/knowledge/test_knowledge_gaps.py::test_the_same_question_twice_is_one_row_counted_twice
+  - tests/knowledge/test_knowledge_gaps.py::test_the_stored_question_is_redacted_not_the_raw_utterance
+  - tests/knowledge/test_knowledge_gaps.py::test_two_tenants_asking_the_same_question_are_two_gaps
+  - tests/knowledge/test_knowledge_gaps.py::test_a_resolved_gap_that_is_asked_again_reopens_with_its_note
+  - tests/knowledge/test_knowledge_gaps.py::test_nothing_is_stored_for_an_empty_question
+  - tests/knowledge/test_knowledge_gaps.py::test_a_database_failure_is_swallowed_so_the_call_survives
+  - tests/knowledge/test_knowledge_gaps.py::test_a_racing_insert_merges_into_the_winner
+  - tests/knowledge/test_knowledge_gaps.py::test_listing_defaults_to_open_and_newest_first
+  - tests/knowledge/test_knowledge_gaps.py::test_an_invalid_status_and_limit_are_refused
+  - tests/knowledge/test_knowledge_gaps.py::test_the_summary_counts_both_gaps_and_asks
+  - tests/knowledge/test_knowledge_gaps.py::test_another_tenants_gap_is_not_found
+  - tests/knowledge/test_knowledge_gaps.py::test_resolving_records_who_and_why
+  - tests/knowledge/test_knowledge_gaps.py::test_setting_the_state_it_is_already_in_is_a_conflict
+  - tests/knowledge/test_knowledge_gaps.py::test_a_too_long_note_is_refused_not_truncated
+  - tests/knowledge/test_knowledge_gaps.py::test_reopening_clears_the_resolution_but_keeps_the_note
+  - tests/knowledge/test_knowledge_gaps.py::test_the_wire_shape_carries_no_tenant_id_and_no_hash
+  - tests/knowledge/test_knowledge_gaps.py::test_top_questions_is_ordered_by_how_often_they_were_asked
+  - tests/api/test_knowledge_gap_routes.py::test_listing_without_a_token_is_refused
+  - tests/api/test_knowledge_gap_routes.py::test_a_viewer_can_read_but_not_close
+  - tests/api/test_knowledge_gap_routes.py::test_the_list_returns_open_gaps_with_their_counts
+  - tests/api/test_knowledge_gap_routes.py::test_status_all_includes_closed_gaps_and_closed_ones_are_hidden
+  - tests/api/test_knowledge_gap_routes.py::test_an_unknown_status_is_a_422_with_a_code
+  - tests/api/test_knowledge_gap_routes.py::test_a_limit_outside_the_range_is_refused_by_the_framework
+  - tests/api/test_knowledge_gap_routes.py::test_the_summary_is_the_shape_the_page_needs
+  - tests/api/test_knowledge_gap_routes.py::test_one_gap_can_be_fetched_by_id
+  - tests/api/test_knowledge_gap_routes.py::test_a_malformed_id_is_a_404_not_a_500
+  - tests/api/test_knowledge_gap_routes.py::test_another_tenants_gap_is_invisible_in_every_endpoint
+  - tests/api/test_knowledge_gap_routes.py::test_resolving_through_the_api_records_the_operator
+  - tests/api/test_knowledge_gap_routes.py::test_resolving_twice_is_a_409_with_a_code
+  - tests/api/test_knowledge_gap_routes.py::test_a_body_field_outside_the_schema_is_refused
+  - tests/api/test_knowledge_gap_routes.py::test_a_gap_can_be_reopened_through_the_api
+  - tests/api/test_knowledge_gap_routes.py::test_the_answer_hint_never_invents_an_answer
+  - tests/api/test_knowledge_gap_routes.py::test_an_unanswerable_question_is_recorded_by_the_agent
+  - tests/api/test_knowledge_gap_routes.py::test_the_agent_hook_redacts_what_the_caller_said
+  - tests/api/test_knowledge_gap_routes.py::test_the_same_question_from_two_calls_is_one_gap_with_two_occurrences
+  - tests/api/test_knowledge_gap_routes.py::test_a_known_answer_records_no_gap
+  - tests/api/test_knowledge_gap_routes.py::test_the_hook_survives_a_broken_gap_table
+  - tests/api/test_knowledge_gap_routes.py::test_the_call_row_type_used_by_the_hook_is_the_real_one
+- id: 63
+  name: "Keyword alert rules on both clocks (a `keyword` metric in the existing alert-rule evaluator rather than a second comparator, so window, comparator, cooldown, dedupe and delivery are the ones already tested; the words live in a new JSON `params` column and are validated by a pure module: word-boundary by default with a Bengali danda counted as a boundary, `match: any-or-all`, substring mode, case-sensitivity, 20 words of 64 characters over at most 4,000 characters of speech; only the caller's turns are read, so an agent saying 'I cannot cancel that' never trips a rule, and the event records which configured word hit rather than the sentence, so a monitor cannot become a transcript leak; the live-score route reports the words heard so far -- including before there are enough turns for a score -- from the union of the tenant's enabled rules while ignoring a broken one; and the auto-action `alert` action, which every path used to record as 'no_handler_registered', now writes a real deduped AlertEvent per (rule, call) and still refuses to fake a transfer)"
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/alerts/test_keyword_rules.py::test_a_word_match_does_not_fire_on_a_longer_word
+  - tests/alerts/test_keyword_rules.py::test_substring_mode_is_available_when_the_operator_asks_for_it
+  - tests/alerts/test_keyword_rules.py::test_a_bengali_keyword_matches_before_bengali_punctuation
+  - tests/alerts/test_keyword_rules.py::test_matching_is_case_insensitive_unless_asked_otherwise
+  - tests/alerts/test_keyword_rules.py::test_match_all_requires_every_keyword
+  - tests/alerts/test_keyword_rules.py::test_hits_are_reported_once_and_in_rule_order
+  - tests/alerts/test_keyword_rules.py::test_repeated_keywords_in_the_rule_are_deduplicated_at_parse_time
+  - tests/alerts/test_keyword_rules.py::test_a_comma_separated_string_is_accepted_because_a_form_sends_one
+  - tests/alerts/test_keyword_rules.py::test_count_matching_turns_counts_turns_not_occurrences
+  - tests/alerts/test_keyword_rules.py::test_long_text_is_truncated_before_matching
+  - tests/alerts/test_keyword_rules.py::test_an_unusable_keyword_configuration_is_refused_with_a_message[params0]
+  - tests/alerts/test_keyword_rules.py::test_an_unusable_keyword_configuration_is_refused_with_a_message[params1]
+  - tests/alerts/test_keyword_rules.py::test_an_unusable_keyword_configuration_is_refused_with_a_message[params2]
+  - tests/alerts/test_keyword_rules.py::test_an_unusable_keyword_configuration_is_refused_with_a_message[params3]
+  - tests/alerts/test_keyword_rules.py::test_an_unusable_keyword_configuration_is_refused_with_a_message[params4]
+  - tests/alerts/test_keyword_rules.py::test_an_unusable_keyword_configuration_is_refused_with_a_message[params5]
+  - tests/alerts/test_keyword_rules.py::test_an_unusable_keyword_configuration_is_refused_with_a_message[params6]
+  - tests/alerts/test_keyword_rules.py::test_an_unusable_keyword_configuration_is_refused_with_a_message[params7]
+  - tests/alerts/test_keyword_rules.py::test_the_description_names_the_words_and_the_threshold_semantics
+  - tests/alerts/test_keyword_rules.py::test_the_sampler_counts_caller_turns_only
+  - tests/alerts/test_keyword_rules.py::test_turns_outside_the_window_do_not_count
+  - tests/alerts/test_keyword_rules.py::test_an_invalid_rule_raises_rather_than_reporting_zero
+  - tests/alerts/test_keyword_rules.py::test_evaluating_a_keyword_rule_writes_an_event_with_the_matched_words
+  - tests/alerts/test_keyword_rules.py::test_below_the_threshold_nothing_fires
+  - tests/alerts/test_keyword_rules.py::test_a_broken_keyword_rule_is_visible_and_does_not_fire
+  - tests/alerts/test_keyword_rules.py::test_the_cooldown_still_applies_to_keyword_rules
+  - tests/alerts/test_keyword_rules.py::test_a_keyword_rule_describes_itself_in_words
+  - tests/alerts/test_keyword_rules.py::test_the_live_scorer_reports_caller_keywords_once
+  - tests/alerts/test_keyword_rules.py::test_hits_survive_when_there_are_too_few_turns_for_a_score
+  - tests/alerts/test_keyword_rules.py::test_the_hit_list_is_capped_and_cleared_with_the_call
+  - tests/alerts/test_keyword_rules.py::test_the_polled_score_and_the_observed_score_agree_about_the_hits
+  - tests/alerts/test_keyword_rules.py::test_a_scorer_without_keywords_reports_none_and_matches_nothing
+  - tests/alerts/test_keyword_rules.py::test_the_score_payload_carries_the_hits_in_its_wire_shape
+  - tests/alerts/test_keyword_rules.py::test_min_samples_is_still_three
+  - tests/alerts/test_keyword_rules.py::test_raising_an_alert_outside_alert_rules_writes_one_event
+  - tests/alerts/test_keyword_rules.py::test_the_auto_action_alert_handler_turns_a_keyword_decision_into_an_event
+  - tests/alerts/test_keyword_rules.py::test_the_alert_handler_refuses_to_guess_a_tenant
+  - tests/alerts/test_keyword_rules.py::test_a_keyword_rule_can_be_created_through_the_api
+  - tests/alerts/test_keyword_rules.py::test_a_keyword_rule_without_keywords_is_refused
+  - tests/alerts/test_keyword_rules.py::test_params_on_a_non_keyword_rule_are_refused
+  - tests/alerts/test_keyword_rules.py::test_the_listing_publishes_the_keyword_metric_and_the_params
+  - tests/alerts/test_keyword_rules.py::test_patching_a_keyword_rule_to_an_empty_list_is_refused
+  - tests/alerts/test_keyword_rules.py::test_test_fire_samples_the_callers_words
+  - tests/api/test_alert_keyword_routes.py::test_the_live_score_reports_the_words_the_tenant_watches
+  - tests/api/test_alert_keyword_routes.py::test_an_agent_mentioning_the_word_does_not_count
+  - tests/api/test_alert_keyword_routes.py::test_hits_are_still_reported_before_there_is_enough_for_a_score
+  - tests/api/test_alert_keyword_routes.py::test_a_tenant_without_keyword_rules_gets_a_normal_score
+  - tests/api/test_alert_keyword_routes.py::test_one_broken_rule_does_not_stop_the_score
+  - tests/api/test_alert_keyword_routes.py::test_another_tenants_words_are_not_watched
+  - tests/api/test_alert_keyword_routes.py::test_a_disabled_rule_is_not_watched
+  - tests/api/test_alert_keyword_routes.py::test_the_evaluate_route_now_records_a_real_alert
+  - tests/api/test_alert_keyword_routes.py::test_evaluating_twice_does_not_page_twice
+  - tests/api/test_alert_keyword_routes.py::test_a_budget_of_two_still_pages_only_once
+  - tests/api/test_alert_keyword_routes.py::test_a_transfer_is_still_refused_rather_than_faked
+  - tests/api/test_alert_keyword_routes.py::test_the_run_is_visible_in_the_calls_auto_action_history
+  - tests/api/test_alert_keyword_routes.py::test_an_alert_rule_belonging_to_another_tenant_does_not_fire
+  - tests/api/test_alert_keyword_routes.py::test_evaluating_another_tenants_call_is_404
+- id: 64
+  name: "Language round-trip smoke test (an opt-in script that can only fail honest: matrix mode checks every locale routes to an STT model that documents it and a TTS engine with a voice, and reports ROUTABLE rather than MATCHED because no audio exists; --live synthesizes a fixture phrase with the engine the catalog routes to and transcribes it back with the catalog's STT model, scoring word recall and printing the transcript; a locale with no credentials reports the exact environment variables it needs and the process exits 2 when nothing was round-tripped, so an empty API key can never read as a pass; providers with no adapter are UNSUPPORTED rather than substituted, and ElevenLabs MP3 paired with Azure STT is named UNSUPPORTED_AUDIO_FORMAT instead of being sent and blamed on accuracy; the four HTTP adapters are asserted against MockTransport, so URL, headers and SSML are checked without a socket)"
+  status: LIVE
+  evidence_tier: LIVE_FAKE
+  provider_evidence: []
+  evidence_tests:
+  - tests/agent/test_language_smoke.py::test_normalisation_removes_punctuation_including_the_bengali_danda
+  - tests/agent/test_language_smoke.py::test_recall_is_a_multiset_over_the_expected_words
+  - tests/agent/test_language_smoke.py::test_verdict_never_turns_silence_into_a_match
+  - tests/agent/test_language_smoke.py::test_every_locale_in_the_catalog_has_a_fixture_phrase
+  - tests/agent/test_language_smoke.py::test_no_phrase_exists_for_a_locale_the_catalog_does_not_have
+  - tests/agent/test_language_smoke.py::test_an_unknown_locale_is_reported_rather_than_silently_skipped
+  - tests/agent/test_language_smoke.py::test_the_shipped_catalog_has_no_problems
+  - tests/agent/test_language_smoke.py::test_a_model_that_does_not_document_the_language_is_a_problem
+  - tests/agent/test_language_smoke.py::test_an_unknown_locale_in_the_catalog_check_is_named
+  - tests/agent/test_language_smoke.py::test_matrix_mode_is_routable_not_matched
+  - tests/agent/test_language_smoke.py::test_matrix_mode_exit_code_is_one_when_the_catalog_is_broken
+  - tests/agent/test_language_smoke.py::test_missing_credentials_names_the_variable
+  - tests/agent/test_language_smoke.py::test_env_view_reads_settings_then_the_environment
+  - tests/agent/test_language_smoke.py::test_adapters_are_only_built_for_configured_providers
+  - tests/agent/test_language_smoke.py::test_a_clean_round_trip_is_matched_and_exits_zero
+  - tests/agent/test_language_smoke.py::test_bengali_round_trip_uses_the_azure_voice
+  - tests/agent/test_language_smoke.py::test_a_half_heard_sentence_is_a_mismatch_and_exits_one
+  - tests/agent/test_language_smoke.py::test_a_transcription_failure_is_a_status_not_a_traceback
+  - tests/agent/test_language_smoke.py::test_silent_audio_from_the_synthesiser_is_a_failure
+  - tests/agent/test_language_smoke.py::test_no_credentials_exits_two_and_never_zero
+  - tests/agent/test_language_smoke.py::test_an_engine_with_no_adapter_is_unsupported_not_substituted
+  - tests/agent/test_language_smoke.py::test_mp3_cannot_be_sent_to_an_engine_that_only_reads_wav
+  - tests/agent/test_language_smoke.py::test_an_elevenlabs_locale_without_a_voice_says_so
+  - tests/agent/test_language_smoke.py::test_the_default_voice_is_named_in_the_detail
+  - tests/agent/test_language_smoke.py::test_a_locale_with_no_phrase_is_not_run_and_says_why
+  - tests/agent/test_language_smoke.py::test_the_json_report_is_machine_readable_and_carries_no_secrets
+  - tests/agent/test_language_smoke.py::test_the_table_shows_the_status_and_the_transcript
+  - tests/agent/test_language_smoke.py::test_elevenlabs_request_shape_and_response
+  - tests/agent/test_language_smoke.py::test_azure_tts_sends_ssml_with_the_voice_and_escapes_the_text
+  - tests/agent/test_language_smoke.py::test_deepgram_request_shape_and_transcript_extraction
+  - tests/agent/test_language_smoke.py::test_a_deepgram_response_without_a_transcript_raises
+  - tests/agent/test_language_smoke.py::test_azure_stt_reads_display_text_and_treats_no_match_as_silence
+  - tests/agent/test_language_smoke.py::test_an_http_error_from_a_provider_reaches_the_locale_as_a_status

@@ -120,15 +120,6 @@ class CallDirection(str, enum.Enum):
     OUTBOUND = "outbound"
 
 
-#: Where a call came in from (P12). Not a ``Enum()`` column: the value set is
-#: closed and short, and widening a PostgreSQL enum cannot run inside a
-#: transaction block. ``call_links``/web calls write ``web``, the WhatsApp voice
-#: handler writes ``whatsapp``, and everything with two dialled numbers is
-#: ``phone`` — stated by whoever creates the row, never inferred from the number
-#: format, because a WhatsApp call carries E.164 numbers too.
-CALL_CHANNELS = ("phone", "web", "whatsapp")
-
-
 class LeadStatus(str, enum.Enum):
     NEW = "new"
     QUEUED = "queued"
@@ -323,30 +314,6 @@ class AuditAction(str, enum.Enum):
     RESOURCE_SCOPE_DENIED = "resource_scope_denied"
     RESOURCE_EXPORTED = "resource_exported"
     PII_REDACTION_DISABLED = "pii_redaction_disabled"
-    # PART-1 / P0: a knowledge-collection source finished a sync pass and
-    # wrote documents. One line per pass, identifiers and counters only.
-    KNOWLEDGE_SOURCE_SYNCED = "knowledge_source_synced"
-    # PART-2/3/4/5 -- the trust layer. Detail carries ids, codes and outcomes;
-    # never a token, a PIN, an OTP or a receipt URL.
-    PROMISE_STATUS_CHANGED = "promise_status_changed"
-    RECEIPT_DRAFTED = "receipt_drafted"
-    RECEIPT_PUBLISHED = "receipt_published"
-    RECEIPT_BLOCKED = "receipt_blocked"
-    RECEIPT_OVERRIDE = "receipt_override"
-    RECEIPT_REVOKED = "receipt_revoked"
-    RECEIPT_CONFIRMED = "receipt_confirmed"
-    RECEIPT_CORRECTION_RESOLVED = "receipt_correction_resolved"
-    CLAIM_BLOCKED = "claim_blocked"
-    PUBLISH_BLOCKED_BY_TRUTH_GATE = "publish_blocked_by_truth_gate"
-    PAYMENT_LINK_CREATED = "payment_link_created"
-    PAYMENT_CONFIRMED = "payment_confirmed"
-    PAYMENT_VERIFICATION_FAILED = "payment_verification_failed"
-    # P11. A public call link is a spending authorisation, so minting, rotating
-    # and killing one is an audit event. Detail carries the slug id, the limits
-    # and the agent id -- never the slug itself in full, never a public key.
-    CALL_LINK_CREATED = "call_link_created"
-    CALL_LINK_ROTATED = "call_link_rotated"
-    CALL_LINK_DISABLED = "call_link_disabled"
 
 
 class Speaker(str, enum.Enum):
@@ -642,12 +609,6 @@ class Call(Base):
     direction: Mapped[CallDirection] = mapped_column(
         Enum(CallDirection), default=CallDirection.INBOUND
     )
-    #: ``phone`` | ``web`` | ``whatsapp`` (see ``CALL_CHANNELS``). Defaults to
-    #: ``phone`` so a Call built by an untouched code path keeps the meaning it
-    #: always had; the browser and WhatsApp writers set it explicitly.
-    channel: Mapped[str] = mapped_column(
-        String(16), default="phone", server_default="phone", nullable=False
-    )
     recording_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     lead_score: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 0-100
 
@@ -775,6 +736,8 @@ class CalendarProviderType(str, enum.Enum):
     GOOGLE_SERVICE_ACCOUNT = "google_service_account"
     MICROSOFT = "microsoft"
     CALCOM = "calcom"
+    CALENDLY = "calendly"  # P22: Calendly Scheduling API (POST /invitees), personal access token
+    ACUITY = "acuity"  # P22: Acuity Scheduling API v1, HTTP Basic (user ID : API key)
     INTERNAL = "internal"
 
 
@@ -1397,7 +1360,6 @@ class CrmProviderType(str, enum.Enum):
     HUBSPOT = "hubspot"
     JOBBER = "jobber"
     SALESFORCE = "salesforce"
-    ACTIVE_CAMPAIGN = "activecampaign"
     WEBHOOK = "webhook"
 
 

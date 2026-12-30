@@ -26,7 +26,14 @@ CATEGORIES = {
     "one_party": False,
     "unspecified": None,
 }
-STATES = frozenset({"unknown", "granted", "denied", "not_required"})
+STATES = frozenset({"unknown", "granted", "denied", "not_required", "disclosed"})
+
+#: States that prove the caller was *told* the call is recorded. ``granted`` and
+#: ``not_required`` imply it; ``disclosed`` is the weaker witness — the sentence
+#: was played, and nobody claims the caller answered anything. L3's bridge rule
+#: accepts all three and nothing else: ``unknown`` means nobody told them, and
+#: ``denied`` means they refused.
+BRIDGE_WITNESS_STATES = frozenset({"granted", "not_required", "disclosed"})
 
 
 def _now() -> datetime:
@@ -123,6 +130,50 @@ async def record(
     session.add(row)
     await session.flush()
     return row
+
+
+async def witness_for_call(session, call_id: uuid.UUID) -> RecordingConsent | None:
+    """The most recent consent fact recorded for one call, or ``None``.
+
+    "Most recent" rather than "any": a caller who first granted and later denied
+    has denied, and reading the newest row is the only reading that cannot be held
+    to a stale grant.
+    """
+    from sqlalchemy import select
+
+    return (
+        await session.execute(
+            select(RecordingConsent)
+            .where(RecordingConsent.call_id == call_id)
+            .order_by(RecordingConsent.recorded_at.desc(), RecordingConsent.id.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
+async def record_disclosure(
+    session,
+    *,
+    tenant_id: uuid.UUID,
+    call_id: uuid.UUID,
+    jurisdiction: str = "one_party",
+    source: str = "disclosure_played",
+) -> RecordingConsent:
+    """Record that the recording disclosure **was played** to this caller.
+
+    Deliberately distinct from a grant: under a two-party rule, telling someone is
+    not the same as their consenting, and ``evaluate("two_party", "disclosed")``
+    still refuses capture. What this row buys is the one thing a bridge needs —
+    evidence that the caller was warned before a third party joined the line.
+    """
+    return await record(
+        session,
+        tenant_id=tenant_id,
+        call_id=call_id,
+        jurisdiction=jurisdiction,
+        state="disclosed",
+        source=source,
+    )
 
 
 async def get_owned(session, tenant_id: uuid.UUID, consent_id: uuid.UUID) -> RecordingConsent:

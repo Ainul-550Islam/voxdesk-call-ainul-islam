@@ -186,20 +186,31 @@ def synthesize_operations_from_request(
         reasons.append(f"Switched voice to {new_voice}")
 
     # 3. LLM / Model changes
+    # A3: the ids this understood were retired upstream (gemini-2.0-flash on
+    # 2026-06-01, Groq's Llama ids on 2026-08-16), so a proposal asking for a
+    # model the platform actually runs matched nothing and silently did nothing.
     model_match = re.search(
-        r"\b(gpt-4o-mini|gpt-4o|gpt-4\.1-mini|gpt-4\.1|claude-3-5-sonnet|claude-3-5-haiku|claude-3-7-sonnet|llama-3\.3-70b-versatile|gemini-2\.0-flash)\b",
+        r"\b(gpt-4o-mini|gpt-4o|gpt-4\.1-mini|gpt-4\.1"
+        r"|claude-haiku-4-5|claude-sonnet-4-5|claude-3-5-sonnet|claude-3-5-haiku|claude-3-7-sonnet"
+        r"|openai/gpt-oss-120b|openai/gpt-oss-20b"
+        r"|gemini-3\.6-flash|gemini-3\.5-flash-lite)\b",
         text,
         re.IGNORECASE,
     )
     if model_match:
         new_model = model_match.group(1)
+        # "gpt-oss" is *Groq's* serve of OpenAI's open-weight models, so its ids
+        # start with "openai/" and must be routed to groq before the generic
+        # "openai" branch — otherwise the tenant's provider row and their model
+        # would disagree, which is exactly the silent drift the factory forbids.
+        lowered = new_model.lower()
         inferred_provider = (
             "anthropic"
-            if new_model.lower().startswith("claude")
+            if lowered.startswith("claude")
             else "groq"
-            if new_model.lower().startswith("llama")
+            if lowered.startswith("llama") or "gpt-oss" in lowered
             else "gemini"
-            if new_model.lower().startswith("gemini")
+            if lowered.startswith("gemini")
             else "openai"
         )
         cur_provider = str(base_snapshot.get("llm_provider") or "openai").lower()

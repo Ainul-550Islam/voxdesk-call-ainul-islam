@@ -17,6 +17,9 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.billing import service, webhooks
 from app.billing.base import (
@@ -53,6 +56,36 @@ from tests.conftest import FakeTransport, stripe_event, stripe_signature, subscr
 UTC = timezone.utc
 ALL_PROVIDERS = list(BillingProviderType)
 
+def _nagad_keys():
+    from functools import lru_cache
+
+    @lru_cache(maxsize=1)
+    def generate():
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        private_pem = key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ).decode()
+        public_pem = key.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        ).decode()
+        return private_pem, public_pem
+
+    return generate()
+
+
+def _nagad_private_pem() -> str:
+    return _nagad_keys()[0]
+
+
+def _nagad_public_pem() -> str:
+    return _nagad_keys()[1]
+
+
 _CONFIG = {
     BillingProviderType.STRIPE: BillingContextConfig(
         secret_key="sk_test_SECRET_KEY_VALUE",
@@ -63,7 +96,28 @@ _CONFIG = {
         return_url="https://app.test/back",
     ),
     BillingProviderType.MANUAL: BillingContextConfig(),
+    # F13: the Bangladesh rails. bKash needs app credentials plus a merchant login;
+    # Nagad needs an RSA key pair, generated once for this module because generating
+    # one per test would dominate the suite's runtime.
+    BillingProviderType.BKASH: BillingContextConfig(
+        success_url="https://app.test/ok",
+        extra={
+            "app_key": "bkash_app_key_VALUE",
+            "app_secret": "bkash_app_secret_VALUE",
+            "username": "01700000000",
+            "password": "bkash_password_VALUE",
+        },
+    ),
+    BillingProviderType.NAGAD: BillingContextConfig(
+        success_url="https://app.test/ok",
+        extra={
+            "merchant_id": "689876",
+            "merchant_private_key": _nagad_private_pem(),
+            "nagad_public_key": _nagad_public_pem(),
+        },
+    ),
 }
+
 
 
 def make_provider(provider: BillingProviderType) -> BillingProvider:
@@ -1133,6 +1187,8 @@ class TestBillingProviderContract:
             BillingCapability.PORTAL_SESSION: "create_portal_session",
             BillingCapability.VERIFY_WEBHOOK: "verify_webhook",
             BillingCapability.HEALTH_CHECK: "health_check",
+            # F13: a rail that declares a payment link must actually implement it.
+            BillingCapability.PAYMENT_LINK: "create_payment_link",
         }
         for capability, name in methods.items():
             if capability not in capabilities_of(provider):
@@ -1256,9 +1312,18 @@ class TestBillingProviderContract:
         An adapter is constructed with a config and nothing else, so it cannot
         reach another tenant -- a guarantee by construction rather than by
         discipline.
+
+        The assertion is about *handles*, not about the exact attribute set: F13's
+        bKash adapter legitimately caches its short-lived token on the instance, and
+        an exact-set check would forbid that while proving nothing about tenancy.
         """
         adapter = make_provider(provider)
-        assert set(vars(adapter)) == {"config"}
+        handle_types = (AsyncSession, Session, Connection, Engine)
+        assert not [
+            name for name, value in vars(adapter).items()
+            if isinstance(value, handle_types)
+        ]
+        assert "config" in vars(adapter)
 
     @pytest.mark.parametrize("provider", ALL_PROVIDERS)
     async def test_customer_creation_is_deterministic_for_reconciliation(
@@ -1269,6 +1334,9 @@ class TestBillingProviderContract:
         land?" — either by carrying an idempotency key or by being able to
         look the customer up.
         """
+        if BillingCapability.CREATE_CUSTOMER not in capabilities_of(provider):
+            pytest.skip(f"{provider.value} has no customer objects to reconcile")
+
         adapter = make_provider(provider)
         can_find = (
             getattr(type(adapter), "find_customer_by_tenant")

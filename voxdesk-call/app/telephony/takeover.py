@@ -16,11 +16,14 @@ Responsibilities:
 
 from __future__ import annotations
 
+import re
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 from xml.sax.saxutils import escape as xml_escape
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from twilio.twiml.voice_response import Connect, Dial, VoiceResponse
 
@@ -36,6 +39,25 @@ from app.telephony.providers.twilio import TwilioAdapter
 TAKEOVER_STARTED = "takeover_started"
 TAKEOVER_COMPLETED = "takeover_completed"
 TAKEOVER_FAILED = "takeover_failed"
+
+
+class BridgeConsentRequired(ValueError):
+    """A supervisor may not be bridged into a recorded call nobody was warned about.
+
+    A ``ValueError`` subclass on purpose: the live-monitoring route already maps
+    that to a 422 carrying the message, so the refusal reaches the operator
+    without a new exception branch in the API layer.
+    """
+
+    code = "takeover_consent_required"
+
+    def __init__(self, reason: str = "disclosure_not_played") -> None:
+        self.reason = reason
+        super().__init__(
+            "This call is being recorded and there is no record that the caller was "
+            f"told, so a supervisor cannot be bridged into it (reason: {reason}). "
+            "Play the recording disclosure for this call, or turn recording off."
+        )
 
 
 def _now() -> datetime:
@@ -311,6 +333,106 @@ async def _record_system_turn(
     await session.flush()
 
 
+# ===========================================================================
+# L3 — the bridge rule, for the supervisor's leg
+# ===========================================================================
+#
+# The same question the warm-transfer path asks, asked again here because a
+# supervisor being patched into a call is the same event from the caller's point
+# of view: another human is now on the line. Kept local rather than shared
+# (that duplication is a deliberate choice — this module must not depend on the
+# transfer service, which is what would make an import cycle).
+
+#: Shortest disclosure sentence we will accept as evidence. Anything shorter
+#: matches ordinary conversation and proves nothing.
+MIN_DISCLOSURE_CHARS = 20
+
+_WS = re.compile(r"[^\w\s]+", re.UNICODE)
+
+
+def _norm_for_match(text: str | None) -> str:
+    return " ".join(_WS.sub(" ", (text or "").lower()).split())
+
+
+async def _recording_is_on(session: AsyncSession | None, tenant: Tenant | None, call: Call) -> bool:
+    """Is this call being recorded, by tenant setting or by an existing row?"""
+    if tenant is not None and bool(getattr(tenant, "record_calls", False)):
+        return True
+    if session is None or getattr(call, "id", None) is None:
+        return False
+    from app.telephony.recording import CallRecording
+
+    existing = await session.scalar(
+        select(CallRecording.id)
+        .where(
+            CallRecording.call_id == call.id,
+            CallRecording.state.in_(("requested", "recording", "processing", "ready")),
+        )
+        .limit(1)
+    )
+    return existing is not None
+
+
+async def _bridge_allowed(
+    session: AsyncSession | None,
+    tenant: Tenant | None,
+    call: Call,
+    *,
+    tenant_id: uuid.UUID | None = None,
+) -> tuple[bool, str]:
+    """``(allowed, reason)`` for putting a supervisor on this line. Never raises."""
+    from app.telephony import consent as telephony_consent
+
+    if not await _recording_is_on(session, tenant, call):
+        return True, "recording_off"
+    if session is None or getattr(call, "id", None) is None:
+        # No way to look for a witness and no way to write one: refuse rather than
+        # assume the caller was told.
+        return False, "disclosure_not_played"
+
+    witness = await telephony_consent.witness_for_call(session, call.id)
+    if witness is not None:
+        state = (witness.state or "unknown").strip().lower()
+        if state in telephony_consent.BRIDGE_WITNESS_STATES:
+            return True, state
+        if state == "denied":
+            return False, "consent_denied"
+
+    # No row: did the agent actually say the sentence this tenant configured?
+    from app.telephony.recording_policy import effective
+
+    sentence = ""
+    try:
+        policy = await effective(
+            session, tenant, environment_id=getattr(call, "environment_id", None)
+        )
+        sentence = str(policy.get("disclosure_text") or "")
+    except Exception:  # a policy read must never block the refusal path
+        sentence = ""
+    sentence = sentence or str(getattr(tenant, "recording_disclaimer", "") or "")
+    wanted = _norm_for_match(sentence)
+    if len(wanted) >= MIN_DISCLOSURE_CHARS:
+        said = (
+            await session.execute(
+                select(Turn.text).where(
+                    Turn.call_id == call.id, Turn.speaker == Speaker.ASSISTANT
+                )
+            )
+        ).scalars()
+        if any(wanted in _norm_for_match(text) for text in said):
+            owner = tenant_id or getattr(call, "tenant_id", None)
+            if owner is not None:
+                await telephony_consent.record_disclosure(
+                    session,
+                    tenant_id=owner,
+                    call_id=call.id,
+                    jurisdiction=str(witness.jurisdiction if witness is not None else "one_party"),
+                    source="transcript_disclosure",
+                )
+            return True, "disclosure_heard"
+    return False, "disclosure_not_played"
+
+
 async def takeover(
     call: Call,
     supervisor_destination: str | None = None,
@@ -347,7 +469,29 @@ async def takeover(
         webrtc_client=webrtc_client,
         conference_name=conference_name,
     )
-    record_enabled = True if record is None else bool(record)
+    # L3: this used to default to `True`, so a supervisor joining a call that was
+    # never recorded silently STARTED recording it -- including the supervisor's
+    # own voice. Continuity is the only defensible default: record if the call is
+    # already being recorded, and leave it alone otherwise.
+    continuity = await _recording_is_on(session, tenant, call)
+    record_enabled = continuity if record is None else bool(record)
+
+    # L3: a supervisor is a third party on the line. If the call is (or is about
+    # to be) recorded, someone has to be able to show the caller was told.
+    if record_enabled:
+        allowed, refusal_reason = await _bridge_allowed(session, tenant, call)
+        if not allowed:
+            set_takeover_pending(call, False)
+            call.transfer_state = TransferState.NONE
+            await _record_system_turn(session, call, "Supervisor takeover refused: no disclosure.")
+            if session is not None:
+                await session.flush()
+            log.warning(
+                "takeover_refused",
+                reason=refusal_reason,
+                call_id=str(getattr(call, "id", "")),
+            )
+            raise BridgeConsentRequired(refusal_reason)
     effective_caller_id = caller_id or (
         phone.try_normalize(getattr(tenant, "twilio_number", None))
         if tenant is not None

@@ -3,6 +3,13 @@
 Formats ``whatsapp:+E164`` addresses, supports freeform session messages and
 Content API templates (``ContentSid`` / ``ContentVariables``), and validates
 ``X-Twilio-Signature`` HMAC-SHA1 webhook signatures.
+
+F6 adds voice notes in both directions. Inbound: ``MediaContentType{i}`` is read,
+so an audio attachment is surfaced as ``voice_note_url`` instead of being left in
+``media_urls`` for nobody to notice — a customer who *says* "stop" previously
+looked identical to one who said nothing. Outbound: ``send_voice_note`` sends an
+audio attachment with an explicit content type, because a ``MediaUrl`` pointing at
+an ``.ogg`` that Twilio cannot classify arrives as an unnamed file.
 """
 from __future__ import annotations
 
@@ -12,6 +19,7 @@ from typing import Any, Callable, Mapping
 from fastapi import Request
 
 from app.core.config import settings
+from app.messaging import voice_notes
 from app.messaging.channels.base import (
     ChannelAdapter,
     ChannelDeliveryError,
@@ -119,82 +127,30 @@ class TwilioWhatsAppAdapter(ChannelAdapter):
             raw_status=str(resp_body.get("status") or "queued"),
         )
 
-    async def send_voice_call_button(
+    async def send_voice_note(
         self,
         *,
         to_number: str,
-        content_sid: str | None = None,
+        audio_url: str,
         from_number: str | None = None,
-        template_variables: Mapping[str, Any] | None = None,
+        caption: str = "",
         channel_config: Mapping[str, Any] | None = None,
     ) -> OutboundMessageResult:
-        """Send the WhatsApp "Call now" button (P12).
+        """Send an audio attachment. ``audio_url`` must be publicly fetchable.
 
-        Meta will only carry a voice call button inside an approved content
-        template whose action type is ``VOICE_CALL``; there is no free-form
-        equivalent, so ``ContentSid`` is mandatory here and a missing SID is a
-        configuration error, never a silent fallback to a body-only message that
-        would arrive without a button.
+        Twilio fetches the URL itself, so this cannot be a local path or a signed
+        URL that expires before Twilio's download starts. An ``https`` URL is
+        required for the same reason.
         """
-        cfg = dict(channel_config or {})
-        sid = str(
-            content_sid
-            or cfg.get("voice_call_template_sid")
-            or settings.twilio_whatsapp_voice_template_sid
-            or ""
-        ).strip()
-        if not sid:
-            raise ChannelNotConfiguredError(
-                "No WhatsApp voice-call content template is configured, so the "
-                "\"Call now\" button cannot be sent.",
-                provider=self.provider,
-                channel_type=self.channel_type,
-                missing=["TWILIO_WHATSAPP_VOICE_TEMPLATE_SID"],
+        if not (audio_url or "").strip().lower().startswith("https://"):
+            raise ChannelDeliveryError(
+                "A voice note must be an https URL Twilio can fetch."
             )
         return await self.send_message(
             to_number=to_number,
             from_number=from_number,
-            body="",
-            template_sid=sid,
-            template_variables=template_variables,
-            channel_config=channel_config,
-        )
-
-    async def send_call_permission_request(
-        self,
-        *,
-        to_number: str,
-        content_sid: str | None = None,
-        from_number: str | None = None,
-        channel_config: Mapping[str, Any] | None = None,
-    ) -> OutboundMessageResult:
-        """Ask the consumer to allow a business-initiated call (P12).
-
-        The ``VOICE_CALL_REQUEST`` template does not need Meta approval, but it
-        may only carry that single action and may only be sent inside an active
-        conversation — the caller of this method is responsible for the session
-        window, and the reply arrives on the sender's messaging webhook as
-        ``Body=VOICE_CALL_REQUEST`` with ``ButtonPayload=ACCEPTED|REJECTED``.
-        """
-        cfg = dict(channel_config or {})
-        sid = str(
-            content_sid
-            or cfg.get("call_request_template_sid")
-            or settings.twilio_whatsapp_call_request_template_sid
-            or ""
-        ).strip()
-        if not sid:
-            raise ChannelNotConfiguredError(
-                "No WhatsApp call-permission template is configured.",
-                provider=self.provider,
-                channel_type=self.channel_type,
-                missing=["TWILIO_WHATSAPP_CALL_REQUEST_TEMPLATE_SID"],
-            )
-        return await self.send_message(
-            to_number=to_number,
-            from_number=from_number,
-            body="",
-            template_sid=sid,
+            body=caption,
+            media_urls=[audio_url.strip()],
             channel_config=channel_config,
         )
 
@@ -235,11 +191,18 @@ class TwilioWhatsAppAdapter(ChannelAdapter):
         to_e164 = normalize_e164(to_raw)
         kw, _ = classify_compliance_keyword(body)
         media: list[str] = []
+        media_types: list[str] = []
         num_media = int(payload.get("NumMedia") or 0)
         for idx in range(min(num_media, 10)):
             m_url = payload.get(f"MediaUrl{idx}")
             if m_url:
                 media.append(str(m_url))
+                media_types.append(
+                    voice_notes.normalize_content_type(
+                        str(payload.get(f"MediaContentType{idx}") or "")
+                    )
+                )
+        note = voice_notes.voice_note_from_payload(payload)
         return InboundMessageEvent(
             provider=self.provider,
             channel_type=self.channel_type,
@@ -250,5 +213,8 @@ class TwilioWhatsAppAdapter(ChannelAdapter):
             to_e164=to_e164,
             body=body,
             media_urls=media,
+            media_content_types=media_types,
+            voice_note_url=note.url if note else None,
+            voice_note_content_type=note.content_type if note else None,
             keyword=kw,
         )

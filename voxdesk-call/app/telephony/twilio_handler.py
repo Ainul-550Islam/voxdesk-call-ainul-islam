@@ -54,7 +54,7 @@ from app.integrations import crm
 from app.integrations.crm import hooks as crm_hooks
 from app.realtime import events as realtime_events
 from app.runtime.agent_config_resolver import resolve_runtime_config
-from app.telephony import call_state, e2e_guard, phone, transfer_service, whatsapp_voice
+from app.telephony import call_state, e2e_guard, phone, transfer_service
 from app.telephony.ivr import DEFAULT_FLOW, next_node, render_node
 from app.telephony.number_provisioning import find_tenant_for_called_number
 from app.telephony.stream_auth import (
@@ -360,6 +360,7 @@ async def incoming_call(
     CallSid: str = Form(...),
     From: str = Form(...),
     To: str = Form(...),
+    StirVerstat: str = Form(""),
     session: AsyncSession = Depends(get_session),
 ):
     from app.core.graceful_shutdown import is_draining
@@ -376,35 +377,6 @@ async def incoming_call(
     if not await _verify_twilio(request):
         return PlainTextResponse("forbidden", status_code=403)
 
-    # WhatsApp voice arrives on this same webhook with both legs prefixed
-    # (`whatsapp:+8801...`). Every lookup below -- tenant, contact, do-not-call,
-    # E2E allowlist -- must see the bare E.164, so the prefix is parsed off once,
-    # here, and the channel is decided once, here. See
-    # https://www.twilio.com/docs/voice/whatsapp-business-calling
-    try:
-        wa_from = whatsapp_voice.parse_whatsapp_address(From)
-        wa_to = whatsapp_voice.parse_whatsapp_address(To)
-    except whatsapp_voice.InvalidWhatsAppAddress:
-        # A `whatsapp:` address with no dialable number. Answering with TwiML
-        # (status 200) instead of 4xx matters: Twilio retries a 5xx, and this
-        # request can never succeed on a retry.
-        log.warning("call.whatsapp_address_invalid", from_=phone.redact(From), to=phone.redact(To))
-        malformed = VoiceResponse()
-        malformed.say("This WhatsApp call could not be connected. Please try again.")
-        malformed.hangup()
-        return PlainTextResponse(str(malformed), media_type="application/xml")
-
-    channel = (
-        whatsapp_voice.CHANNEL_WHATSAPP
-        if whatsapp_voice.is_whatsapp_call(
-            from_address=From, to_address=To
-        )
-        else whatsapp_voice.CHANNEL_PHONE
-    )
-    # The numbers the rest of the system reasons about: dialable E.164.
-    caller_number = wa_from or From
-    called_number = wa_to or To
-
     # BATCH06: route the signed contact-center-v2 branches (softphone agent /
     # customer legs, callbacks, consults) through their own handler. It is a
     # no-op for ordinary inbound calls (no ``cc2`` query param -> returns None),
@@ -418,12 +390,10 @@ async def incoming_call(
     if cc2_response is not None:
         return cc2_response
 
-    tenant = await find_tenant_for_called_number(session, called_number)
+    tenant = await find_tenant_for_called_number(session, To)
     if tenant is None:
         tenant = (
-            await session.execute(
-                select(Tenant).where(Tenant.twilio_number == called_number)
-            )
+            await session.execute(select(Tenant).where(Tenant.twilio_number == To))
         ).scalar_one_or_none()
 
     # Step 5 (scale-compliance): the real-call E2E guard. A no-op unless the
@@ -432,9 +402,7 @@ async def incoming_call(
     # so a refused caller can never create a session, stream, usage event, or
     # audit record. See app/telephony/e2e_guard.py.
     try:
-        e2e_ctx = e2e_guard.check_inbound(
-            settings, from_number=caller_number, to_number=called_number, tenant=tenant
-        )
+        e2e_ctx = e2e_guard.check_inbound(settings, from_number=From, to_number=To, tenant=tenant)
     except e2e_guard.E2ERejected as exc:
         log.warning(
             "call.e2e_rejected_hangup",
@@ -457,6 +425,28 @@ async def incoming_call(
         response.hangup()
         return PlainTextResponse(str(response), media_type="application/xml")
 
+    # P20 spam shield. A blocked call is rejected here: no Call row, no stream token, no
+    # agent, no voice. <Reject/> is not billed by Twilio. Runs before call creation so a
+    # blocked caller leaves nothing behind except the screening event.
+    from app.spam import shield as spam_shield
+
+    verdict = await spam_shield.screen_inbound(
+        session,
+        tenant_id=tenant.id,
+        call_sid=CallSid,
+        from_number=From,
+        to_number=To,
+        stir_verstat=StirVerstat,
+    )
+    if verdict.blocked:
+        await session.commit()
+        log.warning("call.spam_blocked", call_sid=CallSid, rule=verdict.rule, from_=phone.redact(From))
+        rejected = VoiceResponse()
+        rejected.reject(reason="rejected")
+        return PlainTextResponse(str(rejected), media_type="application/xml")
+    if verdict.decision == "flagged":
+        log.info("call.spam_flagged", call_sid=CallSid, rule=verdict.rule)
+
     # Idempotent call creation: Twilio may re-deliver /voice for the same
     # CallSid (network retry). The unique index on call_sid already prevents a
     # duplicate row, but the naive insert turned that into a 500 and another
@@ -470,10 +460,9 @@ async def incoming_call(
         call = Call(
             tenant_id=tenant.id,
             call_sid=CallSid,
-            from_number=caller_number,
-            to_number=called_number,
+            from_number=From,
+            to_number=To,
             status=CallStatus.IN_PROGRESS,
-            channel=channel,
         )
         session.add(call)
         try:
@@ -533,9 +522,8 @@ async def incoming_call(
     response.append(connect)
     log.info(
         "call.incoming",
-        channel=channel,
-        from_=phone.redact(caller_number),
-        to=phone.redact(called_number),
+        from_=phone.redact(From),
+        to=phone.redact(To),
         tenant=tenant.name,
         call_sid=CallSid,
         agent_id=str(call.agent_id) if (call and call.agent_id) else None,

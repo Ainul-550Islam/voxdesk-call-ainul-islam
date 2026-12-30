@@ -10,8 +10,6 @@ def bootstrap() -> dict[str, object]:
     from app.services import post_call_analysis_service  # noqa: F401 - analysis.backfill
     from app.services import post_call_workflow  # noqa: F401 - workflow.execution
     from app.qa import auto_review  # noqa: F401 - QA_AUTO_REVIEW
-    from app.knowledge import sync_jobs  # noqa: F401 - registers KNOWLEDGE_SOURCE_SYNC
-    from app.trust import jobs as trust_jobs  # noqa: F401 - registers PROMISE_* and RECEIPT_SEND
     from app.telephony import post_call  # noqa: F401 - registers POST_CALL
     from app.telephony import callback_dlq  # noqa: F401 - registers TELEPHONY_CALLBACK
     from app.deployment import runtime as deployment_runtime  # noqa: F401 - registers deployment handler
@@ -26,6 +24,9 @@ def bootstrap() -> dict[str, object]:
     # BATCH07:platform_v2_jobs — the WFM, white-label, and mobile enqueue sites
     # use the same durable worker, retry budget, lease, and dead-letter path.
     from app.platform_v2 import jobs as _platform_v2_jobs  # noqa: F401 - registers Batch 07 handlers
+    # P18 (Part 5): website instant setup reads a site into a draft (SITE_SETUP).
+    from app.onboarding import jobs as _onboarding_jobs  # noqa: F401 - registers SITE_SETUP, SELFTEST_RUN
+    from app.digest import jobs as _digest_jobs  # noqa: F401 - registers CALL_DIGEST
     return {name: handler_for(name) for name in registered_job_types() if handler_for(name) is not None}
 
 

@@ -14,9 +14,11 @@ def _tenant(**kw):
     return SimpleNamespace(**base)
 
 
-def test_all_three_providers_have_presets():
+def test_every_supported_provider_has_a_preset():
+    """A provider without a preset cannot be named in FALLBACK_PRESETS, so
+    `select_for_use` would KeyError the first time it was reached."""
     providers = {c.provider for c in PRESETS.values()}
-    assert providers == {"openai", "anthropic", "google"}
+    assert providers == set(llm_factory.SUPPORTED_PROVIDERS)
 
 
 def test_preset_fast_is_openai():
@@ -81,7 +83,7 @@ def test_all_presets_are_low_latency():
 # (`api_key`) LLMChoice never had: every construction raised TypeError.
 
 SENTINEL_KEY = "sk-test-sentinel-key-never-a-real-credential"
-KEY_SETTINGS = ("openai_api_key", "anthropic_api_key", "google_api_key")
+KEY_SETTINGS = ("openai_api_key", "anthropic_api_key", "google_api_key", "groq_api_key")
 
 
 def _clear_keys(monkeypatch) -> None:
@@ -173,16 +175,20 @@ def test_select_for_use_keeps_the_requested_provider_when_it_has_a_key(monkeypat
 
 
 def test_select_for_use_falls_back_to_a_configured_provider(monkeypatch):
+    # A3: falling back onto a *paid* provider is opt-in; the free-tier-only
+    # default is asserted in tests/agent/test_llm_cost_policy.py.
+    monkeypatch.setattr(llm_factory.settings, "allow_paid_llm_fallback", True)
     _clear_keys(monkeypatch)
     _set_key(monkeypatch, "google_api_key")
 
     choice = llm_factory.select_for_use(resolve(_tenant(llm_preset="fast")))   # wants openai
 
-    assert (choice.provider, choice.model) == ("google", "gemini-2.0-flash")
+    assert (choice.provider, choice.model) == ("google", PRESETS["cheap"].model)
 
 
 def test_the_text_and_voice_fallbacks_agree(monkeypatch):
     """The same inputs must not produce different models on the two paths."""
+    monkeypatch.setattr(llm_factory.settings, "allow_paid_llm_fallback", True)   # A3: opt-in
     _clear_keys(monkeypatch)
     _set_key(monkeypatch, "anthropic_api_key")
 

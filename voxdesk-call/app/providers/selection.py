@@ -23,23 +23,25 @@ from dataclasses import dataclass
 PRESETS: dict[str, tuple[str, str]] = {
     "fast": ("openai", "gpt-4o-mini"),
     "natural": ("anthropic", "claude-haiku-4-5"),
-    "cheap": ("google", "gemini-2.0-flash"),
+    "cheap": ("google", "gemini-3.5-flash-lite"),
+    "free": ("groq", "openai/gpt-oss-20b"),
     "smart": ("anthropic", "claude-sonnet-4-5"),
 }
 
 #: Mirror of ``llm_factory.SUPPORTED_PROVIDERS``.
-SUPPORTED_PROVIDERS = ("openai", "anthropic", "google", "custom_ws")
+SUPPORTED_PROVIDERS = ("openai", "anthropic", "google", "groq")
 
 #: Mirror of ``llm_factory.FALLBACK_ORDER`` — the order providers are tried
 #: when the requested one has no key.
-FALLBACK_ORDER = ["openai", "anthropic", "google"]
+FALLBACK_ORDER = ["openai", "anthropic", "google", "groq"]
 
 #: The default model used when falling back to a provider (mirrors the
 #: ``PRESETS`` lookup inside ``build_llm``).
 FALLBACK_MODELS = {
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-4-5",
-    "google": "gemini-2.0-flash",
+    "google": "gemini-3.5-flash-lite",
+    "groq": "openai/gpt-oss-20b",
 }
 
 

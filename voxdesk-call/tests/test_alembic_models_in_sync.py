@@ -150,8 +150,7 @@ def _registered_tables() -> frozenset[str]:
 
 def test_there_is_exactly_one_head():
     heads = _script_directory().get_heads()
-    # 0098-0101 are the trust layer (promises, receipts, claim checks, payments).
-    assert heads == ["0103_call_channel"], heads
+    assert heads == ["0097_booking_providers"], heads  # P22 added 0097 (P18 0093, P19 0094, P20 0095, P21 0096)
 
 
 def test_the_history_is_a_single_linear_chain():

@@ -51,7 +51,7 @@ from app.db.models import (
     TransferState,
     Turn,
 )
-from app.telephony import call_state, phone, whatsapp_voice
+from app.telephony import call_state, phone
 from app.telephony.provider import TelephonyProvider, get_provider
 from app.telephony.transfer import transfer_twiml, transfer_whisper_url
 
@@ -85,16 +85,15 @@ INFERRED_PREFIX = "inferred: "
 #: logs and tests can distinguish "no number configured" from "Twilio 500".
 class TransferError(str, enum.Enum):
     NO_DESTINATION = "no_destination"
-    #: A WhatsApp caller cannot be bridged to a public phone line (P12). Meta's
-    #: platform refuses the leg, so the refusal is ours to make — see
-    #: `app.telephony.whatsapp_voice`.
-    PSTN_NOT_ALLOWED = "pstn_not_allowed"
     INVALID_DESTINATION = "invalid_destination"
     COUNTRY_NOT_ALLOWED = "country_not_allowed"
     CALL_ALREADY_ENDED = "call_already_ended"
     CALL_NOT_TRANSFERABLE = "call_not_transferable"
     PROVIDER_ERROR = "provider_error"
     TENANT_MISMATCH = "tenant_mismatch"
+    #: L3: recording is on for this call and nobody can show the caller was told
+    #: before a human was bridged into the line.
+    CONSENT_REQUIRED = "consent_required"
 
 
 @dataclass(frozen=True)
@@ -149,13 +148,6 @@ def transfer_available(tenant: Tenant, call: Call) -> bool:
     """
     if not phone.is_valid(tenant.escalation_number):
         return False
-    # A WhatsApp caller cannot be bridged to a public phone line: Meta rejects
-    # the leg, so offering the tool here would have the agent promise a transfer
-    # it cannot deliver. The escalation ladder stays for browser and phone calls.
-    if whatsapp_voice.refusal_kind(
-        getattr(call, "channel", None), tenant.escalation_number
-    ):
-        return False
     if call_state.is_terminal(call.status):
         return False
     # Kept as an explicit ladder rather than a single boolean expression:
@@ -180,6 +172,161 @@ def resolve_destination(
         return phone.normalize(raw), None
     except phone.InvalidPhoneNumber:
         return None, TransferError.INVALID_DESTINATION
+
+
+# ===========================================================================
+# L3 — may a third party be bridged into this call?
+# ===========================================================================
+#
+# A warm transfer ends with a human, the caller and (until the AI detaches) the
+# agent all on one line, and the recording the tenant switched on keeps running
+# through it. Under a two-party rule the caller has to know that before somebody
+# else joins. Nothing enforced that: `initiate_warm_transfer` dialled and
+# `complete_warm_transfer` bridged, whatever the consent table said.
+#
+# The rule below is deliberately not the recording rule. Recording asks "may we
+# capture?" (``consent.evaluate``, category-aware). Bridging asks "was this
+# caller warned?" — and that question is answerable even under a one-party rule.
+#
+# Three outcomes, no fourth:
+#
+#   recording off            -> allowed ("recording_off"): there is nothing to disclose
+#   witness present          -> allowed (the witness state)
+#   disclosure sentence said -> allowed, and the witness is written down
+#   otherwise                -> refused ("disclosure_not_played")
+#
+# Refusing is not the same as failing: the caller stays with the AI, the human's
+# phone is never dialled, and the reason is on the call row.
+
+#: Shortest disclosure sentence we will look for in the transcript. Shorter text
+#: ("recorded") would match almost any conversation and prove nothing.
+MIN_DISCLOSURE_CHARS = 20
+
+_NORMALISE = re.compile(r"[^\w\s]+", re.UNICODE)
+
+
+def _norm_for_match(text: str | None) -> str:
+    return " ".join(_NORMALISE.sub(" ", (text or "").lower()).split())
+
+
+async def _recording_is_on(session: AsyncSession, tenant: Tenant, call: Call) -> bool:
+    """Is this call being recorded, by tenant setting or by an existing row?"""
+    from app.telephony.recording import CallRecording
+
+    if bool(getattr(tenant, "record_calls", False)):
+        return True
+    existing = await session.scalar(
+        select(CallRecording.id)
+        .where(
+            CallRecording.call_id == call.id,
+            CallRecording.state.in_(("requested", "recording", "processing", "ready")),
+        )
+        .limit(1)
+    )
+    return existing is not None
+
+
+async def _disclosure_sentence(session: AsyncSession, tenant: Tenant, call: Call) -> str:
+    """The sentence this tenant configured, policy first, then the tenant default."""
+    from app.telephony.recording_policy import effective
+
+    try:
+        policy = await effective(session, tenant, environment_id=getattr(call, "environment_id", None))
+        text = str(policy.get("disclosure_text") or "")
+    except Exception:  # a policy read must never block a transfer decision
+        text = ""
+    return text or str(getattr(tenant, "recording_disclaimer", "") or "")
+
+
+async def _disclosure_heard(session: AsyncSession, tenant: Tenant, call: Call) -> bool:
+    """Did the agent actually say the disclosure to this caller?"""
+    wanted = _norm_for_match(await _disclosure_sentence(session, tenant, call))
+    if len(wanted) < MIN_DISCLOSURE_CHARS:
+        # No usable sentence configured: we cannot claim anyone was told.
+        return False
+    rows = (
+        await session.execute(
+            select(Turn.text).where(
+                Turn.call_id == call.id,
+                Turn.speaker == Speaker.ASSISTANT,
+            )
+        )
+    ).scalars()
+    return any(wanted in _norm_for_match(text) for text in rows)
+
+
+async def bridge_allowed(
+    session: AsyncSession, tenant: Tenant, call: Call
+) -> tuple[bool, str]:
+    """``(allowed, reason)`` for bridging a human into this call. Never raises."""
+    from app.telephony import consent as telephony_consent
+
+    if not await _recording_is_on(session, tenant, call):
+        return True, "recording_off"
+    witness = await telephony_consent.witness_for_call(session, call.id)
+    if witness is not None:
+        state = (witness.state or "unknown").strip().lower()
+        if state in telephony_consent.BRIDGE_WITNESS_STATES:
+            return True, state
+        if state == "denied":
+            return False, "consent_denied"
+    if await _disclosure_heard(session, tenant, call):
+        # Write down what we found, so the next decision does not rescan the
+        # transcript and an auditor can see when it was established.
+        await telephony_consent.record_disclosure(
+            session,
+            tenant_id=tenant.id,
+            call_id=call.id,
+            jurisdiction=str(
+                (witness.jurisdiction if witness is not None else "") or "one_party"
+            ),
+            source="transcript_disclosure",
+        )
+        return True, "disclosure_heard"
+    return False, "disclosure_not_played"
+
+
+async def _warm_destination_country_allowed(
+    session: AsyncSession, tenant: Tenant, call: Call, destination: str
+) -> TransferError | None:
+    """Country policy for a warm-transfer destination. ``None`` means allowed.
+
+    The cold path grew this check in PART 13 and the warm path did not inherit it,
+    which is the kind of gap that only shows up when a tenant's regulator asks why
+    a Dhaka clinic dialled a US premium number from a warm transfer.
+    """
+    if not destination.startswith("+"):
+        return None
+    from app.db.telephony_models import TelephonyPhoneNumber
+    from app.telephony.country_policy import decide_for_session
+
+    source_number_id = await session.scalar(
+        select(TelephonyPhoneNumber.id)
+        .where(
+            TelephonyPhoneNumber.tenant_id == tenant.id,
+            TelephonyPhoneNumber.e164_number == call.from_number,
+        )
+        .limit(1)
+    )
+    decision = await decide_for_session(
+        session,
+        tenant.id,
+        destination,
+        stage="transfer",
+        number_id=str(source_number_id) if source_number_id is not None else None,
+        agent_id=str(call.agent_id) if call.agent_id is not None else None,
+    )
+    if decision.allowed:
+        return None
+    log.warning(
+        "transfer_failed",
+        reason="country_policy_denied",
+        country=decision.country,
+        matched_scope=decision.matched_scope,
+        call_id=str(call.id),
+        mode="warm",
+    )
+    return TransferError.COUNTRY_NOT_ALLOWED
 
 
 async def add_system_event(session: AsyncSession, call: Call, text: str) -> Turn | None:
@@ -296,23 +443,6 @@ async def request_transfer(
         log.warning("transfer_failed", reason=dest_error.value, **log_ctx)
         await session.commit()
         return _fail_result(dest_error, call.transfer_state)
-
-    refusal = whatsapp_voice.refusal_kind(getattr(call, "channel", None), destination)
-    if refusal is not None:
-        # Recorded, not thrown away: the call row says why nobody was dialled,
-        # and the caller hears an offer of a callback instead of silence.
-        await _record_failure(
-            session, call, TransferError.PSTN_NOT_ALLOWED.value, error=TransferError.PSTN_NOT_ALLOWED
-        )
-        log.warning("transfer_failed", reason=refusal, channel="whatsapp", **log_ctx)
-        await session.commit()
-        return TransferResult(
-            outcome=TransferOutcome.TRANSFER_FAILED,
-            message=whatsapp_voice.pstn_transfer_refusal(getattr(tenant, "language", None)),
-            state=call.transfer_state,
-            error=TransferError.PSTN_NOT_ALLOWED,
-            destination=None,
-        )
 
     if destination.startswith("+"):
         from app.db.telephony_models import TelephonyPhoneNumber
@@ -739,6 +869,37 @@ async def initiate_warm_transfer(
         await session.commit()
         return {"ok": False, "error": (dest_error or TransferError.NO_DESTINATION).value}
 
+    # L3: the cold path has checked the country since PART 13; this one never did,
+    # so a warm transfer could dial a number the tenant is not allowed to call.
+    country = await _warm_destination_country_allowed(session, tenant, call, destination)
+    if country is not None:
+        await _record_failure(
+            session, call, "country_policy_denied", error=TransferError.COUNTRY_NOT_ALLOWED
+        )
+        await session.commit()
+        return {"ok": False, "error": country.value, "destination": phone.redact(destination)}
+
+    # L3: refuse *before* dialling. A human whose phone rings for a bridge that
+    # will be refused is a worse outcome than never ringing.
+    allowed, consent_reason = await bridge_allowed(session, tenant, call)
+    if not allowed:
+        await _record_failure(
+            session, call, TransferError.CONSENT_REQUIRED.value, error=TransferError.CONSENT_REQUIRED
+        )
+        await session.commit()
+        log.warning(
+            "warm_transfer_refused",
+            reason=consent_reason,
+            call_id=str(call.id),
+            tenant_id=str(tenant.id),
+        )
+        return {
+            "ok": False,
+            "error": TransferError.CONSENT_REQUIRED.value,
+            "reason": consent_reason,
+            "message": _CALLER_MESSAGE[TransferOutcome.TRANSFER_FAILED],
+        }
+
     adapter = telephony_adapter or SimulatedTelephonyAdapter()
     conference_name = f"voxdesk-warm-{call.id}"
     briefing_text = build_warm_transfer_briefing(
@@ -826,6 +987,30 @@ async def complete_warm_transfer(
     ctx = dict(call.transfer_context or {})
     warm_meta = dict(ctx.get("warm_transfer") or {})
     conference_name = warm_meta.get("conference_name") or f"voxdesk-warm-{call.id}"
+
+    # L3: this is the call that actually puts two parties on one line, so it is
+    # the one that cannot be delegated to the earlier check. The state may have
+    # changed between the two requests (the tenant switched recording on, or the
+    # caller denied at the IVR).
+    tenant = await session.get(Tenant, call.tenant_id)
+    if tenant is not None:
+        allowed, reason = await bridge_allowed(session, tenant, call)
+        if not allowed:
+            warm_meta["status"] = "bridge_refused"
+            warm_meta["refused_reason"] = reason
+            ctx["warm_transfer"] = warm_meta
+            call.transfer_context = ctx
+            await session.commit()
+            log.warning("warm_transfer_bridge_refused", reason=reason, call_id=str(call.id))
+            return {
+                "ok": False,
+                "error": TransferError.CONSENT_REQUIRED.value,
+                "reason": reason,
+                "call_id": str(call.id),
+                "mode": "warm",
+                "caller_hold": bool(warm_meta.get("caller_hold", True)),
+                "message": _CALLER_MESSAGE[TransferOutcome.TRANSFER_FAILED],
+            }
 
     bridge_res = await adapter.complete_conference_bridge(
         external_id=call.call_sid,

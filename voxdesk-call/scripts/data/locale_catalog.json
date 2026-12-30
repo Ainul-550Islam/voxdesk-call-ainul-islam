@@ -1,0 +1,272 @@
+{
+  "schema": 1,
+  "purpose": "Curated half of app/core/languages.json: everything that is a product decision rather than a provider fact. The provider half (which model documents which language) lives in provider_languages.json. scripts/build_language_catalog.py merges the two.",
+  "default": "en-US",
+  "stt_preference": [
+    "deepgram",
+    "azure"
+  ],
+  "stt_models": {
+    "deepgram": {
+      "nova-3": {
+        "supports_keyterm": true,
+        "supports_keywords": false,
+        "filler_words": true,
+        "source": "https://developers.deepgram.com/docs/models-languages-overview"
+      },
+      "nova-2": {
+        "supports_keyterm": false,
+        "supports_keywords": true,
+        "filler_words": true,
+        "source": "https://developers.deepgram.com/docs/models-languages-overview"
+      }
+    },
+    "azure": {
+      "default": {
+        "supports_keyterm": false,
+        "supports_keywords": true,
+        "filler_words": false,
+        "source": "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support",
+        "model_id_note": "registry model id for azure STT is 'default'"
+      }
+    }
+  },
+  "locales": {
+    "en-US": {
+      "name": "English (US)",
+      "native": "English",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "dollars",
+      "filler_words": true,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2",
+        "language": "en",
+        "voice": null
+      }
+    },
+    "en-GB": {
+      "name": "English (UK)",
+      "native": "English",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "pounds",
+      "filler_words": true,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2",
+        "language": "en",
+        "voice": null
+      }
+    },
+    "en-AU": {
+      "name": "English (Australia)",
+      "native": "English",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "dollars",
+      "filler_words": true,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2",
+        "language": "en",
+        "voice": null
+      }
+    },
+    "es-US": {
+      "name": "Spanish (US)",
+      "native": "Español",
+      "rtl": false,
+      "meridiem": [
+        "de la mañana",
+        "de la tarde"
+      ],
+      "currency_word": "dollars",
+      "filler_words": false,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "es",
+        "voice": null
+      }
+    },
+    "es-MX": {
+      "name": "Spanish (Mexico)",
+      "native": "Español",
+      "rtl": false,
+      "meridiem": [
+        "de la mañana",
+        "de la tarde"
+      ],
+      "currency_word": "pesos",
+      "filler_words": false,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "es",
+        "voice": null
+      }
+    },
+    "fr-FR": {
+      "name": "French",
+      "native": "Français",
+      "rtl": false,
+      "meridiem": [
+        "du matin",
+        "de l'après-midi"
+      ],
+      "currency_word": "euros",
+      "filler_words": false,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "fr",
+        "voice": null
+      }
+    },
+    "de-DE": {
+      "name": "German",
+      "native": "Deutsch",
+      "rtl": false,
+      "meridiem": [
+        "Uhr vormittags",
+        "Uhr nachmittags"
+      ],
+      "currency_word": "euros",
+      "filler_words": false,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "de",
+        "voice": null
+      }
+    },
+    "pt-BR": {
+      "name": "Portuguese (Brazil)",
+      "native": "Português",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "reais",
+      "filler_words": false,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "pt",
+        "voice": null
+      }
+    },
+    "it-IT": {
+      "name": "Italian",
+      "native": "Italiano",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "euros",
+      "filler_words": false,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "it",
+        "voice": null
+      }
+    },
+    "nl-NL": {
+      "name": "Dutch",
+      "native": "Nederlands",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "euros",
+      "filler_words": false,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "nl",
+        "voice": null
+      }
+    },
+    "hi-IN": {
+      "name": "Hindi",
+      "native": "हिन्दी",
+      "rtl": false,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "rupees",
+      "filler_words": false,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "hi",
+        "voice": null
+      }
+    },
+    "ar-AE": {
+      "name": "Arabic",
+      "native": "العربية",
+      "rtl": true,
+      "meridiem": [
+        "A M",
+        "P M"
+      ],
+      "currency_word": "dirhams",
+      "filler_words": false,
+      "tts": {
+        "provider": "elevenlabs",
+        "model": "eleven_flash_v2_5",
+        "language": "ar",
+        "voice": null
+      }
+    },
+    "bn-BD": {
+      "name": "Bengali (Bangladesh)",
+      "native": "বাংলা",
+      "rtl": false,
+      "meridiem": [
+        "সকাল",
+        "বিকাল"
+      ],
+      "currency_word": "taka",
+      "filler_words": false,
+      "tts": {
+        "provider": "azure",
+        "model": "bn-BD-NabanitaNeural",
+        "language": "bn-BD",
+        "voice": "bn-BD-NabanitaNeural",
+        "voice_male": "bn-BD-PradeepNeural"
+      },
+      "tts_fallback": [
+        {
+          "provider": "elevenlabs",
+          "model": "eleven_v3",
+          "language": "bn",
+          "voice": null
+        },
+        {
+          "provider": "google",
+          "model": "bn-IN-Wavenet-A",
+          "language": "bn-IN",
+          "voice": "bn-IN-Wavenet-A"
+        }
+      ]
+    }
+  }
+}

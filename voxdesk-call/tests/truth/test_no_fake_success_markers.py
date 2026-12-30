@@ -46,9 +46,12 @@ def test_junit_uses_exact_node_identity_and_failure_dominates_retries(tmp_path):
 def test_manifest_has_all_features_and_no_unsupported_live_claim():
     import yaml
     manifest = yaml.safe_load(Path('tests/truth/feature_manifest.yaml').read_text())
+    # Contiguity from 1 rather than a literal count: the guard exists so an id
+    # cannot be silently deleted or duplicated, and a hardcoded "43" rots every
+    # time a real feature is added (it had, at 44-48).
     ids = [feature['id'] for feature in manifest['features']]
+    assert ids == sorted(set(ids)), 'feature ids must be unique and ordered'
     assert ids == list(range(1, len(ids) + 1)), 'feature ids must be contiguous from 1'
-    assert len(manifest['features']) >= 43
     assert next(f for f in manifest['features'] if f['id'] == 13)['status'] == 'PARTIAL'
     for feature in manifest['features']:
         assert feature['status'] in {'LIVE', 'API_ONLY', 'PLANNED', 'NOT_CONFIGURED', 'PARTIAL'}

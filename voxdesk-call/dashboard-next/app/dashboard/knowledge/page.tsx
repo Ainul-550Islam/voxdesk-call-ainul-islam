@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { formatDateTime, titleCase } from "@/lib/format";
 import type {
   DocumentListResponse,
+  KnowledgeGap,
+  KnowledgeGapListResponse,
+  KnowledgeGapSummary,
   KnowledgeStats,
   SearchResponse,
 } from "@/lib/types";
@@ -17,6 +20,11 @@ export default function KnowledgePage() {
   const [results, setResults] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
+  // F16 — the questions nobody could answer.
+  const [gaps, setGaps] = useState<KnowledgeGapListResponse | null>(null);
+  const [gapSummary, setGapSummary] = useState<KnowledgeGapSummary | null>(null);
+  const [gapStatus, setGapStatus] = useState<"open" | "all">("open");
+  const [busyGap, setBusyGap] = useState<string | null>(null);
 
   useEffect(() => {
     if (!getToken()) return;
@@ -36,6 +44,45 @@ export default function KnowledgePage() {
       cancelled = true;
     };
   }, []);
+
+  // Gaps load separately: a tenant on an older API build still gets documents,
+  // and a gap-endpoint failure must not blank the page.
+  const loadGaps = useCallback(async (status: "open" | "all") => {
+    try {
+      const [listing, summary] = await Promise.all([
+        api.knowledgeGaps(status),
+        api.knowledgeGapSummary(),
+      ]);
+      setGaps(listing);
+      setGapSummary(summary);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load unanswered questions");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!getToken()) return;
+    void loadGaps("open");
+  }, [loadGaps]);
+
+  async function changeGapStatus(gap: KnowledgeGap, status: "resolved" | "dismissed") {
+    setBusyGap(gap.id);
+    setError(null);
+    try {
+      await api.setKnowledgeGapStatus(gap.id, status);
+      await loadGaps(gapStatus);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update the question");
+    } finally {
+      setBusyGap(null);
+    }
+  }
+
+  async function toggleGapStatus() {
+    const next = gapStatus === "open" ? "all" : "open";
+    setGapStatus(next);
+    await loadGaps(next);
+  }
 
   async function runSearch(event: React.FormEvent) {
     event.preventDefault();
@@ -99,6 +146,81 @@ export default function KnowledgePage() {
           )}
         </section>
       ) : null}
+
+      <section className="card">
+        <div className="hit-head">
+          <h2>Unanswered questions</h2>
+          <button type="button" onClick={() => void toggleGapStatus()}>
+            {gapStatus === "open" ? "Show all" : "Show open only"}
+          </button>
+        </div>
+        <p className="muted">
+          What callers asked and the agent could not answer. The text is redacted
+          before it is stored — no phone number, e-mail, card or SSN reaches this
+          list — and the same question asked twice is one row with a count.
+        </p>
+        {gapSummary ? (
+          <p className="muted">
+            {gapSummary.open_total} open · {gapSummary.asked_total} times asked
+          </p>
+        ) : null}
+        {!gaps || gaps.gaps.length === 0 ? (
+          <div className="empty">
+            Nothing unanswered. Every question so far was covered by the documents.
+          </div>
+        ) : (
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Data table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Question</th>
+                  <th>Asked</th>
+                  <th>Status</th>
+                  <th>Last asked</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {gaps.gaps.map((gap) => (
+                  <tr key={gap.id}>
+                    <td>{gap.question}</td>
+                    <td>{gap.occurrences}</td>
+                    <td>
+                      <span className={`badge ${gap.status}`}>{titleCase(gap.status)}</span>
+                    </td>
+                    <td>{formatDateTime(gap.last_seen_at)}</td>
+                    <td>
+                      {gap.status === "open" ? (
+                        <>
+                          <button
+                            type="button"
+                            className="primary"
+                            disabled={busyGap === gap.id}
+                            onClick={() => void changeGapStatus(gap, "resolved")}
+                          >
+                            Mark answered
+                          </button>{" "}
+                          <button
+                            type="button"
+                            disabled={busyGap === gap.id}
+                            onClick={() => void changeGapStatus(gap, "dismissed")}
+                          >
+                            Dismiss
+                          </button>
+                        </>
+                      ) : (
+                        <span className="muted">
+                          {gap.resolved_at ? formatDateTime(gap.resolved_at) : "—"}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section className="card">
         <h2>Documents</h2>

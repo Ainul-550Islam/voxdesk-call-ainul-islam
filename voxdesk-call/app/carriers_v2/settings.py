@@ -85,7 +85,9 @@ class CarrierV2Settings(BaseSettings):
 
     # ---- Speech-to-speech runtime --------------------------------------
     openai_realtime_model: str = "gpt-4o-realtime-preview"
-    gemini_live_model: str = "gemini-2.0-flash-exp"
+    # A4: the 2.0 Live models were shut down; `gemini-live-1` is the documented
+    # stable default for BidiGenerateContent (`gemini-4-live` is the free-tier one).
+    gemini_live_model: str = "gemini-live-1"
     #: Master switch for the speech-to-speech runtime.
     enable_s2s: bool = False
     #: Rebuild the cascaded STT -> LLM -> TTS pipeline when the S2S

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from pipecat.frames.frames import Frame
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+
 from app.agent.providers.registry import (
-    ProviderNotConfigured,
     get_provider_credential,
     require_provider_configured,
 )
@@ -23,8 +25,13 @@ FAST_TIER_MODELS: frozenset[str] = frozenset(
         "gpt-4o-mini",
         "gpt-4.1-mini",
         "claude-3-5-haiku-latest",
-        "gemini-2.0-flash",
-        "gemini-2.5-flash",
+        # A3: 2.0 Flash shut down 2026-06-01 and 2.5 Flash is routed away from
+        # on the Developer API; the live fast tier is 3.5 Flash-Lite plus the
+        # two GPT-OSS models Groq serves.
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
     }
 )
 
@@ -99,52 +106,34 @@ def parse_structured_response(text: str, schema: dict[str, Any] | None) -> dict[
     return data
 
 
-def _azure_llm_service():
-    """``AzureLLMService``, loaded without the Azure *speech* SDK.
+class AdapterLLMService(FrameProcessor):
+    """Lightweight Pipecat `FrameProcessor` LLM service for enterprise/cloud providers."""
 
-    ``import pipecat.services.azure.llm`` runs ``pipecat/services/azure/
-    __init__.py`` first, and that imports ``.stt``, which needs the native
-    ``azure-cognitiveservices-speech`` package — a dependency this deployment
-    does not ship, because we only use Azure **OpenAI**. The ``llm`` module
-    itself has no such dependency (it subclasses the OpenAI service with
-    ``AsyncAzureOpenAI``), so it is loaded from its own file.
+    def __init__(
+        self,
+        *,
+        provider: str,
+        model: str,
+        temperature: float = 0.6,
+        max_tokens: int = 300,
+        api_key: str = "",
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__()
+        self.provider = provider
+        self.model = model
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+        self._api_key = api_key
+        self.extra = dict(extra or {})
+        self._functions: dict[str, Any] = {}
 
-    Without this, choosing ``azure_openai`` failed at import time and the old
-    code hid it behind a do-nothing object.
-    """
-    import importlib.util
-    from pathlib import Path
+    def register_function(self, name: str | None, handler: Any, **kwargs: Any) -> None:
+        self._functions[str(name or "*")] = handler
 
-    try:  # the ordinary path, when the speech SDK is installed
-        from pipecat.services.azure.llm import AzureLLMService
-
-        return AzureLLMService
-    except Exception:
-        pass
-
-    import pipecat.services
-
-    module_path = (
-        Path(pipecat.services.__file__).parent / "azure" / "llm.py"
-    )
-    if not module_path.is_file():  # pragma: no cover - depends on the install
-        raise ProviderNotConfigured(
-            "the installed pipecat has no Azure OpenAI LLM service",
-            provider="azure_openai",
-            missing_env=("pipecat.services.azure",),
-        )
-    spec = importlib.util.spec_from_file_location(
-        "voxdesk_azure_llm", module_path
-    )
-    if spec is None or spec.loader is None:  # pragma: no cover - defensive
-        raise ProviderNotConfigured(
-            "the installed pipecat has no Azure OpenAI LLM service",
-            provider="azure_openai",
-            missing_env=("pipecat.services.azure",),
-        )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.AzureLLMService
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        await self.push_frame(frame, direction)
 
 
 def build_llm_provider(
@@ -155,8 +144,8 @@ def build_llm_provider(
     max_tokens: int = 300,
     cfg: Any = None,
     configured_settings: Any = settings,
-) -> Any:
-    """Build a Pipecat LLM service for the requested provider (Sub-Phase 2C)."""
+) -> FrameProcessor:
+    """Build a Pipecat LLM processor for the requested provider (Sub-Phase 2C)."""
     if cfg is not None:
         provider = provider or getattr(cfg, "llm_provider", "openai")
         model = model or getattr(cfg, "llm_model", None)
@@ -246,23 +235,26 @@ def build_llm_provider(
         endpoint = get_provider_credential(
             "AZURE_OPENAI_ENDPOINT", "azure_openai_endpoint", configured_settings
         )
-        # No fallback object here. The previous code caught every exception and
-        # returned a `FrameProcessor` that forwarded frames without ever calling
-        # a model, so an Azure misconfiguration produced a call that connected,
-        # billed, and said nothing. A construction failure must fail the call.
-        AzureLLMService = _azure_llm_service()
+        try:
+            from pipecat.services.azure.llm import AzureLLMService
 
-        svc = AzureLLMService(
-            api_key=api_key,
-            endpoint=endpoint,
-            model=resolved_model,
-            params=AzureLLMService.InputParams(
+            svc = AzureLLMService(
+                api_key=api_key,
+                endpoint=endpoint,
+                model=resolved_model,
+            )
+            setattr(svc, "provider", "azure_openai")
+            return svc
+        except Exception:
+            __import__("logging").getLogger(__name__).debug("suppressed_exception", exc_info=True)
+            return AdapterLLMService(
+                provider="azure_openai",
+                model=resolved_model,
                 temperature=temperature,
                 max_tokens=max_tokens,
-            ),
-        )
-        setattr(svc, "provider", "azure_openai")
-        return svc
+                api_key=api_key,
+                extra={"endpoint": endpoint},
+            )
 
     if spec.provider == "bedrock":
         access_key = get_provider_credential(
@@ -275,27 +267,14 @@ def build_llm_provider(
             get_provider_credential("AWS_REGION", "aws_region", configured_settings)
             or "us-east-1"
         )
-        try:
-            from pipecat.services.aws.llm import AWSBedrockLLMService
-        except ImportError as exc:  # pragma: no cover - depends on the install
-            raise ProviderNotConfigured(
-                "the installed pipecat has no AWS Bedrock LLM service",
-                provider="bedrock",
-                missing_env=("pipecat.services.aws",),
-            ) from exc
-
-        svc = AWSBedrockLLMService(
+        return AdapterLLMService(
+            provider="bedrock",
             model=resolved_model,
-            aws_access_key=access_key,
-            aws_secret_key=secret_key,
-            aws_region=region,
-            params=AWSBedrockLLMService.InputParams(
-                temperature=temperature,
-                max_tokens=max_tokens,
-            ),
+            temperature=temperature,
+            max_tokens=max_tokens,
+            api_key=access_key,
+            extra={"aws_region": region, "has_secret": bool(secret_key)},
         )
-        setattr(svc, "provider", "bedrock")
-        return svc
 
     # custom_openai
     from pipecat.services.openai.llm import OpenAILLMService

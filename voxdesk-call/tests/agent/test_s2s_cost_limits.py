@@ -85,7 +85,7 @@ def test_a_meter_without_a_ceiling_never_fails() -> None:
 def test_the_meter_is_built_from_the_settings() -> None:
     meter = build_cost_meter(
         provider="gemini_live",
-        model="gemini-2.0-flash-exp",
+        model="gemini-live-1",
         max_session_seconds=42,
         session_budget_micro_usd=1000,
         tenant_budget_micro_usd=2000,
@@ -158,7 +158,7 @@ async def test_the_tenant_spend_is_the_sum_of_its_sessions(db) -> None:
                 id=uuid.uuid4(),
                 tenant_id=tenant.id,
                 provider="gemini_live",
-                model="gemini-2.0-flash-exp",
+                model="gemini-live-1",
                 status="failed_over",
                 failover_reason="provider_error",
                 error="the provider dropped the socket",

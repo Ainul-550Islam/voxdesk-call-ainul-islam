@@ -32,6 +32,7 @@ _TOOL_PERMISSION = {
     "transfer_call": Permission.CALL_READ_ALL,
     "refund_payment": Permission.BILLING_WRITE,
     "change_billing": Permission.BILLING_WRITE,
+    "send_payment_link": Permission.BILLING_WRITE,
     "delete_data": Permission.KNOWLEDGE_DELETE,
 }
 

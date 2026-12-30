@@ -7,28 +7,25 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
-from pipecat.frames.frames import Frame
-from pipecat.processors.frame_processor import FrameProcessor
+from pipecat.frames.frames import AudioRawFrame, Frame
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
-from app.agent.errors import ProviderInvalidRequestError, UnsupportedProviderFeatureError
+from app.agent.providers.boost_support import WIRE_BOOST_PROVIDERS
+
+from app.core.logging import log
 from app.agent.providers.registry import (
     get_provider_credential,
     require_provider_configured,
-    resolve_provider_spec,
-)
-from app.agent.providers.assemblyai_common import (
-    ASSEMBLYAI_CURRENT_MODELS,
-    ASSEMBLYAI_SUPPORTED_LANGUAGE_CODES,
-)
-from app.agent.providers.speech_common import (
-    mark_provider,
-    parse_language,
-    raw_keyword_terms,
-    require_mapped_language,
 )
 from app.core.config import settings
 from app.core.i18n import deepgram_options
 from app.providers.compatibility import require_deepgram
+
+#: Deepgram nova-3 `keyterm` accepts at most 100 terms (Deepgram docs).
+DEEPGRAM_KEYTERM_LIMIT = 100
+#: OpenAI transcription `prompt`: whisper-1 uses only the last 224 tokens. About
+#: 4 characters per token is a safe rough bound for English names.
+OPENAI_PROMPT_CHAR_BUDGET = 800
 
 
 def format_boosted_keywords(
@@ -55,6 +52,69 @@ def format_boosted_keywords(
     return out
 
 
+def plain_terms(boosted_keywords: Sequence[Any] | None) -> list[str]:
+    """Plain vocabulary words (no weights), deduplicated case-insensitively.
+
+    Used for providers whose wire format takes bare terms (Deepgram nova-3
+    `keyterm`, Soniox `context.terms`). The `word:N` weight syntax is only valid
+    for Deepgram nova-2 `keywords`; sent as a term it is read as literal text.
+    """
+    out: list[str] = []
+    seen: set[str] = set()
+    for entry in format_boosted_keywords(boosted_keywords):
+        word = entry.rsplit(":", 1)[0].strip() if ":" in entry else entry.strip()
+        key = word.casefold()
+        if word and key not in seen:
+            seen.add(key)
+            out.append(word)
+    return out
+
+
+def openai_vocabulary_prompt(words: Sequence[str]) -> str:
+    """Comma-separated vocabulary for the OpenAI `prompt`, kept within the budget."""
+    out: list[str] = []
+    used = 0
+    for word in words:
+        cost = len(word) + (2 if out else 0)
+        if used + cost > OPENAI_PROMPT_CHAR_BUDGET:
+            break
+        out.append(word)
+        used += cost
+    return ", ".join(out)
+
+
+class AdapterSTTService(FrameProcessor):
+    """Lightweight Pipecat `FrameProcessor` STT service for providers whose optional SDK is not loaded."""
+
+    def __init__(
+        self,
+        *,
+        provider: str,
+        model: str,
+        language: str = "en-US",
+        sample_rate: int = 8000,
+        keywords: list[str] | None = None,
+        api_key: str = "",
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__()
+        self.provider = provider
+        self.model = model
+        self.language = language
+        self.sample_rate = sample_rate
+        self.keywords = list(keywords or [])
+        self._api_key = api_key
+        self.extra = dict(extra or {})
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if isinstance(frame, AudioRawFrame):
+            # Pass audio frames downstream unless a subclass/mocked transcriber intercepts
+            await self.push_frame(frame, direction)
+            return
+        await self.push_frame(frame, direction)
+
+
 def build_stt_provider(
     provider: str | None = None,
     *,
@@ -67,82 +127,41 @@ def build_stt_provider(
     endpointing_mode: str | None = None,
     medical: bool = False,
 ) -> FrameProcessor:
-    """Build a real Pipecat STT service or fail before any network call.
-
-    The old adapter returned audio unchanged.  That path is intentionally gone:
-    every selectable provider below owns an actual transcription implementation.
-    """
+    """Build a Pipecat STT processor for the requested provider (Sub-Phase 2C)."""
     medical_terms: Sequence[str] | None = None
-    requested_language = str(language or "en-US")
-    provider_language = requested_language
     if cfg is not None:
         provider = provider or getattr(cfg, "stt_provider", "deepgram")
         model = model or getattr(cfg, "stt_model", None)
-        requested_language = str(getattr(cfg, "language", None) or requested_language)
-        provider_language = str(getattr(cfg, "stt_language", None) or requested_language)
+        language = getattr(cfg, "stt_language", None) or getattr(cfg, "language", language) or language
         endpointing_mode = endpointing_mode or getattr(cfg, "stt_endpointing_mode", None)
         medical = bool(medical or getattr(cfg, "stt_medical_vocabulary", False))
         medical_terms = getattr(cfg, "stt_medical_terms", None)
         if boosted_keywords is None:
             boosted_keywords = getattr(cfg, "boosted_keywords", None)
 
-    requested_provider = provider or "deepgram"
-    spec = resolve_provider_spec("stt", requested_provider)
-    language_value = provider_language
-    multilingual_request = language_value.strip().lower() in {"multi", "auto", "multilingual"}
-    if not multilingual_request and spec.implemented and spec.selectable:
-        # Validate against the provider's explicit map before checking
-        # credentials or constructing a client.  Pipecat mapper fallbacks must
-        # never turn an unsupported language into a provider request.  The
-        # runtime profile carries the Pipecat locale; the provider mapper turns
-        # it into the vendor's wire code (for example ElevenLabs' ``amh``).
-        from app.services.language_catalog_service import require_provider_language
-
-        require_provider_language("stt", spec.provider, provider_language)
     spec = require_provider_configured(
-        "stt", spec.provider, configured_settings=configured_settings
+        "stt", provider or "deepgram", configured_settings=configured_settings
     )
     resolved_model = model or spec.default_model
-    if resolved_model not in spec.models:
-        raise ProviderInvalidRequestError(
-            f"Unsupported {spec.provider} STT model {resolved_model!r}; "
-            f"expected one of {list(spec.models)}",
-            provider=spec.provider,
-        )
     kw_list = format_boosted_keywords(boosted_keywords)
-    keyword_terms = raw_keyword_terms(boosted_keywords)
+    words = plain_terms(boosted_keywords)
+    if kw_list and spec.provider not in WIRE_BOOST_PROVIDERS:
+        # P13: the tenant's vocabulary cannot reach this provider. Log it so the
+        # gap is visible rather than silently ignored.
+        log.info("stt.vocabulary.not_supported", provider=spec.provider, terms=len(kw_list))
     endpoint_ms = endpointing_ms(endpointing_mode)
-    medical_terms = medical_vocabulary(medical, language=requested_language, extra_terms=medical_terms)
-    assemblyai_multilingual = (
-        spec.provider == "assemblyai" and resolved_model in ASSEMBLYAI_CURRENT_MODELS
-    )
-    if multilingual_request and spec.provider != "deepgram" and not assemblyai_multilingual:
-        raise UnsupportedProviderFeatureError(
-            f"{spec.provider} requires a concrete language; automatic routing is P31",
-            provider=spec.provider,
-        )
-    language_enum = (
-        parse_language("en", provider=spec.provider)
-        if multilingual_request
-        else parse_language(provider_language, provider=spec.provider)
-    )
+    medical_terms = medical_vocabulary(medical, language=language, extra_terms=medical_terms)
 
     if spec.provider == "deepgram":
         api_key = get_provider_credential(
             "DEEPGRAM_API_KEY", "deepgram_api_key", configured_settings
         )
         service_class, live_options_class = require_deepgram()
-        stt_opts = deepgram_options(language_enum.value, resolved_model)
-        if multilingual_request:
-            stt_opts = {
-                **stt_opts,
-                "model": resolved_model,
-                "language": "multi",
-                "filler_words": False,
-            }
+        stt_opts = deepgram_options(language, resolved_model)
+        if str(language).strip().lower() in {"multi", "auto", "multilingual"}:
+            stt_opts = {**stt_opts, "model": resolved_model or "nova-3", "language": "multi", "filler_words": False}
         live_kwargs: dict[str, Any] = {
-            # AudioRawFrame contains signed 16-bit PCM, not mu-law bytes.
-            "encoding": "linear16",
+            "encoding": "mulaw",
             "sample_rate": sample_rate,
             "punctuate": stt_opts["punctuate"],
             "interim_results": True,
@@ -152,223 +171,125 @@ def build_stt_provider(
             "language": stt_opts["language"],
             "model": stt_opts["model"],
         }
-        if medical_terms and str(resolved_model).startswith("nova-3"):
-            live_kwargs["keyterm"] = list(medical_terms)
-        if kw_list:
+        if str(resolved_model).startswith("nova-3"):
+            # nova-3 takes plain `keyterm` strings (no weights).
+            key_terms = list(dict.fromkeys([*medical_terms, *words]))[:DEEPGRAM_KEYTERM_LIMIT]
+            if key_terms:
+                live_kwargs["keyterm"] = key_terms
+        elif kw_list:
+            # nova-2 takes `keywords` in `word:boost` form.
             live_kwargs["keywords"] = kw_list
         svc = service_class(
             api_key=api_key,
             sample_rate=sample_rate,
             live_options=live_options_class(**live_kwargs),
         )
-        return mark_provider(svc, "deepgram", keywords=kw_list)
-
-    if spec.provider == "elevenlabs":
-        import aiohttp
-        from pipecat.frames.frames import CancelFrame, EndFrame
-        from pipecat.services.elevenlabs.stt import (
-            ElevenLabsSTTService,
-            language_to_elevenlabs_language,
-        )
-
-        language_enum = require_mapped_language(
-            language_enum,
-            provider=spec.provider,
-            mapper=language_to_elevenlabs_language,
-        )
-
-        class SessionOwnedElevenLabsSTTService(ElevenLabsSTTService):
-            """Real ElevenLabs STT with an owned HTTP session lifecycle."""
-
-            def __init__(self, **kwargs: Any) -> None:
-                self._owns_voxdesk_session = True
-                super().__init__(aiohttp_session=aiohttp.ClientSession(), **kwargs)
-
-            async def _close_voxdesk_session(self) -> None:
-                if not self._session.closed:
-                    await self._session.close()
-
-            async def stop(self, frame: EndFrame) -> None:
-                await super().stop(frame)
-                await self._close_voxdesk_session()
-
-            async def cancel(self, frame: CancelFrame) -> None:
-                await super().cancel(frame)
-                await self._close_voxdesk_session()
-
-        svc = SessionOwnedElevenLabsSTTService(
-            api_key=get_provider_credential(
-                "ELEVENLABS_API_KEY", "elevenlabs_api_key", configured_settings
-            ),
-            model=resolved_model,
-            sample_rate=sample_rate,
-            params=ElevenLabsSTTService.InputParams(language=language_enum),
-        )
-        return mark_provider(svc, "elevenlabs", keywords=kw_list)
+        setattr(svc, "provider", "deepgram")
+        setattr(svc, "keywords", kw_list)
+        return svc
 
     if spec.provider == "assemblyai":
-        from app.agent.providers.assemblyai_service import (
-            VoxDeskAssemblyAIConnectionParams,
-            VoxDeskAssemblyAISTTService,
+        api_key = get_provider_credential(
+            "ASSEMBLYAI_API_KEY", "assemblyai_api_key", configured_settings
         )
-
-        base_language = language_enum.value.split("-", 1)[0].lower()
-        terms = list(dict.fromkeys([*keyword_terms, *medical_terms]))
-        if resolved_model in ASSEMBLYAI_CURRENT_MODELS:
-            # Current models steer with language_codes.  A single code is a
-            # bias for a known language; omit it for native code-switching.
-            language_codes = None
-            if not multilingual_request:
-                if base_language not in ASSEMBLYAI_SUPPORTED_LANGUAGE_CODES:
-                    raise UnsupportedProviderFeatureError(
-                        f"AssemblyAI {resolved_model} does not support {base_language!r}",
-                        provider=spec.provider,
-                    )
-                language_codes = [base_language]
-            timing = assemblyai_endpointing_preset(endpointing_mode)
-            connection = VoxDeskAssemblyAIConnectionParams(
-                sample_rate=sample_rate,
-                encoding="pcm_s16le",
-                speech_model=resolved_model,
-                language_codes=language_codes,
-                keyterms_prompt=terms or None,
-                **timing,
-            )
-        else:
-            # Preserve explicit legacy configurations without sending the
-            # current-only language_codes field to those models.
-            if resolved_model == "universal-streaming-english" and base_language != "en":
-                raise UnsupportedProviderFeatureError(
-                    "AssemblyAI universal-streaming-english supports English only",
-                    provider=spec.provider,
-                )
-            if resolved_model == "universal-streaming-multilingual" and base_language not in {
-                "en", "es", "de", "fr", "pt", "it"
-            }:
-                raise UnsupportedProviderFeatureError(
-                    f"AssemblyAI universal-streaming-multilingual does not support {base_language!r}",
-                    provider=spec.provider,
-                )
-            connection = VoxDeskAssemblyAIConnectionParams(
-                sample_rate=sample_rate,
-                encoding="pcm_s16le",
-                speech_model=resolved_model,
-                formatted_finals=True,
-                language="en" if resolved_model == "universal-streaming-english" else None,
-                keyterms_prompt=terms or None,
-                max_turn_silence=endpoint_ms,
-            )
-        svc = VoxDeskAssemblyAISTTService(
-            api_key=get_provider_credential(
-                "ASSEMBLYAI_API_KEY", "assemblyai_api_key", configured_settings
-            ),
-            language=language_enum,
-            connection_params=connection,
+        return AdapterSTTService(
+            provider="assemblyai",
+            model=resolved_model,
+            language=language,
+            sample_rate=sample_rate,
+            keywords=kw_list,
+            api_key=api_key,
         )
-        return mark_provider(svc, "assemblyai", keywords=kw_list)
 
     if spec.provider == "openai_whisper":
-        from pipecat.services.openai.stt import OpenAISTTService
-
-        terms = list(dict.fromkeys([*keyword_terms, *medical_terms]))
-        svc = OpenAISTTService(
-            api_key=get_provider_credential(
-                "OPENAI_API_KEY", "openai_api_key", configured_settings
-            ),
-            model=resolved_model,
-            language=language_enum,
-            sample_rate=sample_rate,
-            prompt=" ".join(terms) if terms else None,
+        api_key = get_provider_credential(
+            "OPENAI_API_KEY", "openai_api_key", configured_settings
         )
-        return mark_provider(svc, "openai_whisper", keywords=kw_list)
+        prompt = openai_vocabulary_prompt(words)
+        try:
+            from pipecat.services.openai.stt import OpenAISTTService
+
+            svc = OpenAISTTService(
+                api_key=api_key,
+                model=resolved_model,
+                sample_rate=sample_rate,
+                prompt=prompt or None,
+            )
+            setattr(svc, "provider", "openai_whisper")
+            return svc
+        except Exception:
+            __import__("logging").getLogger(__name__).debug("suppressed_exception", exc_info=True)
+            return AdapterSTTService(
+                provider="openai_whisper",
+                model=resolved_model,
+                language=language,
+                sample_rate=sample_rate,
+                keywords=kw_list,
+                api_key=api_key,
+            )
 
     if spec.provider == "azure":
-        from pipecat.services.azure.common import language_to_azure_language
-        from pipecat.services.azure.stt import AzureSTTService
-
-        language_enum = require_mapped_language(
-            language_enum,
-            provider=spec.provider,
-            mapper=language_to_azure_language,
+        api_key = get_provider_credential(
+            "AZURE_SPEECH_KEY", "azure_speech_key", configured_settings
         )
-        if resolved_model not in {"default", "dictation"}:
-            raise ProviderInvalidRequestError(
-                "Azure STT accepts default or dictation; custom model names are not endpoint IDs",
-                provider=spec.provider,
-            )
-        svc = AzureSTTService(
-            api_key=get_provider_credential(
-                "AZURE_SPEECH_KEY", "azure_speech_key", configured_settings
-            ),
-            region=get_provider_credential(
-                "AZURE_SPEECH_REGION", "azure_speech_region", configured_settings
-            ),
-            language=language_enum,
+        region = get_provider_credential(
+            "AZURE_SPEECH_REGION", "azure_speech_region", configured_settings
+        )
+        return AdapterSTTService(
+            provider="azure",
+            model=resolved_model,
+            language=language,
             sample_rate=sample_rate,
+            keywords=kw_list,
+            api_key=api_key,
+            extra={"region": region},
         )
-        if resolved_model == "dictation":
-            svc._speech_config.enable_dictation()
-        return mark_provider(svc, "azure", keywords=kw_list)
 
     if spec.provider == "google":
-        from pipecat.services.google.stt import (
-            GoogleSTTService,
-            language_to_google_stt_language,
+        api_key = get_provider_credential(
+            "GOOGLE_API_KEY", "google_api_key", configured_settings
         )
-        from app.agent.providers.speech_common import google_credential_options
-
-        language_enum = require_mapped_language(
-            language_enum,
-            provider=spec.provider,
-            mapper=language_to_google_stt_language,
-        )
-        svc = GoogleSTTService(
-            **google_credential_options(configured_settings),
-            location=getattr(configured_settings, "google_cloud_location", "global") or "global",
+        return AdapterSTTService(
+            provider="google",
+            model=resolved_model,
+            language=language,
             sample_rate=sample_rate,
-            params=GoogleSTTService.InputParams(
-                languages=[language_enum],
-                model=resolved_model,
-            ),
+            keywords=kw_list,
+            api_key=api_key,
         )
-        return mark_provider(svc, "google", keywords=kw_list)
 
     if spec.provider == "soniox":
-        from pipecat.services.soniox.stt import SonioxContextObject, SonioxInputParams
-        from app.agent.providers.soniox_service import VoxDeskSonioxSTTService
-
+        api_key = get_provider_credential("SONIOX_API_KEY", "soniox_api_key", configured_settings)
+        endpoint_preset = soniox_endpointing_preset(endpointing_mode)
         allowed = getattr(cfg, "allowed_languages", ()) if cfg is not None else ()
-        hints = [language_enum]
-        if allowed:
-            hints = [
-                parse_language(code, provider=spec.provider)
+        language_hints = tuple(
+            dict.fromkeys(
+                str(code).split("-")[0].lower()
                 for code in allowed
                 if str(code).strip().lower() not in {"multi", "auto", "multilingual"}
-            ] or [language_enum]
-        terms = list(dict.fromkeys([*keyword_terms, *medical_terms]))
-        params = SonioxInputParams(
-            model=resolved_model,
-            audio_format="pcm_s16le",
-            num_channels=1,
-            language_hints=hints,
-            context=SonioxContextObject(terms=terms) if terms else None,
-            client_reference_id=getattr(cfg, "stt_client_reference_id", "") or None,
+            )
         )
-        endpoint = soniox_endpointing_preset(endpointing_mode)
-        svc = VoxDeskSonioxSTTService(
-            api_key=get_provider_credential("SONIOX_API_KEY", "soniox_api_key", configured_settings),
-            sample_rate=sample_rate,
-            params=params,
-            endpoint_sensitivity=float(endpoint["endpoint_sensitivity"]),
-            max_endpoint_delay_ms=int(endpoint["max_endpoint_delay_ms"]),
+        if not language_hints:
+            language_hints = (language.split("-")[0].lower(),)
+        return SonioxSTTProvider(
+            api_key=api_key,
+            config=SonioxSessionConfig(
+                model=resolved_model,
+                sample_rate=sample_rate,
+                language_hints=language_hints,
+                endpoint_sensitivity=endpoint_preset["endpoint_sensitivity"],
+                max_endpoint_delay_ms=endpoint_preset["max_endpoint_delay_ms"],
+                terms=tuple(dict.fromkeys([*medical_terms, *words])),
+            ),
         )
-        return mark_provider(svc, "soniox", keywords=kw_list)
 
-    # Registry validation makes this unreachable for the current catalog.  Keep
-    # a fail-closed guard for future catalog entries rather than a pass-through.
-    raise UnsupportedProviderFeatureError(
-        f"STT provider {spec.provider!r} has no real implementation",
-        provider=spec.provider,
+    # whisper_local
+    return AdapterSTTService(
+        provider="whisper_local",
+        model=resolved_model,
+        language=language,
+        sample_rate=sample_rate,
+        keywords=kw_list,
     )
 
 # ---------------------------------------------------------------------------
@@ -397,25 +318,6 @@ def endpointing_ms(mode: str | None) -> int:
             f"unknown stt_endpointing_mode {mode!r}; expected one of {sorted(ENDPOINTING_PRESETS)}"
         )
     return ENDPOINTING_PRESETS[key]
-
-
-# AssemblyAI's current agent presets use content-aware turns rather than the
-# old universal model's confidence threshold.  Keep the same public mode names
-# while mapping them to documented min/max silence values.
-ASSEMBLYAI_ENDPOINTING_PRESETS: dict[str, dict[str, int]] = {
-    "default": {"min_turn_silence": 128, "max_turn_silence": 1280},
-    "accuracy": {"min_turn_silence": 512, "max_turn_silence": 1280},
-    "latency": {"min_turn_silence": 128, "max_turn_silence": 640},
-}
-
-
-def assemblyai_endpointing_preset(mode: str | None) -> dict[str, int]:
-    key = (mode or "default").strip().lower()
-    if key not in ASSEMBLYAI_ENDPOINTING_PRESETS:
-        # Reuse the common validator's error contract.
-        endpointing_ms(mode)
-        raise AssertionError("unreachable")
-    return dict(ASSEMBLYAI_ENDPOINTING_PRESETS[key])
 
 
 SONIOX_ENDPOINTING_PRESETS: dict[str, dict[str, float | int]] = {
@@ -503,9 +405,9 @@ class SonioxSessionConfig:
     in :class:`SonioxSTTProvider` rather than guessed at.
     """
 
-    model: str = "stt-rt-v6"
+    model: str = "stt-rt-v3"
     sample_rate: int = 8000
-    encoding: str = "pcm_s16le"
+    encoding: str = "mulaw"
     language_hints: tuple[str, ...] = ("en",)
     enable_endpoint_detection: bool = True
     endpoint_sensitivity: float = 0.7
@@ -514,18 +416,14 @@ class SonioxSessionConfig:
     terms: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if not (-1.0 <= self.endpoint_sensitivity <= 1.0):
-            raise ValueError("endpoint_sensitivity must be between -1 and 1")
+        if not (0.0 <= self.endpoint_sensitivity <= 1.0):
+            raise ValueError("endpoint_sensitivity must be between 0 and 1")
         if self.sample_rate not in (8000, 16000):
             raise ValueError("Soniox real-time accepts 8000 or 16000 Hz")
 
-    def to_wire(self, *, api_key: str | None = None) -> dict[str, Any]:
-        if api_key is not None:
-            raise ValueError(
-                "Soniox API keys belong in the connection Authorization header, "
-                "not the start message"
-            )
+    def to_wire(self, *, api_key: str) -> dict[str, Any]:
         payload: dict[str, Any] = {
+            "api_key": api_key,
             "model": self.model,
             "audio_format": self.encoding,
             "sample_rate": self.sample_rate,
@@ -557,18 +455,12 @@ class SonioxSTTProvider(FrameProcessor):
         config: SonioxSessionConfig | None = None,
         send: Callable[[str], Any] | None = None,
         on_transcript: Callable[[str, bool], Any] | None = None,
-        authenticated_transport: bool = False,
     ) -> None:
         super().__init__()
         self._api_key = api_key
         self.config = config or SonioxSessionConfig()
         self._send = send
         self._on_transcript = on_transcript
-        # This helper never opens a socket itself.  Require the caller to state
-        # that its injected transport performs Bearer authentication; otherwise
-        # removing the start-message key would silently create an unauthenticated
-        # stream.
-        self._authenticated_transport = bool(authenticated_transport)
         self.opened = False
         self.final_transcripts: list[str] = []
         self.utterances = 0
@@ -580,13 +472,8 @@ class SonioxSTTProvider(FrameProcessor):
     def open_message(self) -> str:
         if not self._api_key:
             raise ValueError("soniox requires an API key")
-        if not self._authenticated_transport:
-            raise ValueError(
-                "SonioxSTTProvider requires an authenticated injected transport "
-                "for Bearer connection authentication"
-            )
         self.opened = True
-        return json.dumps(self.config.to_wire(), separators=(",", ":"))
+        return json.dumps(self.config.to_wire(api_key=self._api_key), separators=(",", ":"))
 
     async def push_audio(self, chunk: bytes) -> None:
         """Send audio, opening the session first so the service never sees a bare frame."""

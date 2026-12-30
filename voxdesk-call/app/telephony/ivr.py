@@ -12,8 +12,8 @@ you own.
 """
 
 from __future__ import annotations
-from app.core.timefmt import portable_strftime
 
+import re
 from typing import Any
 
 import structlog
@@ -50,6 +50,50 @@ class FlowError(ValueError):
     pass
 
 
+# ------------------------------------------------------------- destinations ---
+
+#: A SIP URI the provider can dial. Same shape the transfer planner accepts.
+SIP_TARGET = re.compile(r"^sips?:[^@\s]+@[A-Za-z0-9.\-]+(?::\d{1,5})?$")
+#: Anything the flow editor may leave in place for `interpolate()` to fill.
+PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
+
+
+def check_transfer_target(raw: str) -> str:
+    """``""`` when a transfer target is dialable, else the reason it is not.
+
+    An IVR transfer node used to be rendered straight into ``<Dial>``, so a typo
+    in the flow became a carrier error (or, worse, a call to whoever owns the
+    mistyped number) with nothing in the log to say the flow was wrong. The check
+    is deliberately narrow: E.164 after normalisation, or a SIP URI. Extensions
+    are *not* accepted here — an IVR has no directory to resolve them against.
+    """
+    from app.telephony import phone
+
+    text = (raw or "").strip()
+    if not text:
+        return "empty"
+    if PLACEHOLDER.search(text):
+        # Resolved at render time; the placeholder itself is not judgeable.
+        return ""
+    if SIP_TARGET.match(text):
+        return ""
+    try:
+        phone.normalize(text)
+    except phone.InvalidPhoneNumber:
+        return "not a dialable number or SIP URI"
+    except Exception:
+        return "not a dialable number or SIP URI"
+    return ""
+
+
+def transfer_target_problem(raw: str) -> str:
+    """A sentence for `validate_flow`'s problem list, or ``""``."""
+    reason = check_transfer_target(raw)
+    if not reason:
+        return ""
+    return f"transfer target {str(raw)[:40]!r} is {reason}"
+
+
 # --------------------------------------------------------------- validation ---
 
 
@@ -76,6 +120,11 @@ def validate_flow(flow: dict[str, Any]) -> list[str]:
         for target in targets:
             if target not in nodes:
                 problems.append(f"node '{name}' points at missing node '{target}'")
+
+        if node.get("transfer"):
+            problem = transfer_target_problem(str(node["transfer"]))
+            if problem:
+                problems.append(f"node '{name}': {problem}")
 
         terminal = any(node.get(k) for k in ("ai", "hangup", "voicemail", "transfer"))
         if not terminal and not targets:
@@ -124,7 +173,7 @@ def interpolate(text: str, tenant) -> str:
         "agent": tenant.agent_name,
         "escalation_number": tenant.escalation_number or "",
         "hours_line": (
-            f"We're open {portable_strftime(tenant.business_open, '%-I:%M %p')} " f"to {portable_strftime(tenant.business_close, '%-I:%M %p')}."
+            f"We're open {tenant.business_open:%-I:%M %p} " f"to {tenant.business_close:%-I:%M %p}."
         ),
     }
     for key, value in values.items():
@@ -164,9 +213,13 @@ def render_node(flow: dict[str, Any], node_id: str, tenant, *, ws_url: str) -> s
         target = interpolate(str(node["transfer"]), tenant)
         if say_text:
             response.say(say_text)
-        if target:
+        problem = check_transfer_target(target)
+        if target and not problem:
             response.dial(target, answer_on_bridge=True)
         else:
+            # L3: an unroutable target falls through to voicemail instead of being
+            # handed to the carrier. Logged with the reason, never with the target.
+            log.warning("ivr.transfer_target_unusable", node=node_id, reason=problem or "empty")
             response.say("No one is available. Please leave a message.")
             response.record(max_length=90, play_beep=True)
         response.hangup()

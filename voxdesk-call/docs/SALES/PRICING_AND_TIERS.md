@@ -14,11 +14,11 @@ metrics in [`docs/STATS.json`](../STATS.json), and the verified feature rows in
 <!-- >>> voxdesk:repo-stats >>> -->
 ## Verified Repository Snapshot (`docs/STATS.json`)
 
-- **Source files**: `1995` (`464,331` physical lines)
-- **Registered FastAPI routes**: `1699` registered routes
-- **Collected pytest nodes**: `8454` collected tests (`1,680` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
-- **Alembic migration head**: `0103_call_channel`
-- **Feature Matrix**: `48` `LIVE_FAKE` / `53` total; other statuses: `{'API_ONLY': 2, 'NOT_CONFIGURED': 1, 'PLANNED': 1, 'PARTIAL': 1}`
+- **Source files**: `1990` (`455,271` physical lines)
+- **Registered FastAPI routes**: `1683` registered routes
+- **Collected pytest nodes**: `8527` collected tests (`1,413` passed JUnit executions across `evidence/junit/feature_evidence.xml` and `evidence/batch07/`)
+- **Alembic migration head**: `0097_booking_providers`
+- **Feature Matrix**: `39` `LIVE_FAKE` / `43` total; other statuses: `{'API_ONLY': 1, 'NOT_CONFIGURED': 1, 'PLANNED': 1, 'PARTIAL': 1}`
 <!-- <<< voxdesk:repo-stats <<< -->
 
 ---
@@ -78,7 +78,7 @@ G0 records the last completed `make verify-truth` run (not a historical JUnit sh
    clean runner to independently verify all test suites, truth guards, migrations,
    SBOMs, and SHA-256 checksums before releasing escrow funds.
 2. **Deliverables at Closing**:
-   - Full git repository (`voxdesk-call`) at migration head `0103_call_channel`.
+   - Full git repository (`voxdesk-call`) at migration head `0097_booking_providers`.
    - Checksummed due-diligence bundle (`scripts/make_due_diligence_pack.py` + `evidence/pack/SHA256SUMS`).
    - Static OpenAPI 3.1 reference (`docs/api/`), CycloneDX SBOMs (`sbom/*.cdx.json`),
      and third-party license ledger (`THIRD_PARTY_LICENSES.md`).

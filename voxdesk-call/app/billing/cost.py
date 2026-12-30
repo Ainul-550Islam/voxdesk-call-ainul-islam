@@ -194,6 +194,18 @@ def _event_rows(usage_events, *, provider_hint: str | None = None) -> list[dict[
     return rows
 
 
+def usage_rows_for_pricing(usage_events, *, provider_hint: str | None = None) -> list[dict[str, Any]]:
+    """Public name for ``_event_rows``, for callers outside this module.
+
+    The F10 daily report prices one *day* rather than a billing period, so it
+    cannot reuse `itemised_usage_cost` (which is period-scoped) — but it must use
+    exactly the same metric-vocabulary adapter, or the report and the invoice
+    would disagree about what a "voice_minute" event is worth. This is that
+    adapter under a public name rather than a second copy of it.
+    """
+    return _event_rows(usage_events, provider_hint=provider_hint)
+
+
 async def itemised_usage_cost(
     session,
     *,

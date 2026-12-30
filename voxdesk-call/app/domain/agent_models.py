@@ -81,17 +81,7 @@ class HandoffMode(str, enum.Enum):
 
 
 ALLOWED_LLM_PROVIDERS: frozenset[str] = frozenset(
-    {
-        "anthropic",
-        "openai",
-        "google",
-        "groq",
-        "azure_openai",
-        "bedrock",
-        "custom",
-        # PART-1 / P0: customer-hosted model over their own WebSocket.
-        "custom_ws",
-    }
+    {"anthropic", "openai", "google", "groq", "azure_openai", "bedrock", "custom"}
 )
 
 ALLOWED_VOICE_PROVIDERS: frozenset[str] = frozenset(
@@ -613,8 +603,16 @@ class VoiceBehaviorConfig:
             problems.append("voice_behavior.denoise_mode must be off, noise, or noise_and_speech")
         if len(self.expressive_emotions) > 8:
             problems.append("voice_behavior.expressive_emotions may contain at most 8 entries")
-        if len(self.languages) > 13:
-            problems.append("voice_behavior.languages may contain at most 13 entries")
+        # The ceiling is the catalog, not a magic 13: every locale in
+        # app/core/languages.json must be accepted here, and adding a locale to
+        # that file must not leave this validator behind.
+        from app.core.i18n import LANGUAGES  # noqa: PLC0415 - lazy, keeps this module import-light
+
+        if len(self.languages) > len(LANGUAGES):
+            problems.append(
+                "voice_behavior.languages may contain at most "
+                f"{len(LANGUAGES)} entries (one per locale in app/core/languages.json)"
+            )
         if self.language_reply_policy not in {"follow_caller", "primary_only"}:
             problems.append(
                 "voice_behavior.language_reply_policy must be follow_caller or primary_only"
@@ -622,8 +620,6 @@ class VoiceBehaviorConfig:
         if len(self.language_fallback_phrase) > 200:
             problems.append("voice_behavior.language_fallback_phrase may contain at most 200 characters")
         if self.languages:
-            from app.core.i18n import LANGUAGES
-
             known_bases = {code.split("-")[0].lower() for code in LANGUAGES}
             unknown = [
                 code for code in self.languages

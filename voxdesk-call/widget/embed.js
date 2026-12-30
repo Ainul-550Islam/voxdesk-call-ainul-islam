@@ -226,6 +226,91 @@
     return { kind: "unknown" };
   }
 
+  // ---------------------------------------------------------------- audio ---
+  //
+  // A4: the widget used to open a microphone permission prompt and hand the
+  // stream to nothing. These four functions are the missing middle: capture the
+  // visitor's audio, turn it into the 16-bit mono PCM the media plane expects,
+  // and play the agent's PCM back with a small jitter buffer so a burst of
+  // frames does not click.
+
+  /** 16 kHz mono 16-bit little-endian, the rate the media plane negotiates. */
+  var MIC_SAMPLE_RATE = 16000;
+
+  /** Linear-interpolation downsample. Good enough for speech, and it is the same
+   *  arithmetic the browser already does in every other WebRTC client. */
+  function downsampleTo16k(input, srcRate) {
+    var target = MIC_SAMPLE_RATE;
+    if (!srcRate || srcRate === target) {
+      return input;
+    }
+    var ratio = srcRate / target;
+    var outLength = Math.floor(input.length / ratio);
+    var out = new Float32Array(outLength);
+    for (var i = 0; i < outLength; i++) {
+      var pos = i * ratio;
+      var left = Math.floor(pos);
+      var right = Math.min(left + 1, input.length - 1);
+      var frac = pos - left;
+      out[i] = input[left] * (1 - frac) + input[right] * frac;
+    }
+    return out;
+  }
+
+  /** Float samples in [-1, 1] to signed 16-bit PCM bytes (clamped, not wrapped). */
+  function float32ToPcm16(samples) {
+    var out = new Uint8Array(samples.length * 2);
+    var view = new DataView(out.buffer);
+    for (var i = 0; i < samples.length; i++) {
+      var v = samples[i];
+      v = v > 1 ? 1 : v < -1 ? -1 : v;
+      var int16 = v < 0 ? Math.round(v * 0x8000) : Math.round(v * 0x7fff);
+      view.setInt16(i * 2, int16, true);
+    }
+    return out;
+  }
+
+  /** Signed 16-bit PCM bytes back to float samples, for playback. */
+  function pcm16ToFloat32(bytes) {
+    var count = Math.floor(bytes.length / 2);
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var out = new Float32Array(count);
+    for (var i = 0; i < count; i++) {
+      out[i] = view.getInt16(i * 2, true) / 0x8000;
+    }
+    return out;
+  }
+
+  /** Play PCM chunks back to back on one AudioContext, scheduling ahead by
+   *  `leadSeconds` so network jitter does not become an audible gap. */
+  function createPcmPlayer(context, leadSeconds) {
+    var playhead = 0;
+    var lead = typeof leadSeconds === "number" ? leadSeconds : 0.05;
+    return {
+      push: function (samples, sampleRate) {
+        if (!context || !samples || !samples.length) {
+          return;
+        }
+        var rate = sampleRate || MIC_SAMPLE_RATE;
+        var buffer = context.createBuffer(1, samples.length, rate);
+        var channel = buffer.getChannelData(0);
+        for (var i = 0; i < samples.length; i++) {
+          channel[i] = samples[i];
+        }
+        var source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(context.destination);
+        var now = context.currentTime;
+        var startAt = Math.max(now + lead, playhead);
+        source.start(startAt);
+        playhead = startAt + buffer.duration;
+      },
+      stop: function () {
+        playhead = 0;
+      },
+    };
+  }
+
   function createWidgetInstance(options) {
     var state = {
       publicKey: options.publicKey || "",
@@ -243,6 +328,9 @@
       ws: null,
       mediaStream: null,
       audioContext: null,
+      micSource: null,
+      micNode: null,
+      player: null,
       transcript: [],
       error: null,
     };
@@ -330,6 +418,52 @@
       });
     }
 
+    // A4: the two halves that were missing. `startAudioCapture` wires the
+    // microphone into the socket, `playAgentAudio` wires the socket into the
+    // speakers.
+    function startAudioCapture(ws) {
+      var Ctx = global.AudioContext || global.webkitAudioContext;
+      if (!Ctx) {
+        throw new Error("Audio playback is not supported in this browser.");
+      }
+      var context = state.audioContext || new Ctx();
+      state.audioContext = context;
+      state.player = createPcmPlayer(context, 0.06);
+      state.micSource = context.createMediaStreamSource(state.mediaStream);
+      // ScriptProcessor is deprecated but it is the only capture node that works
+      // without shipping a separate worklet module URL; the embed is a single
+      // async script, and CSP forbids inlining one.
+      var node = context.createScriptProcessor(4096, 1, 1);
+      node.onaudioprocess = function (event) {
+        if (state.muted || !state.ws || state.ws.readyState !== 1) {
+          return;
+        }
+        var input = event.inputBuffer.getChannelData(0);
+        var resampled = downsampleTo16k(input, context.sampleRate);
+        var pcm = float32ToPcm16(resampled);
+        try {
+          state.ws.send(encodePipecatAudioFrame(pcm, MIC_SAMPLE_RATE, 1));
+        } catch (_e) {
+          // A send on a socket that just closed is not a call failure; the
+          // socket's own onclose handler decides what happens next.
+        }
+      };
+      state.micSource.connect(node);
+      // Chrome only pumps a ScriptProcessor that is connected to a destination.
+      node.connect(context.destination);
+      state.micNode = node;
+      if (context.state === "suspended" && context.resume) {
+        context.resume();
+      }
+    }
+
+    function playAgentAudio(decoded) {
+      if (!state.player || !decoded || !decoded.audio || !decoded.audio.length) {
+        return;
+      }
+      state.player.push(pcm16ToFloat32(decoded.audio), decoded.sampleRate);
+    }
+
     async function startCall() {
       if (state.callStatus === "connected" || state.callStatus === "connecting") {
         stopCall();
@@ -383,13 +517,23 @@
 
         ws.onopen = function () {
           state.callStatus = "connected";
+          try {
+            startAudioCapture(ws);
+          } catch (captureErr) {
+            state.error = captureErr && captureErr.message ? captureErr.message : "Audio capture failed";
+            updateStatusUI();
+            return;
+          }
           updateStatusUI();
         };
 
         ws.onmessage = function (event) {
           if (event.data instanceof ArrayBuffer) {
             var decoded = decodePipecatFrame(new Uint8Array(event.data));
-            if (decoded.kind === "transcription" && decoded.text) {
+            if (decoded.kind === "audio") {
+              // The agent's voice, played as it arrives.
+              playAgentAudio(decoded);
+            } else if (decoded.kind === "transcription" && decoded.text) {
               state.transcript.push({
                 role: decoded.userId === "user" ? "user" : "assistant",
                 text: decoded.text,
@@ -429,6 +573,23 @@
     }
 
     function cleanupMedia() {
+      if (state.micNode) {
+        try {
+          state.micNode.onaudioprocess = null;
+          state.micNode.disconnect();
+        } catch (_e) {}
+        state.micNode = null;
+      }
+      if (state.micSource) {
+        try {
+          state.micSource.disconnect();
+        } catch (_e) {}
+        state.micSource = null;
+      }
+      if (state.player) {
+        state.player.stop();
+        state.player = null;
+      }
       if (state.mediaStream) {
         var tracks = state.mediaStream.getTracks ? state.mediaStream.getTracks() : [];
         for (var i = 0; i < tracks.length; i++) {
@@ -728,5 +889,12 @@
     instance: instance,
     encodePipecatAudioFrame: encodePipecatAudioFrame,
     decodePipecatFrame: decodePipecatFrame,
+    // Exported so the audio arithmetic can be verified from a test runner that
+    // has no browser: a resampler nobody can measure is a resampler nobody knows.
+    downsampleTo16k: downsampleTo16k,
+    float32ToPcm16: float32ToPcm16,
+    pcm16ToFloat32: pcm16ToFloat32,
+    createPcmPlayer: createPcmPlayer,
+    MIC_SAMPLE_RATE: MIC_SAMPLE_RATE,
   };
 })(typeof window !== "undefined" ? window : globalThis);

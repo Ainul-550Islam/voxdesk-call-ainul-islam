@@ -19,7 +19,9 @@ from app.integrations.calendar.base import (
     CalendarProvider,
 )
 from app.integrations.calendar.providers import (
+    AcuityProvider,
     CalComProvider,
+    CalendlyProvider,
     GoogleCalendarProvider,
     GoogleServiceAccountProvider,
     InternalCalendarProvider,
@@ -31,6 +33,8 @@ PROVIDERS: dict[CalendarProviderType, type[CalendarProvider]] = {
     CalendarProviderType.GOOGLE_SERVICE_ACCOUNT: GoogleServiceAccountProvider,
     CalendarProviderType.MICROSOFT: MicrosoftCalendarProvider,
     CalendarProviderType.CALCOM: CalComProvider,
+    CalendarProviderType.CALENDLY: CalendlyProvider,
+    CalendarProviderType.ACUITY: AcuityProvider,
     CalendarProviderType.INTERNAL: InternalCalendarProvider,
 }
 

@@ -35,6 +35,10 @@ import app.ai.models  # noqa: F401
 import app.anomaly.persistence  # noqa: F401
 import app.auth.identity.models  # noqa: F401
 import app.compliance.models  # noqa: F401
+import app.db.accuracy_models  # noqa: F401  # P13: vocabulary_terms table
+import app.db.onboarding_models  # noqa: F401  # P18: site_setup_drafts table
+import app.db.spam_models  # noqa: F401  # P20: blocked_callers, spam_events tables
+import app.db.digest_models  # noqa: F401  # P21: digest_preferences table
 import app.db.carrier_s2s_models  # noqa: F401  # corrected: register Batch 05/06/07 models before SQLite create_all in isolated node chunks
 import app.db.component_models  # noqa: F401  # PART 12: flow components, folders, drafts
 import app.db.compliance_v2_models  # noqa: F401  # BATCH03:compliance_v2_models
@@ -50,7 +54,6 @@ import app.contact_center.models  # noqa: F401
 import app.db.enterprise_models  # noqa: F401
 import app.db.retell_models  # noqa: F401
 import app.db.telephony_models  # noqa: F401
-import app.db.call_link_models  # noqa: F401  # P11: public call links
 import app.deployment.models  # noqa: F401
 import app.governance.models  # noqa: F401
 import app.leads.models  # noqa: F401
@@ -792,6 +795,15 @@ async def make_calendar_integration(
         ),
         CalendarProviderType.GOOGLE_SERVICE_ACCOUNT: (
             {}, {"calendar_id": "shared@example.com"},
+        ),
+        CalendarProviderType.CALENDLY: (
+            {"access_token": "pat_test_abcdef123456"},
+            {"event_type_uri": "https://api.calendly.com/event_types/EVT", "duration_minutes": 30,
+             "base_url": "https://calendly.test"},
+        ),
+        CalendarProviderType.ACUITY: (
+            {"user_id": "777", "api_key": "acuity_test_abcdef123456"},
+            {"appointment_type_id": 4242, "duration_minutes": 30, "base_url": "https://acuity.test/api/v1"},
         ),
         CalendarProviderType.INTERNAL: ({}, {}),
     }

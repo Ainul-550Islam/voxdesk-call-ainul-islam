@@ -40,6 +40,7 @@ from app.billing.base import (
     HealthResult,
     RemoteCustomer,
     RemoteInvoice,
+    RemotePaymentLink,
     RemoteSession,
     RemoteSubscription,
     WebhookEvent,
@@ -96,6 +97,7 @@ class StripeProvider(BillingProvider):
         BillingCapability.LIST_INVOICES,
         BillingCapability.GET_INVOICE,
         BillingCapability.CHECKOUT_SESSION,
+        BillingCapability.PAYMENT_LINK,
         BillingCapability.PORTAL_SESSION,
         BillingCapability.VERIFY_WEBHOOK,
         BillingCapability.HEALTH_CHECK,
@@ -462,6 +464,69 @@ class StripeProvider(BillingProvider):
             idempotency_key=idempotency_key or None,
         )
         return self._to_session(data)
+
+    async def create_payment_link(
+        self, *, amount_minor: int, currency: str, description: str,
+        tenant_id: str, metadata: dict[str, str] | None = None,
+        idempotency_key: str = "",
+    ) -> RemotePaymentLink:
+        """Create a hosted one-off payment link through Stripe Payment Links.
+
+        ``price_data`` is used instead of a pre-created price because the amount
+        belongs to the **tenant's** catalogue, not to our plan table: minting a
+        Stripe Price for every amount a tenant might charge would fill the account
+        with objects nobody manages.
+
+        The link is created with ``metadata[voxdesk_tenant_id]`` and, when given,
+        the call/option ids, so a payment can be attributed even if it arrives
+        before the local row is written. Nothing here starts a subscription.
+        """
+        if amount_minor <= 0:
+            raise BillingValidationError(
+                "a payment link needs a positive amount", provider=self.name
+            )
+        code = (currency or "").strip().upper()
+        if len(code) != 3 or not code.isalpha():
+            raise BillingValidationError(
+                f"currency must be a 3-letter ISO code, got {currency!r}", provider=self.name
+            )
+
+        form: dict[str, Any] = {
+            "line_items[0][quantity]": 1,
+            "line_items[0][price_data][currency]": code.lower(),
+            "line_items[0][price_data][unit_amount]": int(amount_minor),
+            "line_items[0][price_data][product_data][name]": (description or "Payment")[:250],
+            "metadata[voxdesk_tenant_id]": tenant_id,
+        }
+        for key, value in (metadata or {}).items():
+            if value:
+                form[f"metadata[{key}]"] = str(value)
+        if self.config.success_url:
+            # Where the payer lands afterwards. Optional: a link without it still
+            # works and shows Stripe's own confirmation page.
+            form["after_completion[type]"] = "redirect"
+            form["after_completion[redirect][url]"] = self.config.success_url
+
+        _, data = await self.request(
+            "POST", f"{self._base()}/payment_links", form=form,
+            idempotency_key=idempotency_key or None,
+        )
+        return self._to_payment_link(data, amount_minor=amount_minor, currency=code)
+
+    def _to_payment_link(
+        self, data: Any, *, amount_minor: int, currency: str
+    ) -> RemotePaymentLink:
+        if not isinstance(data, dict) or not data.get("url"):
+            # A link object without a URL is not something to guess at.
+            raise BillingValidationError(
+                "Stripe returned a payment link with no URL", provider=self.name
+            )
+        return RemotePaymentLink(
+            external_id=str(data.get("id") or ""),
+            url=str(data["url"]),
+            amount_minor=amount_minor,
+            currency=currency,
+        )
 
     async def create_portal_session(self, *, external_customer_id: str) -> RemoteSession:
         if not self.config.return_url:

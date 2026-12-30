@@ -61,6 +61,14 @@ _CONFIG = {
     CalendarProviderType.CALCOM: {
         "event_type_id": 4242, "base_url": "https://cal.test/v2",
     },
+    CalendarProviderType.CALENDLY: {
+        "event_type_uri": "https://api.calendly.com/event_types/EVT",
+        "duration_minutes": 30, "base_url": "https://calendly.test",
+    },
+    CalendarProviderType.ACUITY: {
+        "appointment_type_id": 4242, "duration_minutes": 30,
+        "base_url": "https://acuity.test/api/v1",
+    },
     CalendarProviderType.INTERNAL: {},
 }
 _CREDENTIALS = {
@@ -68,6 +76,8 @@ _CREDENTIALS = {
     CalendarProviderType.GOOGLE_SERVICE_ACCOUNT: {},
     CalendarProviderType.MICROSOFT: {"access_token": "eyJ0-SECRET-graph-token"},
     CalendarProviderType.CALCOM: {"api_key": "cal_live_SECRET_key_123"},
+    CalendarProviderType.CALENDLY: {"access_token": "pat_SECRET_calendly_987"},
+    CalendarProviderType.ACUITY: {"user_id": "777", "api_key": "acu_SECRET_key_654"},
     CalendarProviderType.INTERNAL: {},
 }
 
@@ -600,6 +610,15 @@ async def test_a_created_event_always_carries_an_external_id(provider, monkeypat
                 "start": "2026-06-16T14:00:00Z", "end": "2026-06-16T14:30:00Z",
             },
         },
+        CalendarProviderType.CALENDLY: {
+            "resource": {
+                "uri": "https://api.calendly.com/scheduled_events/EVT-UUID-1/invitees/I1",
+                "event": "https://api.calendly.com/scheduled_events/EVT-UUID-1",
+            },
+        },
+        CalendarProviderType.ACUITY: {
+            "id": 9001, "datetime": "2026-06-16T09:00:00-0500", "duration": "30",
+        },
     }.get(provider)
 
     adapter = make_provider(provider)
@@ -720,6 +739,31 @@ async def test_a_payload_transmits_an_unambiguous_instant(provider, monkeypatch)
         assert event.external_id == "cal-1"
         assert transport.last()["json"]["start"] == REQUEST.start.astimezone(UTC).isoformat()
         assert "+00:00" in transport.last()["json"]["start"]
+        return
+
+    if provider is CalendarProviderType.CALENDLY:
+        response = {
+            "resource": {
+                "uri": "https://api.calendly.com/scheduled_events/EVT-UUID-1/invitees/I1",
+                "event": "https://api.calendly.com/scheduled_events/EVT-UUID-1",
+            },
+        }
+        transport = FakeTransport((201, response)).install(monkeypatch)
+        event = await adapter.create_event(REQUEST)
+        assert event.external_id == "EVT-UUID-1"
+        # Calendly takes a UTC instant ("...Z" on the wire). Compare the parsed instant, not the text.
+        sent = transport.last()["json"]["start_time"]
+        assert datetime.strptime(sent, "%Y-%m-%dT%H:%M:%S.%f%z") == REQUEST.start
+        return
+
+    if provider is CalendarProviderType.ACUITY:
+        response = {"id": 9001, "datetime": "2026-06-16T09:00:00-0500", "duration": "30"}
+        transport = FakeTransport((200, response)).install(monkeypatch)
+        event = await adapter.create_event(REQUEST)
+        assert event.external_id == "9001"
+        # Acuity takes local wall-clock time with an explicit offset. It must name the same instant.
+        sent = transport.last()["json"]["datetime"]
+        assert datetime.strptime(sent, "%Y-%m-%dT%H:%M:%S%z") == REQUEST.start
         return
 
     if provider is CalendarProviderType.INTERNAL:

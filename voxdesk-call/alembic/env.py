@@ -22,6 +22,10 @@ import app.anomaly.persistence  # noqa: F401
 import app.auth.identity.models  # noqa: F401
 import app.compliance.models  # noqa: F401
 import app.contact_center.models  # noqa: F401
+import app.db.accuracy_models  # noqa: F401  # P13: vocabulary_terms table
+import app.db.onboarding_models  # noqa: F401  # P18: site_setup_drafts table
+import app.db.spam_models  # noqa: F401  # P20: blocked_callers, spam_events tables
+import app.db.digest_models  # noqa: F401  # P21: digest_preferences table
 # BATCH06:model_registration — Batch 02-05 shipped four model modules whose
 # tables migrations 0064-0067 create, but which env.py never imported. They are
 # imported here so autogenerate sees their mapped tables on Base.metadata and
@@ -37,10 +41,6 @@ import app.db.enterprise_models  # noqa: F401
 import app.db.live_proof_models  # noqa: F401
 import app.db.retell_models  # noqa: F401
 import app.db.telephony_models  # noqa: F401
-# PART-2/3/4/5: the trust layer's four tables (migrations 0098-0101).
-import app.db.trust_models  # noqa: F401
-# P11: public call links (migration 0102).
-import app.db.call_link_models  # noqa: F401
 import app.deployment.models  # noqa: F401
 import app.governance  # noqa: F401
 import app.governance.models  # noqa: F401

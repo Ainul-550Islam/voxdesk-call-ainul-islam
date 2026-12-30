@@ -79,6 +79,15 @@ async def enqueue_post_call(session: AsyncSession, call: Call):
             or job.organization_id != tenant.organization_id
             or job.payload != {"call_id": str(call.id), "pipeline_version": PIPELINE_VERSION}):
         raise PermanentJobError("post_call_scope_conflict", "Existing job identity does not match call scope")
+    # P21: one owner digest per finished call. max_attempts=1 so a retry cannot send it twice.
+    await enqueue(
+        session,
+        tenant_id=call.tenant_id,
+        job_type=JobType.CALL_DIGEST,
+        idempotency_key=f"call_digest:{call.id}",
+        payload={"call_id": str(call.id)},
+        max_attempts=1,
+    )
     return job, created
 
 

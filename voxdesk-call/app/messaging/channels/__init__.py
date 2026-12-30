@@ -27,6 +27,8 @@ from app.messaging.channels.base import (
     normalize_e164,
     resolve_tenant_for_destination,
 )
+from app.messaging.channels.messenger import MessengerAdapter, media_hosts_from_config
+from app.messaging.channels.telegram import TelegramAdapter, telegram_secret_matches
 from app.messaging.channels.telnyx_messaging import (
     TelnyxMessagingAdapter,
     verify_telnyx_ed25519_signature,
@@ -46,10 +48,14 @@ CHANNEL_ADAPTER_REGISTRY: dict[tuple[str, str], type[ChannelAdapter]] = {
     ("twilio", "whatsapp"): TwilioWhatsAppAdapter,
     ("telnyx", "sms"): TelnyxMessagingAdapter,
     ("vonage", "sms"): VonageSmsAdapter,
+    # F7: Telegram is its own provider *and* its own channel type — there is no
+    # other provider that speaks it, and no other channel it speaks.
+    ("telegram", "telegram"): TelegramAdapter,
+    ("messenger", "messenger"): MessengerAdapter,
 }
 
-SUPPORTED_CHANNEL_TYPES = frozenset({"sms", "whatsapp"})
-SUPPORTED_PROVIDERS = frozenset({"twilio", "telnyx", "vonage"})
+SUPPORTED_CHANNEL_TYPES = frozenset({"sms", "whatsapp", "telegram", "messenger"})
+SUPPORTED_PROVIDERS = frozenset({"twilio", "telnyx", "vonage", "telegram", "messenger"})
 
 
 def get_channel_adapter(
@@ -62,7 +68,8 @@ def get_channel_adapter(
     chan = (channel_type or "").strip().lower()
     if chan not in SUPPORTED_CHANNEL_TYPES:
         raise ChannelUnsupportedError(
-            f"Channel type '{chan or 'unspecified'}' is not supported; supported channel types are sms and whatsapp.",
+            f"Channel type '{chan or 'unspecified'}' is not supported; supported channel types are "
+            f"{', '.join(sorted(SUPPORTED_CHANNEL_TYPES))}.",
             channel_type=chan,
             provider=prov,
         )
@@ -104,6 +111,8 @@ __all__ = [
     "ChannelNotConfiguredError",
     "ChannelSignatureError",
     "ChannelUnsupportedError",
+    "MessengerAdapter",
+    "TelegramAdapter",
     "TelnyxMessagingAdapter",
     "TwilioSmsChannelAdapter",
     "TwilioWhatsAppAdapter",
@@ -112,9 +121,11 @@ __all__ = [
     "classify_compliance_keyword",
     "format_whatsapp_address",
     "get_channel_adapter",
+    "media_hosts_from_config",
     "list_registered_channel_adapters",
     "normalize_e164",
     "resolve_tenant_for_destination",
     "verify_telnyx_ed25519_signature",
+    "telegram_secret_matches",
     "verify_vonage_webhook_signature",
 ]
